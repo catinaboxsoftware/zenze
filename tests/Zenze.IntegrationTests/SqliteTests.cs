@@ -1,0 +1,377 @@
+using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Loader;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Emit;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Hosting;
+using Xunit;
+using Zenze.Ado;
+using Zenze.Cli;
+using Zenze.Migrations;
+using Zenze.Migrations.Sqlite;
+using Zenze.Orm;
+using Zenze.Providers.Sqlite;
+using Zenze.Queries;
+using Zenze.Queries.Expressions;
+using Zenze.Queries.Predicates;
+using Zenze.Scaffolding.Generation;
+using Zenze.Scaffolding.Schema;
+using Zenze.Scaffolding.Sqlite;
+using Zenze.Scaffolding.Templates;
+
+namespace Zenze.IntegrationTests;
+
+/// <summary>
+/// Runs on a SQLite database file the crudder, the queries written by the SQLite dialect, the schema reader and the code generated from a SQLite schema.
+/// Each test uses its own file in the temporary directory, deleted at the end.
+/// </summary>
+public sealed class SqliteTests : IDisposable
+{
+    /// <summary>
+    /// The database file of the test
+    /// </summary>
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"zenze-{Guid.NewGuid():N}.db");
+
+    /// <summary>
+    /// Gets the connection string of the database file, without pooling so that the file can be deleted at the end
+    /// </summary>
+    private string ConnectionString => new SqliteConnectionStringBuilder { DataSource = _path, Pooling = false }.ToString();
+
+    /// <summary>
+    /// Deletes the database file
+    /// </summary>
+    public void Dispose()
+    {
+        if (File.Exists(_path)) File.Delete(_path);
+    }
+
+    /// <summary>
+    /// The crudder inserts with RETURNING, reading back the rowid key, the defaults and the generated column, updates the row and inserts more rows in a batch.
+    /// </summary>
+    [Fact]
+    public async Task CrudderWorks()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+
+        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
+        Assert.Equal(1, await crudder.InsertAsync(entity));
+        Assert.Equal((1, TemplateEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
+        Assert.NotEqual(default, entity.UpdatedAt);
+
+        entity.Name = "abcd";
+        Assert.Equal(1, await crudder.UpdateAsync(entity));
+        Assert.Equal(4, entity.NameLength);
+        Assert.Equal(new DateTime(2026, 1, 1), (await crudder.SelectByPrimaryKeyAsync(entity.Id))?.CreatedAt);
+
+        //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
+        RecordingHook hook = new();
+        crudder = new CrudderFactory(session, [hook]).Create<TemplateCrudder>();
+        List<Template> many = [.. new[] { "x", "yy" }.Select(name => new Template { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
+        Assert.Equal(2, await crudder.InsertManyAsync(many));
+        Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
+        Assert.Equal(new[] { 1, 2 }, many.Select(item => item.NameLength));
+        Assert.Equal(2, hook.Changes.Count);
+
+        //leggo le righe su oggetti con il mapping per nome, su un database vero
+        await RowMappingScenario.RunAsync(session);
+    }
+
+    /// <summary>
+    /// Holds a price read from a column whose values have different types, as SQLite allows.
+    /// </summary>
+    public sealed class PriceRow
+    {
+        /// <summary>
+        /// Gets or sets the price
+        /// </summary>
+        public decimal Price { get; set; }
+    }
+
+    /// <summary>
+    /// Holds a number read from a column whose first row is NULL.
+    /// </summary>
+    public sealed class BigNumberRow
+    {
+        /// <summary>
+        /// Gets or sets the number
+        /// </summary>
+        public long Number { get; set; }
+    }
+
+    /// <summary>
+    /// On a column whose first row is NULL and the next ones are large, each value is read whole and none is cut.
+    /// </summary>
+    [Fact]
+    public async Task NullFirstRowDoesNotCutTheNextValues()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        List<BigNumberRow> rows = await session.GetRowsAsync<BigNumberRow>("SELECT NULL AS number UNION ALL SELECT 3000000000 UNION ALL SELECT 5");
+        Assert.Equal(new[] { 0L, 3_000_000_000L, 5L }, rows.Select(row => row.Number));
+    }
+
+    /// <summary>
+    /// On a column whose rows have different types, a whole number and then a fraction, each row is read by its own value and the fraction is not cut.
+    /// </summary>
+    [Fact]
+    public async Task RowsOfMixedTypesAreReadByTheirOwnValue()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        List<PriceRow> rows = await session.GetRowsAsync<PriceRow>("SELECT 5 AS price UNION ALL SELECT 2.5");
+        Assert.Equal(new[] { 5m, 2.5m }, rows.Select(row => row.Price));
+    }
+
+    /// <summary>
+    /// The Ignore variants of the crudder skip the duplicate rows with INSERT OR IGNORE and UPDATE OR IGNORE.
+    /// </summary>
+    [Fact]
+    public async Task IgnoreVariantsSkipTheDuplicates()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+        await IgnoreScenario.RunAsync(session, true, false);
+    }
+
+    /// <summary>
+    /// The migrations apply the scripts to a SQLite file; registered with keys, each database gets its own history; zenze migrate applies them from the command line.
+    /// </summary>
+    [Fact]
+    public async Task MigrationsApplyTheScripts()
+    {
+        await using (DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString))
+        {
+            await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+            await MigrationScenario.RunAsync(session, options => options.UseSqlite(), "_test_migration", "mig_items");
+        }
+
+        //due database registrati, uno senza chiave e uno con chiave, migrati ognuno nel suo scope
+        string otherPath = _path + ".other";
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-host-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            await File.WriteAllTextAsync(Path.Combine(directory, "1_create.sql"), "CREATE TABLE host_items (id int PRIMARY KEY)");
+            HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+            builder.Configuration["ConnectionStrings:Main"] = ConnectionString;
+            builder.Configuration["ConnectionStrings:Other"] = new SqliteConnectionStringBuilder { DataSource = otherPath, Pooling = false }.ToString();
+            builder.AddZenzeSqlite("Main").AddKeyedZenzeSqlite("other", "Other");
+            using IHost host = builder.Build();
+            IReadOnlyDictionary<string, int> applied = await host.ApplyZenzeMigrationsAsync(new MigrationOptions { Directory = directory }.UseSqlite(), [null, "other"]);
+            Assert.Equal(new Dictionary<string, int> { ["default"] = 1, ["other"] = 1 }, applied);
+
+            //lo stesso con il comando zenze migrate, che non trova niente da applicare
+            MigrateArguments arguments = MigrateArguments.Parse(["migrate", "--provider", "sqlite", "--connection", ConnectionString, "--directory", directory], null);
+            StringWriter report = new();
+            Assert.Equal(0, await MigrateRunner.RunAsync(arguments, report));
+            Assert.StartsWith("0 migration scripts applied", report.ToString());
+            await Assert.ThrowsAsync<NotSupportedException>(() => MigrateRunner.RunAsync(arguments with { Schema = "other" }, new StringWriter()));
+        }
+        finally
+        {
+            if (File.Exists(otherPath)) File.Delete(otherPath);
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+    }
+
+    /// <summary>
+    /// The dialect writes LIMIT and OFFSET (also an offset alone), ON CONFLICT with excluded also after a query, UNION of a query with its own LIMIT,
+    /// LIKE with ESCAPE, the string functions, the remainder and a full join as SQLite runs them.
+    /// </summary>
+    [Fact]
+    public async Task QueriesRun()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE items (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, qty INTEGER NOT NULL); CREATE TABLE staging (id INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, qty INTEGER NOT NULL)");
+        await session.ExecuteAsync(new InsertQuery().Into("items").Values(("id", 1), ("kind", "a"), ("name", "x"), ("qty", 1)).NextRow().Values(("id", 2), ("kind", "a"), ("name", "y"), ("qty", 2)).NextRow().Values(("id", 3), ("kind", "b"), ("name", "z"), ("qty", 3)));
+        await session.ExecuteAsync(new InsertQuery().Into("items").Values(("id", 3), ("kind", "b"), ("name", "z2"), ("qty", 4)).OnConflictUpdate(["id"], "name", "qty"));
+
+        //aggiorno da una query, che senza la sottoquery SQLite leggerebbe come una join con ON CONFLICT come condizione
+        await session.ExecuteAsync("INSERT INTO staging VALUES (2, 'a', 'y2', 5)");
+        await session.ExecuteAsync(new InsertQuery().Into("items").Select(new SelectQuery().Select("id", "kind", "name", "qty").From("staging"), "id", "kind", "name", "qty").OnConflictUpdate(["id"], "name", "qty"));
+
+        List<string> page = await session.GetRowsAsync(new SelectQuery().Select(SqlExpression.Concat("name", "kind").As("label")).From("items").OrderBy("id").Limit(2).Offset(1), reader => reader.GetString(0));
+        Assert.Equal(new[] { "y2a", "z2b" }, page);
+        List<long> skipped = await session.GetRowsAsync(new SelectQuery().Select("id").From("items").OrderBy("id").Offset(2), reader => reader.GetInt64(0));
+        Assert.Equal(new[] { 3L }, skipped);
+
+        //unisco una query con il proprio LIMIT, scritta come sottoquery perché SQLite non accetta la query tra parentesi
+        SelectQuery lastQuery = new SelectQuery().Select("id").From("items").OrderBy("id", SortDirection.Descending).Limit(1);
+        List<long> combined = await session.GetRowsAsync(new SelectQuery().Select("id").From("items").Where(new PredicateCollection().AddComparison("id", 1)).UnionAll(lastQuery), reader => reader.GetInt64(0));
+        Assert.Equal(new[] { 1L, 3L }, combined);
+
+        //cerco un testo con un carattere jolly, che con l'escape viene confrontato come testo
+        await session.ExecuteAsync(new InsertQuery().Into("items").Values(("id", 4), ("kind", "c"), ("name", "50% off"), ("qty", 1)).NextRow().Values(("id", 5), ("kind", "c"), ("name", "500 off"), ("qty", 1)));
+        List<string> found = await session.GetRowsAsync(new SelectQuery().Select("name").From("items").Where(new PredicateCollection().AddLike("name", $"%{LikePattern.Escape("50%", '\\')}%", '\\')), reader => reader.GetString(0));
+        Assert.Equal(new[] { "50% off" }, found);
+
+        //calcolo lunghezza, sottostringa e resto con le funzioni di SQLite, e unisco con una full join
+        (long Length, string Part, long Remainder) computed = (await session.GetRowsAsync(new SelectQuery().Select(SqlExpression.Length("name"), SqlExpression.Substring("name", 1, 2), SqlExpression.Mod("qty", 3)).From("items").Where(new PredicateCollection().AddComparison("id", 4)), reader => (reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)))).Single();
+        Assert.Equal((7L, "50", 1L), computed);
+        long joined = await session.GetScalarAsync<long>(new SelectQuery().Select(SqlExpression.Count()).From("items", "i").FullJoin(("staging", "s"), "s.id", "i.id"));
+        Assert.Equal(5L, joined);
+    }
+
+    /// <summary>
+    /// The schema reader reads the rowid key (not an INT key, a DESC key nor the key of a table without rowid), the declared types, the GUID policy, the generated columns, the composite primary keys and the foreign keys (also towards the primary key without columns),
+    /// not the views and the internal tables.
+    /// </summary>
+    [Fact]
+    public async Task SchemaReaderReadsTheCatalog()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE sl_order (id INTEGER PRIMARY KEY AUTOINCREMENT, code UUID NOT NULL, amount DECIMAL(10,2) NULL, doubled DECIMAL(11,2) GENERATED ALWAYS AS (amount * 2) VIRTUAL, placed_at DATETIME NOT NULL, paid BOOLEAN NOT NULL DEFAULT 0)");
+        await session.ExecuteAsync("CREATE TABLE sl_line (order_id INT NOT NULL REFERENCES sl_order, line SMALLINT NOT NULL, raw_code BLOB(16) NULL, PRIMARY KEY (order_id, line)) WITHOUT ROWID");
+        await session.ExecuteAsync("CREATE TABLE sl_note (id INT NOT NULL, line SMALLINT NOT NULL, text TEXT, PRIMARY KEY (id), FOREIGN KEY (id, line) REFERENCES sl_line (order_id, line))");
+        await session.ExecuteAsync("CREATE TABLE sl_desc (id INTEGER PRIMARY KEY DESC, x INT)");
+        await session.ExecuteAsync("CREATE VIEW sl_order_view AS SELECT id FROM sl_order; INSERT INTO sl_order (code, placed_at) VALUES ('x', '2026-01-01')");
+
+        DatabaseSchema schema = await new SqliteSchemaReader().GetSchemaAsync(session);
+
+        Assert.Equal("main", schema.Name);
+        Assert.Equal(new[] { "sl_desc", "sl_line", "sl_note", "sl_order" }, schema.Tables.Select(table => table.Name));
+        Assert.False(schema.Tables.Single(table => table.Name == "sl_desc").Columns[0].IsAutoIncrement);
+        TableSchema order = schema.Tables.Single(table => table.Name == "sl_order");
+        Assert.Equal(new[] { typeof(long), typeof(Guid), typeof(decimal), typeof(decimal), typeof(DateTime), typeof(bool) }, order.Columns.Select(column => column.ClrType));
+        Assert.Equal((true, false, true), (order.Columns[0].IsAutoIncrement, order.Columns[0].IsNullable, order.Columns[3].IsGenerated));
+        TableSchema line = schema.Tables.Single(table => table.Name == "sl_line");
+        Assert.Equal(new[] { "order_id", "line" }, line.PrimaryKey);
+        Assert.Equal((typeof(int), false, typeof(byte[])), (line.Columns[0].ClrType, line.Columns[0].IsAutoIncrement, line.Columns[2].ClrType));
+        ForeignKeySchema toOrder = Assert.Single(line.ForeignKeys);
+        Assert.Equal(("sl_order", "order_id", "id"), (toOrder.ReferencedTable, toOrder.Columns[0], toOrder.ReferencedColumns[0]));
+        ForeignKeySchema toLine = Assert.Single(schema.Tables.Single(table => table.Name == "sl_note").ForeignKeys);
+        Assert.Equal(new[] { "order_id", "line" }, toLine.ReferencedColumns);
+        Assert.False(schema.Tables.Single(table => table.Name == "sl_note").Columns[0].IsAutoIncrement);
+
+        //con la policy never anche UUID è testo, mentre BLOB(16) resta in byte con ogni policy, perché il driver scrive i GUID come testo
+        DatabaseSchema neverSchema = await new SqliteSchemaReader(null, GuidPolicy.Never).GetSchemaAsync(session);
+        ColumnSchema code = neverSchema.Tables.Single(table => table.Name == "sl_order").Columns[1];
+        Assert.Equal((typeof(string), false), (code.ClrType, code.IsTextGuid));
+        DatabaseSchema autoSchema = await new SqliteSchemaReader(null, GuidPolicy.Auto).GetSchemaAsync(session);
+        Assert.Equal(typeof(byte[]), autoSchema.Tables.Single(table => table.Name == "sl_line").Columns[2].ClrType);
+    }
+
+    /// <summary>
+    /// The scaffold command reads a SQLite database file and writes the code of its tables.
+    /// </summary>
+    [Fact]
+    public async Task ScaffoldWritesTheCodeOfTheSchema()
+    {
+        await using (DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString))
+        {
+            await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+            await session.ExecuteAsync("CREATE TABLE scaffold_ticket (id INTEGER PRIMARY KEY, title TEXT NOT NULL, token UUID NOT NULL)");
+        }
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "sqlite", "--connection", ConnectionString, "--output", directory, "--namespace", "Help.Data"], null);
+            StringWriter report = new();
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, report));
+            Assert.Contains("scaffold_ticket -> ScaffoldTicket", report.ToString());
+            string crudder = await File.ReadAllTextAsync(Path.Combine(directory, "Crudders", "Generated", "ScaffoldTicketCrudder.g.cs"));
+            Assert.Contains("row.GetGuid(", crudder);
+
+            //in modalità query scrivo solo mappe ed enumerazioni, lascio entità e crudder della generazione precedente e li segnalo
+            ScaffoldArguments queryArguments = ScaffoldArguments.Parse(["scaffold", "--provider", "sqlite", "--connection", ConnectionString, "--output", directory, "--namespace", "Help.Data", "--mode", "query"], null);
+            StringWriter queryReport = new();
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(queryArguments, queryReport));
+            Assert.Contains("scaffold_ticket -> ScaffoldTicketTableMap", queryReport.ToString());
+            Assert.Contains("1 files written, 0 deleted", queryReport.ToString());
+            Assert.Contains("The folders Entities and Crudders of a previous ORM generation were left as they are", queryReport.ToString());
+            Assert.True(File.Exists(Path.Combine(directory, "Crudders", "Generated", "ScaffoldTicketCrudder.g.cs")));
+
+            //un file che non esiste è un errore, non un database vuoto creato al suo posto
+            ScaffoldArguments missing = ScaffoldArguments.Parse(["scaffold", "--provider", "sqlite", "--connection", $"Data Source={_path}.missing", "--output", directory, "--namespace", "Help.Data"], null);
+            await Assert.ThrowsAsync<SqliteException>(() => ScaffoldRunner.RunAsync(missing, new StringWriter()));
+            Assert.False(File.Exists(_path + ".missing"));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
+    }
+
+    /// <summary>
+    /// The code generated for a SQLite table with a rowid key, text, decimal, boolean, date, date and time, time, a UUID and a CHAR(36) read as GUIDs with the auto policy, and a generated column
+    /// compiles, and its crudder inserts, updates and reads the row, which reads back the values as written.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderRunsOnTheDatabase()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE gen_item (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price DECIMAL(10,2) NOT NULL, active BOOLEAN NOT NULL DEFAULT 1, born DATE NULL, seen_at DATETIME NULL, opens_at TIME NULL, token UUID NOT NULL, raw_token CHAR(36) NULL, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+
+        //genero il codice e lo compilo insieme a un esecutore che lo usa con i tipi generati, e alle librerie di Zenze e del framework
+        DatabaseSchema schema = await new SqliteSchemaReader(null, GuidPolicy.Auto).GetSchemaAsync(session);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Gen.Data")).CreateFiles(schema);
+        string runner = """
+            using System;
+            using System.Threading.Tasks;
+            using Gen.Data.Crudders;
+            using Gen.Data.Entities;
+            using Zenze.Orm;
+            using Zenze.Queries;
+
+            namespace Gen.Data;
+
+            public static class Runner
+            {
+                public static async Task<string> RunAsync(QuerySession session)
+                {
+                    GenItemCrudder crudder = new CrudderFactory(session).Create<GenItemCrudder>();
+                    Guid token = new("0f8fad5b-d9cb-469f-a165-70867728950e");
+                    Guid rawToken = new("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+                    GenItem item = new() { Name = "abc", Price = 12.50m, Born = new DateOnly(1990, 5, 1), SeenAt = new DateTime(2026, 3, 4, 10, 20, 30), OpensAt = new TimeOnly(9, 30), Token = token, RawToken = rawToken };
+                    int inserted = await crudder.InsertAsync(item);
+                    string insertedText = $"{inserted} {item.Id} {item.NameLength} {item.Active}";
+                    item.Price = 13.25m;
+                    item.Active = false;
+                    int updated = await crudder.UpdateAsync(item);
+                    GenItem read = await crudder.SelectByPrimaryKeyAsync(item.Id) ?? throw new InvalidOperationException("The row was not read");
+                    return FormattableString.Invariant($"{insertedText} | {updated} {read.Price} {read.Active} {read.Born:yyyy-MM-dd} {read.SeenAt:yyyy-MM-dd HH:mm:ss} {read.OpensAt:HH:mm} {read.Token == token} {read.RawToken == rawToken}");
+                }
+            }
+            """;
+        string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+        CSharpCompilation compilation = CSharpCompilation.Create("GeneratedSqlite", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(runner)), trustedAssemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        using MemoryStream assemblyStream = new();
+        EmitResult emitted = compilation.Emit(assemblyStream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+        Assembly generated = AssemblyLoadContext.Default.LoadFromStream(new MemoryStream(assemblyStream.ToArray()));
+        MethodInfo run = generated.GetType("Gen.Data.Runner")?.GetMethod("RunAsync") ?? throw new InvalidOperationException("The runner was not compiled");
+
+        //inserisco, aggiorno e rileggo la riga, poi controllo che SQLite abbia salvato i GUID come testo, trovato anche da una condizione con un Guid
+        Assert.Equal("1 1 3 True | 1 13.25 False 1990-05-01 2026-03-04 10:20:30 09:30 True True", await (Task<string>)(run.Invoke(null, [session]) ?? throw new InvalidOperationException("The runner returned nothing")));
+        Assert.Equal(("text", "text"), (await session.GetScalarAsync<string>("SELECT typeof(token) FROM gen_item"), await session.GetScalarAsync<string>("SELECT typeof(raw_token) FROM gen_item")));
+        Assert.Equal(1L, await session.GetScalarAsync<long>(new SelectQuery().Select(SqlExpression.Count()).From("gen_item").Where(new PredicateCollection().AddComparison("token", new Guid("0f8fad5b-d9cb-469f-a165-70867728950e")))));
+
+        //confronto un decimale con un aggregato, che SQLite non converte: passato come double viene confrontato come numero
+        Assert.Equal(1L, await session.GetScalarAsync<long>(new SelectQuery().Select(SqlExpression.Count()).From("gen_item").Having(new PredicateCollection().AddComparison(SqlExpression.Sum("price"), 13m, Operator.GreaterThan))));
+    }
+
+    /// <summary>
+    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// </summary>
+    [Fact]
+    public async Task HostileTextIsDataAndNotSql()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        await InjectionScenario.RunAsync(session);
+    }
+}

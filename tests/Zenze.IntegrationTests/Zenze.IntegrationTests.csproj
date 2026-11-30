@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="Testcontainers.MariaDb" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Providers\Zenze.Providers.MariaDb\Zenze.Providers.MariaDb.csproj" />
+    <ProjectReference Include="..\..\src\Migrations\Zenze.Migrations.MariaDb\Zenze.Migrations.MariaDb.csproj" />
+    <ProjectReference Include="..\..\src\Zenze.Orm\Zenze.Orm.csproj" />
+    <ProjectReference Include="..\..\src\Scaffolding\Zenze.Scaffolding.Templates\Zenze.Scaffolding.Templates.csproj" />
+    <ProjectReference Include="..\..\src\Scaffolding\Zenze.Scaffolding.MySql\Zenze.Scaffolding.MySql.csproj" />
+    <ProjectReference Include="..\..\src\Zenze.Cli\Zenze.Cli.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,13 @@
+using Zenze.Queries;
+using Zenze.Queries.Mapping;
+using Zenze.Queries.Predicates;
+
+namespace Zenze.Orm.Joins;
+
+/// <summary>
+/// A table joined to the reads of a crudder
+/// </summary>
+/// <param name="Table">The joined table</param>
+/// <param name="JoinType">The type of join</param>
+/// <param name="On">The join condition</param>
+internal sealed record RelatedTable(ITableMap Table, JoinType JoinType, PredicateCollection On);

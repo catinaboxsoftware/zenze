@@ -1,0 +1,8 @@
+.vscode
+bin/
+obj/
+artifacts/
+AGENTS.md
+
+# risultati della copertura
+coverage/

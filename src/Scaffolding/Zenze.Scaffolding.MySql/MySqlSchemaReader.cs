@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Zenze.Queries;
+using Zenze.Scaffolding.Schema;
+
+namespace Zenze.Scaffolding.MySql;
+
+/// <summary>
+/// Reads the schema of a MySQL database from information_schema: the base tables (not the views) with their comments, columns, primary keys
+/// and foreign keys towards tables of the same database (those towards other databases are left out, since the generated code cannot join them).
+/// The .NET types of the columns come from <see cref="MySqlTypes.GetClrType"/>.
+/// </summary>
+/// <param name="guidColumns">The columns holding GUIDs, as <c>table.column</c>, read as <see cref="Guid"/> with <see cref="GuidPolicy.Manual"/>; they must be <c>char(36)</c>, <c>binary(16)</c> or <c>uuid</c></param>
+/// <param name="guidPolicy">Which columns that can hold a GUID are read as <see cref="Guid"/>: <see cref="GuidPolicy.Manual"/> by default</param>
+public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual) : ISchemaReader
+{
+    /// <summary>
+    /// The columns holding GUIDs, as <c>table.column</c>
+    /// </summary>
+    private readonly HashSet<string> _guidColumns = new(guidColumns ?? [], StringComparer.OrdinalIgnoreCase);
+
+    /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">Thrown when the session has no current database, or a GUID column does not exist</exception>
+    /// <exception cref="NotSupportedException">Thrown when a column type has no .NET mapping, or a GUID column is not <c>char(36)</c> or <c>binary(16)</c></exception>
+    public async Task<DatabaseSchema> GetSchemaAsync(QuerySession session, CancellationToken cancellationToken = default)
+    {
+        //leggo il database corrente della sessione, di cui leggo lo schema
+        string database = await session.GetScalarAsync<string>("SELECT DATABASE()", cancellationToken: cancellationToken) ?? throw new InvalidOperationException("The session has no current database");
+        Dictionary<string, object?> parameters = new() { ["@schema"] = database };
+
+        //leggo le tabelle, escludendo le viste
+        List<(string Name, string? Comment)> tables = await session.GetRowsAsync
+        (
+            "SELECT TABLE_NAME, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = @schema AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME",
+            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1)),
+            parameters,
+            cancellationToken
+        );
+
+        //leggo le colonne delle sole tabelle, perché il tipo di una colonna di una vista non deve fermare la lettura
+        List<(string Table, ColumnSchema Column)> columns = await session.GetRowsAsync
+        (
+            "SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_TYPE, c.IS_NULLABLE, c.EXTRA, c.COLUMN_COMMENT FROM information_schema.COLUMNS AS c "
+                + "INNER JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE' "
+                + "WHERE c.TABLE_SCHEMA = @schema ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
+            reader =>
+            {
+                string table = reader.GetString(0);
+                string name = reader.GetString(1);
+                string columnType = reader.GetString(3);
+                string extra = reader.GetString(5);
+                Type clrType = MySqlTypes.GetClrType(reader.GetString(2), columnType, guidPolicy, _guidColumns.Contains($"{table}.{name}"));
+                bool isGenerated = extra.Contains("VIRTUAL GENERATED", StringComparison.OrdinalIgnoreCase) || extra.Contains("STORED GENERATED", StringComparison.OrdinalIgnoreCase);
+                return (table, new ColumnSchema(name, columnType, clrType, reader.GetString(4) == "YES", extra.Contains("auto_increment", StringComparison.OrdinalIgnoreCase), isGenerated, SchemaComposer.GetText(reader, 6), MySqlTypes.GetEnumValues(columnType), extra.Contains("on update", StringComparison.OrdinalIgnoreCase), IsTextGuid: columnType.ToLowerInvariant() is "char(36)" or "uuid"));
+            },
+            parameters,
+            cancellationToken
+        );
+
+        //leggo le chiavi primarie, nell'ordine delle colonne nella chiave
+        List<(string Table, string Column)> primaryKeys = await session.GetRowsAsync
+        (
+            "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = @schema AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION",
+            reader => (reader.GetString(0), reader.GetString(1)),
+            parameters,
+            cancellationToken
+        );
+
+        //leggo le chiavi esterne verso tabelle dello stesso database, le sole che il codice generato può collegare
+        List<(string Table, string Name, string Column, string ReferencedTable, string ReferencedColumn)> foreignKeys = await session.GetRowsAsync
+        (
+            "SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE "
+                + "WHERE TABLE_SCHEMA = @schema AND REFERENCED_TABLE_SCHEMA = @schema ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION",
+            reader => (reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)),
+            parameters,
+            cancellationToken
+        );
+
+        //verifico le colonne GUID richieste e compongo le tabelle
+        SchemaComposer.CheckGuidColumns(_guidColumns, columns, database);
+        return SchemaComposer.CreateSchema(database, tables, columns, primaryKeys, foreignKeys);
+    }
+}

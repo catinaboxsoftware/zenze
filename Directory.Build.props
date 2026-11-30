@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Metadati comuni dei pacchetti NuGet; il link a README.it.md del README è assoluto perché su nuget.org i link relativi non funzionano -->
+  <PropertyGroup>
+    <Version>0.3.1</Version>
+    <Authors>Luca Pasquini</Authors>
+    <Company>Cat In A Box</Company>
+    <Copyright>Copyright (c) 2026 Luca Pasquini (Cat In A Box)</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>sql;query-builder;orm;micro-orm;mysql;mariadb;postgresql;sqlite;scaffolding;migrations</PackageTags>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/catinaboxsoftware/zenze</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/catinaboxsoftware/zenze</PackageProjectUrl>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+</Project>

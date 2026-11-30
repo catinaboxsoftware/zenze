@@ -1,0 +1,35 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Zenze.Benchmarks/Zenze.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Zenze.Ado/Zenze.Ado.csproj" />
+    <Project Path="src/Zenze.Cli/Zenze.Cli.csproj" />
+    <Project Path="src/Zenze.Orm/Zenze.Orm.csproj" />
+    <Project Path="src/Zenze.Queries/Zenze.Queries.csproj" />
+  </Folder>
+  <Folder Name="/src/Providers/">
+    <Project Path="src/Providers/Zenze.Providers.MariaDb/Zenze.Providers.MariaDb.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.MySql/Zenze.Providers.MySql.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.PostgreSql/Zenze.Providers.PostgreSql.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.Sqlite/Zenze.Providers.Sqlite.csproj" />
+  </Folder>
+  <Folder Name="/src/Migrations/">
+    <Project Path="src/Migrations/Zenze.Migrations.MariaDb/Zenze.Migrations.MariaDb.csproj" />
+    <Project Path="src/Migrations/Zenze.Migrations.MySql/Zenze.Migrations.MySql.csproj" />
+    <Project Path="src/Migrations/Zenze.Migrations.PostgreSql/Zenze.Migrations.PostgreSql.csproj" />
+    <Project Path="src/Migrations/Zenze.Migrations.Sqlite/Zenze.Migrations.Sqlite.csproj" />
+    <Project Path="src/Migrations/Zenze.Migrations/Zenze.Migrations.csproj" />
+  </Folder>
+  <Folder Name="/src/Scaffolding/">
+    <Project Path="src/Scaffolding/Zenze.Scaffolding.MySql/Zenze.Scaffolding.MySql.csproj" />
+    <Project Path="src/Scaffolding/Zenze.Scaffolding.PostgreSql/Zenze.Scaffolding.PostgreSql.csproj" />
+    <Project Path="src/Scaffolding/Zenze.Scaffolding.Sqlite/Zenze.Scaffolding.Sqlite.csproj" />
+    <Project Path="src/Scaffolding/Zenze.Scaffolding.Templates/Zenze.Scaffolding.Templates.csproj" />
+    <Project Path="src/Scaffolding/Zenze.Scaffolding/Zenze.Scaffolding.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zenze.IntegrationTests/Zenze.IntegrationTests.csproj" />
+    <Project Path="tests/Zenze.Tests/Zenze.Tests.csproj" />
+  </Folder>
+</Solution>

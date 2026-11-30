@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>The zenze command line tool: generates entities, table maps and crudders from the schema of a MySQL, MariaDB, PostgreSQL or SQLite database, and applies its migration scripts</Description>
+    <PackageId>Zenze.Tool</PackageId>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>zenze</ToolCommandName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Providers\Zenze.Providers.MySql\Zenze.Providers.MySql.csproj" />
+    <ProjectReference Include="..\Scaffolding\Zenze.Scaffolding.MySql\Zenze.Scaffolding.MySql.csproj" />
+    <ProjectReference Include="..\Providers\Zenze.Providers.PostgreSql\Zenze.Providers.PostgreSql.csproj" />
+    <ProjectReference Include="..\Scaffolding\Zenze.Scaffolding.PostgreSql\Zenze.Scaffolding.PostgreSql.csproj" />
+    <ProjectReference Include="..\Providers\Zenze.Providers.Sqlite\Zenze.Providers.Sqlite.csproj" />
+    <ProjectReference Include="..\Scaffolding\Zenze.Scaffolding.Sqlite\Zenze.Scaffolding.Sqlite.csproj" />
+    <ProjectReference Include="..\Providers\Zenze.Providers.MariaDb\Zenze.Providers.MariaDb.csproj" />
+    <ProjectReference Include="..\Migrations\Zenze.Migrations.MariaDb\Zenze.Migrations.MariaDb.csproj" />
+    <ProjectReference Include="..\Migrations\Zenze.Migrations.MySql\Zenze.Migrations.MySql.csproj" />
+    <ProjectReference Include="..\Migrations\Zenze.Migrations.PostgreSql\Zenze.Migrations.PostgreSql.csproj" />
+    <ProjectReference Include="..\Migrations\Zenze.Migrations.Sqlite\Zenze.Migrations.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

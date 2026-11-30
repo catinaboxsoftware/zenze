@@ -1,0 +1,67 @@
+using System;
+using Zenze.Queries.Indexes;
+using Zenze.Queries.Mapping;
+
+namespace Zenze.Queries.Tables;
+
+/// <summary>
+/// Represents a table in a query, which can be a simple table, a mapped table or a subquery with an alias
+/// </summary>
+internal class Table : IQueryStub
+{
+    /// <summary>
+    /// Gets or sets the type of the table, which determines how the table is structured and evaluated
+    /// </summary>
+    public TableType TableType { get; set; }
+    /// <summary>
+    /// Gets or sets the name of the table
+    /// </summary>
+    public string? TableName { get; set; }
+    /// <summary>
+    /// Gets or sets the table map for this table, if it is a mapped table
+    /// </summary>
+    public ITableMap? TableMap { get; set; }
+    /// <summary>
+    /// Gets or sets the alias of the table, if any
+    /// </summary>
+    public string? Alias { get; set; }
+    /// <summary>
+    /// Gets or sets the nested query for this table, if it is a subquery
+    /// </summary>
+    public IQuery? NestedQuery { get; set; }
+    /// <summary>
+    /// Gets or sets the index hints of the table, written by the SQL dialect after the table name and alias, or null for none
+    /// </summary>
+    public IndexHint? IndexHint { get; set; }
+    /// <inheritdoc/>
+    void IQueryStub.AppendQueryStub(QueryBuildContext ctx)
+    {
+        if (TableType == TableType.Table)
+        {
+            if (String.IsNullOrEmpty(TableName)) throw new InvalidOperationException("TableName must be set for Simple type table");
+            ctx.Sql.Append(ctx.Dialect.WrapTableName(TableName));
+        }
+        else if (TableType == TableType.TableMap)
+        {
+            if (TableMap == null) throw new InvalidOperationException("TableMap must be set for Alias type table");
+            //rifiuto un alias esplicito: l'alias di una tabella mappata è quello dell'istanza di ITableMap
+            if (!String.IsNullOrEmpty(Alias)) throw new InvalidOperationException("The alias of a mapped table is defined by its ITableMap instance: create another instance to use a different alias");
+            TableMap.AppendQueryStub(ctx);
+        }
+        else if (TableType == TableType.NestedQuery)
+        {
+            if (NestedQuery == null) throw new InvalidOperationException("NestedQuery must be set for Subquery type table");
+            ctx.Sql.Append('(');
+            NestedQuery.AppendQueryStub(ctx);
+            ctx.Sql.Append(')');
+        }
+        else
+        {
+            throw new InvalidOperationException("Invalid table type");
+        }
+
+        if (!String.IsNullOrEmpty(Alias)) ctx.Sql.Append(" AS ").Append(ctx.Dialect.WrapAlias(Alias));
+
+        if (IndexHint != null) ctx.Dialect.AppendIndexHints(ctx, IndexHint.Clauses);
+    }
+}

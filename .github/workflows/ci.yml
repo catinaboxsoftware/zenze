@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Zenze.slnx
+      - name: Build
+        run: dotnet build Zenze.slnx --no-restore --configuration Release
+      - name: Format
+        run: dotnet format Zenze.slnx --no-restore --verify-no-changes --severity warn
+      - name: Unit tests
+        run: dotnet test tests/Zenze.Tests --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory coverage
+      # i pacchetti devono potersi costruire a ogni push, non solo quando si pubblica
+      - name: Pack
+        run: dotnet pack Zenze.slnx --no-build --no-restore --configuration Release --output "$RUNNER_TEMP/zenze-packages"
+      # le istruzioni di installazione del README devono funzionare con i pacchetti appena costruiti: installa il tool, genera il codice e compila un'app che usa le librerie
+      - name: README instructions
+        run: bash scripts/check-readme.sh "$RUNNER_TEMP/zenze-packages" "$(dotnet msbuild Directory.Build.props -getProperty:Version)"
+      # i runner di GitHub hanno Docker: Testcontainers avvia MySQL, MariaDB e PostgreSQL
+      - name: Integration tests
+        run: dotnet test tests/Zenze.IntegrationTests --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory coverage
+      # le righe provate da almeno una delle due suite devono essere il 95% o più
+      - name: Coverage
+        run: python3 scripts/check-coverage.py coverage 95
+
+  # pubblica su nuget.org solo da un tag vX.Y.Z[-suffisso], che deve coincidere con la versione di Directory.Build.props
+  publish:
+    needs: build-test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the tag against the version
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(dotnet msbuild Directory.Build.props -getProperty:Version)"
+          [[ "${GITHUB_REF_NAME}" == "v${version}" ]] || {
+            echo "Il tag ${GITHUB_REF_NAME} non coincide con la versione ${version} di Directory.Build.props." >&2
+            exit 1
+          }
+          echo "package-version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build and pack
+        env:
+          PACKAGE_VERSION: ${{ steps.identity.outputs.package-version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet restore Zenze.slnx
+          dotnet build Zenze.slnx --no-restore --configuration Release
+          dotnet pack Zenze.slnx --no-build --no-restore --configuration Release \
+            --output "$RUNNER_TEMP/zenze-packages" \
+            -p:PackageVersion="$PACKAGE_VERSION" -p:RepositoryCommit="$GITHUB_SHA" \
+            -p:RepositoryUrl="https://github.com/${GITHUB_REPOSITORY}" \
+            -p:PackageProjectUrl="https://github.com/${GITHUB_REPOSITORY}"
+
+      # trusted publishing: nuget.org scambia il token OIDC del job con una chiave temporanea, senza segreti da conservare
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # --skip-duplicate: rilanciare un tag già pubblicato non fallisce, e una versione di nuget.org non si sovrascrive mai
+      - name: Publish to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$RUNNER_TEMP/zenze-packages/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate

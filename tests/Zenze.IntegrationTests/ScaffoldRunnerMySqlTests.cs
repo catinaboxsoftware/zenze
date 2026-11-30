@@ -1,0 +1,103 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using MySqlConnector;
+using Xunit;
+using Zenze.Cli;
+
+namespace Zenze.IntegrationTests;
+
+/// <summary>
+/// Runs the scaffold command on a real MySQL server, from the connection string to the files written.
+/// </summary>
+/// <param name="db">The MySQL server shared by the collection</param>
+[Collection("mysql")]
+public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
+{
+    /// <summary>
+    /// Gets the connection string of the server with the user that can create databases
+    /// </summary>
+    private string RootConnectionString => new MySqlConnectionStringBuilder(db.ConnectionString) { UserID = "root" }.ConnectionString;
+
+    /// <summary>
+    /// Creates a database of its own with the given tables, so that the scaffold reads only those: the shared database holds the tables of other tests, some without a primary key, which the scaffold refuses
+    /// </summary>
+    /// <param name="name">The name of the database</param>
+    /// <param name="tablesSql">The statements that create the tables</param>
+    /// <returns>The connection string of the new database</returns>
+    private async Task<string> CreateDatabaseAsync(string name, string tablesSql)
+    {
+        await RunRootAsync($"DROP DATABASE IF EXISTS {name}; CREATE DATABASE {name}");
+        string connectionString = new MySqlConnectionStringBuilder(RootConnectionString) { Database = name }.ConnectionString;
+        await using MySqlConnection connection = new(connectionString);
+        await connection.OpenAsync();
+        await using MySqlCommand command = new(tablesSql, connection);
+        await command.ExecuteNonQueryAsync();
+        return connectionString;
+    }
+
+    /// <summary>
+    /// Runs statements on the server as the user that can create databases
+    /// </summary>
+    /// <param name="sql">The statements</param>
+    private async Task RunRootAsync(string sql)
+    {
+        await using MySqlConnection connection = new(RootConnectionString);
+        await connection.OpenAsync();
+        await using MySqlCommand command = new(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+    /// <summary>
+    /// The command reads the schema, writes the generated files with the GUID column asked for, reports the entity name of each table and the files written.
+    /// </summary>
+    [Fact]
+    public async Task WritesTheCodeOfTheDatabase()
+    {
+        string connectionString = await CreateDatabaseAsync("zenze_scaffold_product", "CREATE TABLE scaffold_product (id INT AUTO_INCREMENT PRIMARY KEY, code CHAR(36) NOT NULL)");
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StringWriter output = new();
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connectionString, "--output", directory, "--namespace", "Shop.Data", "--singularize", "--guid", "scaffold_product.code"], null);
+
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, output));
+            Assert.Contains("scaffold_product -> ScaffoldProduct", output.ToString());
+            Assert.Contains("public Guid Code", await File.ReadAllTextAsync(Path.Combine(directory, "Entities", "Generated", "ScaffoldProduct.g.cs")));
+            Assert.True(File.Exists(Path.Combine(directory, "Crudders", "ScaffoldProductCrudder.cs")));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            await RunRootAsync("DROP DATABASE IF EXISTS zenze_scaffold_product");
+        }
+    }
+
+    /// <summary>
+    /// A table passed with --exclude-table gets no code and is not reported; a name that is not a table is refused.
+    /// </summary>
+    [Fact]
+    public async Task LeavesOutTheExcludedTables()
+    {
+        string connectionString = await CreateDatabaseAsync("zenze_scaffold_exclude", "CREATE TABLE scaffold_keep (id INT AUTO_INCREMENT PRIMARY KEY); CREATE TABLE scaffold_skip (id INT AUTO_INCREMENT PRIMARY KEY)");
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            StringWriter output = new();
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connectionString, "--output", directory, "--namespace", "Shop.Data", "--exclude-table", "scaffold_skip"], null);
+
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, output));
+            Assert.Contains("scaffold_keep -> ScaffoldKeep", output.ToString());
+            Assert.DoesNotContain("scaffold_skip", output.ToString());
+            Assert.False(File.Exists(Path.Combine(directory, "Crudders", "ScaffoldSkipCrudder.cs")));
+
+            //un nome che non è una tabella è un errore
+            ScaffoldArguments unknown = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connectionString, "--output", directory, "--namespace", "Shop.Data", "--exclude-table", "no_such_table"], null);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ScaffoldRunner.RunAsync(unknown, new StringWriter()));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+            await RunRootAsync("DROP DATABASE IF EXISTS zenze_scaffold_exclude");
+        }
+    }
+}

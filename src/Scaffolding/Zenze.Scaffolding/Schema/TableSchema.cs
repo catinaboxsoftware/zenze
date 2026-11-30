@@ -1,0 +1,13 @@
+using System.Collections.Generic;
+
+namespace Zenze.Scaffolding.Schema;
+
+/// <summary>
+/// A table of the database
+/// </summary>
+/// <param name="Name">The table name</param>
+/// <param name="Comment">The table comment, or null if empty</param>
+/// <param name="Columns">The columns, in the table order</param>
+/// <param name="PrimaryKey">The names of the primary key columns, in key order; empty if the table has no primary key, which the generator refuses</param>
+/// <param name="ForeignKeys">The foreign keys of the table, ordered by name</param>
+public sealed record TableSchema(string Name, string? Comment, IReadOnlyList<ColumnSchema> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKeySchema> ForeignKeys);

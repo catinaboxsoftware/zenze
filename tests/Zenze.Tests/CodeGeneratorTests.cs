@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Xunit;
+using Zenze.Orm;
+using Zenze.Scaffolding.Generation;
+using Zenze.Scaffolding.Schema;
+
+namespace Zenze.Tests;
+
+/// <summary>
+/// Protects the code generator where a mistake would only show in the projects that use it: the generated code must compile for every kind of column and table,
+/// and the names must stay valid C# whatever the database names are.
+/// </summary>
+public sealed class CodeGeneratorTests
+{
+    /// <summary>
+    /// A table named like the namespace of the enumerations gets the entity suffix, so its crudder does not read the namespace as a type, and the code compiles.
+    /// </summary>
+    [Fact]
+    public void TableNamedEnumsGetsTheSuffix()
+    {
+        DatabaseSchema schema = new("shop", [new TableSchema("enums", null, [new ColumnSchema("id", "int", typeof(int), false, true, false, null, []), new ColumnSchema("kind", "enum('a','b')", typeof(string), false, false, false, null, ["a", "b"])], ["id"], [])]);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(schema);
+        Assert.Contains(files, file => file.RelativePath == "Entities/Generated/EnumsEntity.g.cs");
+
+        string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "GeneratedEnums",
+            files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)),
+            trustedAssemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Diagnostic[] problems = [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)];
+        Assert.True(problems.Length == 0, string.Join("\n", problems.Select(problem => problem.ToString())));
+    }
+
+    /// <summary>
+    /// The query mode generates only the table maps and the enumerations, which compile with Zenze.Queries alone, without Zenze.Orm.
+    /// </summary>
+    [Fact]
+    public void QueryModeGeneratesTableMapsAndEnumsWithoutTheOrm()
+    {
+        DatabaseSchema schema = new("shop", [new TableSchema("orders", null, [new ColumnSchema("id", "int", typeof(int), false, true, false, null, []), new ColumnSchema("status", "enum('new','paid')", typeof(string), false, false, false, null, ["new", "paid"])], ["id"], [])]);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Mode: ScaffoldMode.Query)).CreateFiles(schema);
+        Assert.Equal(new[] { "Enums/OrdersEnums.g.cs", "TableMaps/OrdersTableMap.g.cs" }, files.Select(file => file.RelativePath));
+
+        //compilo senza l'assembly di Zenze.Orm: le mappe e le enumerazioni dipendono solo da Zenze.Queries
+        string ormAssembly = typeof(ICrudder<>).Assembly.Location;
+        string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "GeneratedQuery",
+            files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)),
+            trustedAssemblies.Where(path => !string.Equals(Path.GetFileName(path), Path.GetFileName(ormAssembly), StringComparison.OrdinalIgnoreCase)).Select(path => MetadataReference.CreateFromFile(path)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Diagnostic[] problems = [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)];
+        Assert.True(problems.Length == 0, string.Join("\n", problems.Select(problem => problem.ToString())));
+    }
+
+    /// <summary>
+    /// The code generated for tables with every kind of column, composite primary keys, ENUM and generated columns, comments on more lines
+    /// and names that clash with C# keywords, framework types, namespaces and generated members compiles without errors; the parts written by hand are separate empty partial classes;
+    /// two tables giving the same class name are refused.
+    /// </summary>
+    [Fact]
+    public void GeneratedCodeCompiles()
+    {
+        DatabaseSchema schema = new("shop", [
+            new TableSchema("order_items", "Righe d'ordine & note\nsu due righe", [
+                new ColumnSchema("orderId", "int unsigned", typeof(uint), false, false, false, null, []),
+                new ColumnSchema("line", "smallint", typeof(short), false, false, false, null, []),
+                new ColumnSchema("status", "enum('new','it''s paid','')", typeof(string), true, false, false, "Stato <riga>\r\ndella riga", ["new", "it's paid", ""]),
+                new ColumnSchema("get_status", "varchar(10)", typeof(string), false, false, false, null, []),
+                new ColumnSchema("class", "varchar(10)", typeof(string), false, false, false, null, []),
+                new ColumnSchema("code", "char(36)", typeof(Guid), false, false, false, null, [], IsTextGuid: true),
+                new ColumnSchema("hash", "char(36)", typeof(string), true, false, false, null, [], IsTextGuid: true),
+                new ColumnSchema("total", "decimal(10,2)", typeof(decimal), true, false, false, null, []),
+                new ColumnSchema("doubled", "decimal(11,2)", typeof(decimal), true, false, true, null, []),
+                new ColumnSchema("shipped_on", "date", typeof(DateOnly), true, false, false, null, []),
+                new ColumnSchema("photo", "blob", typeof(byte[]), false, false, false, null, [])],
+                ["orderId", "line"], []),
+            new TableSchema("task", null, [
+                new ColumnSchema("id", "bigint unsigned", typeof(ulong), false, true, false, null, []),
+                new ColumnSchema("kind", "enum('a','b')", typeof(string), false, false, false, null, ["a", "b"]),
+                new ColumnSchema("mood", "task_mood", typeof(string), true, false, false, null, ["ok", "ko"], CastTypeName: "task_mood", IsCastTypeInTableSchema: true),
+                new ColumnSchema("schema", "varchar(10)", typeof(string), true, false, false, null, []),
+                new ColumnSchema("tags", "text[]", typeof(string[]), true, false, false, null, []),
+                new ColumnSchema("data", "jsonb", typeof(string), true, false, false, null, [], CastTypeName: "jsonb"),
+                new ColumnSchema("create", "tinyint(1)", typeof(bool), false, false, false, null, [])],
+                ["id"], []),
+            new TableSchema("audit_log", null, [new ColumnSchema("message", "varchar(100)", typeof(string), false, false, false, null, [])], ["message"], []),
+            new TableSchema("type", null, [new ColumnSchema("cancellation_token", "int", typeof(int), false, false, false, null, [])], ["cancellation_token"], []),
+            new TableSchema("system", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
+            new TableSchema("shop", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
+            new TableSchema("USERS", null, [new ColumnSchema("ID", "int", typeof(int), false, false, false, null, [])], ["ID"], []),
+            new TableSchema("files", "Riga\rsenza a capo", [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
+            new TableSchema("i", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
+            new TableSchema("wide", null, [.. Enumerable.Range(0, 70).Select(i => new ColumnSchema($"c{i}", "int", typeof(int), i == 69, false, i == 68, null, [], IsUpdatedByDatabase: i == 67))], ["c0"], [])]);
+
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Singularize: true)).CreateFiles(schema);
+
+        //compilo i file generati insieme alle librerie di Zenze e del framework
+        string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "Generated",
+            files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)),
+            trustedAssemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Diagnostic[] problems = [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)];
+        Assert.True(problems.Length == 0, string.Join("\n", problems.Select(problem => problem.ToString())));
+
+        Assert.Equal(new[] { "Entities/Generated/OrderItem.g.cs", "Entities/OrderItem.cs", "Enums/OrderItemEnums.g.cs", "TableMaps/OrderItemTableMap.g.cs", "Crudders/Generated/OrderItemCrudder.g.cs", "Crudders/OrderItemCrudder.cs" }, files.Take(6).Select(file => file.RelativePath));
+        Assert.Equal("namespace Shop.Data.Entities;\n\npublic partial class OrderItem\n{\n}\n", files[1].Content);
+        Assert.Contains(files, file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs");
+        Assert.Contains("public TaskEntityEnums.Kind Kind { get => field; set { if (_isStored && !IsColumnChanged(1)) SetOriginalValue(1, field); field = value; _changedColumns |= 1UL << 1; } }", files.Single(file => file.RelativePath == "Entities/Generated/TaskEntity.g.cs").Content);
+        Assert.DoesNotContain("<template>", string.Concat(files.Select(file => file.Content)));
+        //verifico che il crudder generato si possa creare solo dalla factory
+        Assert.Contains("    private OrderItemCrudder(QuerySession session, OrderItemTableMap table, IReadOnlyList<ICrudderHook> hooks) : base(session, table, hooks)", files[4].Content);
+        Assert.DoesNotContain("public OrderItemCrudder(", files[4].Content);
+
+        //scrivo come testo e leggo in entrambe le forme i GUID salvati come testo, così funzionano con qualsiasi GuidFormat della connessione
+        Assert.Contains("Code = GetTextGuid(row, codeOrdinal)", files[4].Content);
+        Assert.Contains("Hash = row.IsDBNull(hashOrdinal) ? null : GetGuidText(row, hashOrdinal)", files[4].Content);
+        Assert.Contains("values.Add((Table.Code, entity.Code.ToString()))", files[4].Content);
+        Assert.Contains("entity.Mood == null ? null : SqlExpression.Cast(SqlExpression.Value(TaskEntityEnums.GetDbValue(entity.Mood.Value)), GetTableTypeName(\"task_mood\"))", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
+        Assert.Contains("SqlExpression.Cast(SqlExpression.Value(entity.Data), \"jsonb\")", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
+        string wide = files.Single(file => file.RelativePath == "Entities/Generated/Wide.g.cs").Content;
+        Assert.Contains("_changedColumns1 |= 1UL << 5;", wide);
+        Assert.Contains("public int C68 { get; internal set; }", wide);
+        Assert.Equal(new[] { "TypeEntity", "SystemEntity", "ShopEntity", "User", "FileEntity", "IEntity", "Wide" }, files.Where(file => file.RelativePath.StartsWith("Entities/Generated/", StringComparison.Ordinal)).Skip(3).Select(file => Path.GetFileName(file.RelativePath)[..^5]));
+
+        //aggiungo il suffisso scelto solo ai nomi in conflitto, oppure a tutti i nomi calcolati
+        DatabaseSchema suffixSchema = new("shop", [new TableSchema("task", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []), new TableSchema("orders", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], [])]);
+        Assert.Contains(new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "Row")).CreateFiles(suffixSchema), file => file.RelativePath == "Entities/Generated/TaskRow.g.cs");
+        Assert.Contains(new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "Row")).CreateFiles(suffixSchema), file => file.RelativePath == "Entities/Generated/Orders.g.cs");
+        Assert.Contains(new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "Row", EntitySuffixPolicy: EntitySuffixPolicy.All)).CreateFiles(suffixSchema), file => file.RelativePath == "Entities/Generated/OrdersRow.g.cs");
+        Assert.Throws<ArgumentException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "Factory")).CreateFiles(suffixSchema));
+
+        //rifiuto due tabelle che danno lo stesso nome a una classe, anche diverso solo nelle maiuscole
+        DatabaseSchema clashing = new("shop", [new TableSchema("user", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []), new TableSchema("user_table_map", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], [])]);
+        Assert.Throws<InvalidOperationException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(clashing));
+    }
+
+    /// <summary>
+    /// The writer creates the parts written by hand only when missing, overwrites the generated parts and deletes the generated files no longer produced.
+    /// </summary>
+    [Fact]
+    public async Task WriterKeepsHandWrittenPartsAndDeletesStaleFiles()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await GeneratedFileWriter.WriteAsync(directory, [new GeneratedFile("Entities/User.cs", "first", true), new GeneratedFile("TableMaps/OldTableMap.g.cs", "old", false)]);
+            (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.WriteAsync(directory, [new GeneratedFile("Entities/User.cs", "second", true), new GeneratedFile("TableMaps/UserTableMap.g.cs", "map", false)]);
+
+            Assert.Equal("first", await File.ReadAllTextAsync(Path.Combine(directory, "Entities", "User.cs")));
+            Assert.Equal(new[] { "TableMaps/UserTableMap.g.cs" }, written);
+            Assert.Equal(new[] { "TableMaps/OldTableMap.g.cs" }, deleted);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+}

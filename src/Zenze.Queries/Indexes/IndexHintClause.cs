@@ -1,0 +1,11 @@
+using System.Collections.Generic;
+
+namespace Zenze.Queries.Indexes;
+
+/// <summary>
+/// Represents a single index hint clause (e.g. <c>USE INDEX FOR JOIN (idx_user_id)</c>), as written by the SQL dialect
+/// </summary>
+/// <param name="Type">The type of hint</param>
+/// <param name="IndexNames">The names of the indexes</param>
+/// <param name="Scope">The part of the query the hint applies to</param>
+public sealed record IndexHintClause(IndexHintType Type, IReadOnlyList<string> IndexNames, IndexHintScope Scope = IndexHintScope.All);

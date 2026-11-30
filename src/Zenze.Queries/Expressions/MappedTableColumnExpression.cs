@@ -1,0 +1,15 @@
+using System;
+using Zenze.Queries.Mapping;
+
+namespace Zenze.Queries.Expressions;
+
+/// <summary>
+/// A column of a mapped table given by name, qualified with the alias or the qualified name of the table only when the query is built, unless it is already qualified
+/// </summary>
+/// <param name="table">The mapped table</param>
+/// <param name="column">The column name, optionally qualified</param>
+internal sealed class MappedTableColumnExpression(ITableMap table, string column) : IUntypedExpression
+{
+    /// <inheritdoc />
+    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Sql.Append(ctx.Dialect.WrapColumnName(column.Contains('.') ? column : $"{(String.IsNullOrWhiteSpace(table.Alias) ? table.QualifiedName : table.Alias)}.{column}"));
+}
