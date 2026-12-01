@@ -14,7 +14,7 @@ public sealed class TestTableMap : ITableMap
     /// <summary>
     /// Columns of the table, by name
     /// </summary>
-    private readonly Dictionary<string, TestColumnMap> _columns = [];
+    private readonly Dictionary<string, ColumnMap<object>> _columns = [];
 
     /// <summary>
     /// Creates a table with the given columns.
@@ -28,7 +28,7 @@ public sealed class TestTableMap : ITableMap
         Alias = alias;
         foreach (var column in columns)
         {
-            _columns[column] = new TestColumnMap(this, column);
+            _columns[column] = new ColumnMap<object>(this, column);
         }
     }
 
@@ -36,7 +36,7 @@ public sealed class TestTableMap : ITableMap
     /// Gets a column by name.
     /// </summary>
     /// <param name="column">The column name</param>
-    public TestColumnMap this[string column] => _columns[column];
+    public ColumnMap<object> this[string column] => _columns[column];
     /// <inheritdoc />
     public string Name { get; }
     /// <inheritdoc />
@@ -55,6 +55,10 @@ public sealed class TestTableMap : ITableMap
     /// <returns>The same table</returns>
     public TestTableMap SetPrimaryKey(params string[] columns)
     {
+        foreach (string column in _columns.Keys.ToArray())
+        {
+            _columns[column] = new ColumnMap<object>(this, column, isPrimaryKey: columns.Contains(column));
+        }
         PrimaryKey = [.. columns.Select(column => _columns[column])];
         return this;
     }

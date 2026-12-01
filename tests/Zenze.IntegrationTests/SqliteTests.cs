@@ -24,7 +24,7 @@ using Zenze.Queries.Predicates;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
 using Zenze.Scaffolding.Sqlite;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
 
@@ -34,6 +34,17 @@ namespace Zenze.IntegrationTests;
 /// </summary>
 public sealed class SqliteTests : IDisposable
 {
+    /// <summary>
+    /// Writes generated entities with assigned composite keys and no database value effects
+    /// </summary>
+    [Fact]
+    public async Task WritesWithoutDatabaseValueEffects()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await ColumnMetadataScenario.RunAsync(session, new SqliteSchemaReader());
+    }
+
     /// <summary>
     /// The database file of the test
     /// </summary>
@@ -61,11 +72,11 @@ public sealed class SqliteTests : IDisposable
         await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
         await using QuerySession session = new(dataSource, SqliteDialect.Instance);
         await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
+        FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
-        Assert.Equal((1, TemplateEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
+        Assert.Equal((1, FixtureEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
         Assert.NotEqual(default, entity.UpdatedAt);
 
         entity.Name = "abcd";
@@ -75,8 +86,8 @@ public sealed class SqliteTests : IDisposable
 
         //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
         RecordingHook hook = new();
-        crudder = new CrudderFactory(session, [hook]).Create<TemplateCrudder>();
-        List<Template> many = [.. new[] { "x", "yy" }.Select(name => new Template { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
+        crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        List<FixtureEntity> many = [.. new[] { "x", "yy" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(2, await crudder.InsertManyAsync(many));
         Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
         Assert.Equal(new[] { 1, 2 }, many.Select(item => item.NameLength));
@@ -247,6 +258,10 @@ public sealed class SqliteTests : IDisposable
         TableSchema order = schema.Tables.Single(table => table.Name == "sl_order");
         Assert.Equal(new[] { typeof(long), typeof(Guid), typeof(decimal), typeof(decimal), typeof(DateTime), typeof(bool) }, order.Columns.Select(column => column.ClrType));
         Assert.Equal((true, false, true), (order.Columns[0].IsAutoIncrement, order.Columns[0].IsNullable, order.Columns[3].IsGenerated));
+        Assert.True(order.Columns[0].IsSetOnInsert);
+        Assert.True(order.Columns[3].IsSetOnInsert && order.Columns[3].IsUpdatedOnUpdate);
+        Assert.True(order.Columns[5].IsSetOnInsert);
+        Assert.False(order.Columns[4].IsSetOnInsert || order.Columns[5].IsGenerated || order.Columns[5].IsUpdatedOnUpdate);
         TableSchema line = schema.Tables.Single(table => table.Name == "sl_line");
         Assert.Equal(new[] { "order_id", "line" }, line.PrimaryKey);
         Assert.Equal((typeof(int), false, typeof(byte[])), (line.Columns[0].ClrType, line.Columns[0].IsAutoIncrement, line.Columns[2].ClrType));
@@ -362,6 +377,98 @@ public sealed class SqliteTests : IDisposable
 
         //confronto un decimale con un aggregato, che SQLite non converte: passato come double viene confrontato come numero
         Assert.Equal(1L, await session.GetScalarAsync<long>(new SelectQuery().Select(SqlExpression.Count()).From("gen_item").Having(new PredicateCollection().AddComparison(SqlExpression.Sum("price"), 13m, Operator.GreaterThan))));
+    }
+
+    /// <summary>
+    /// Executes custom multi-table paths and their inverses with deduplicated destinations and scoped schema resolution on SQLite
+    /// </summary>
+    [Fact]
+    public async Task CustomRelationPathsRunOnTheDatabase()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-relations-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+            await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+            await session.ExecuteAsync("CREATE TABLE rel_user (userId INTEGER PRIMARY KEY); CREATE TABLE rel_group (groupId INTEGER PRIMARY KEY); CREATE TABLE rel_profile (profileId INTEGER PRIMARY KEY, groupId INTEGER REFERENCES rel_group(groupId)); CREATE TABLE rel_link (id INTEGER PRIMARY KEY, userId INTEGER REFERENCES rel_user(userId), profileId INTEGER REFERENCES rel_profile(profileId), role TEXT NOT NULL); INSERT INTO rel_user VALUES (1), (2); INSERT INTO rel_group VALUES (100); INSERT INTO rel_profile VALUES (10,100), (20,100); INSERT INTO rel_link VALUES (1,1,10,'a'), (2,1,10,'b'), (3,1,20,'a'), (4,2,10,'a'), (5,1,NULL,'n')");
+            string relationsFile = Path.Combine(directory, "customRelations.json");
+            await File.WriteAllTextAsync(relationsFile, """
+                [
+                  [
+                    {"sourceTable":"rel_user","targetTable":"rel_link","cardinality":"OneToMany","columns":[["userId","userId"]]},
+                    {"sourceTable":"rel_link","targetTable":"rel_profile","cardinality":"ManyToOne","columns":[["profileId","profileId"]]}
+                  ],
+                  [
+                    {"sourceTable":"rel_user","targetTable":"rel_link","cardinality":"OneToMany","columns":[["userId","userId"]]},
+                    {"sourceTable":"rel_link","targetTable":"rel_profile","cardinality":"ManyToOne","columns":[["profileId","profileId"]]},
+                    {"sourceTable":"rel_profile","targetTable":"rel_group","cardinality":"ManyToOne","columns":[["groupId","groupId"]]}
+                  ],
+                  [{"sourceTable":"rel_user","targetTable":"rel_link","cardinality":"OneToOne","columns":[["userId","userId"]]}]
+                ]
+                """);
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "sqlite", "--connection", ConnectionString, "--output", directory, "--namespace", "RelationSqlite.Data", "--custom-relations", relationsFile, "--schema-alias", "main=logical"], null);
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, new StringWriter()));
+            string runner = """
+                using System.Threading.Tasks;
+                using System;
+                using RelationSqlite.Data.Crudders;
+                using RelationSqlite.Data.Entities;
+                using RelationSqlite.Data.TableMaps;
+                using Zenze.Orm;
+                using Zenze.Queries;
+
+                namespace RelationSqlite.Data;
+
+                /// <summary>
+                /// Exercises generated relation paths against the supplied SQLite session
+                /// </summary>
+                public static class Runner
+                {
+                    /// <summary>
+                    /// Reads both directions and preserves association rows independently of destination deduplication
+                    /// </summary>
+                    /// <param name="session">The database session</param>
+                    /// <returns>The observed result counts</returns>
+                    public static async Task<string> RunAsync(QuerySession session)
+                    {
+                        CrudderFactory factory = new(session, resolveSchema: context => context.SchemaReference == "logical" ? "main" : context.SchemaReference);
+                        RelUserCrudder users = factory.Create<RelUserCrudder>();
+                        RelProfileCrudder profiles = factory.Create<RelProfileCrudder>();
+                        var selectedProfiles = await users.GetRelatedRelProfileListByUserIdAsync(new RelUser { UserId = 1 });
+                        var selectedUsers = await profiles.GetRelatedRelUserListByProfileIdAsync(new RelProfile { ProfileId = 10 });
+                        var associations = await users.GetRelatedRelLinkListByUserIdAsync(new RelUser { UserId = 1 });
+                        var missing = await users.GetRelatedRelProfileListByUserIdAsync(new RelUser { UserId = 999 });
+                        var selectedGroups = await users.GetRelatedRelGroupListByUserIdAsync(new RelUser { UserId = 1 });
+                        var groupUsers = await factory.Create<RelGroupCrudder>().GetRelatedRelUserListByGroupIdAsync(new RelGroup { GroupId = 100 });
+                        bool rejected = false;
+                        try
+                        {
+                            await users.GetRelatedRelLinkByUserIdAsync(new RelUser { UserId = 1 });
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            rejected = true;
+                        }
+                        return $"{selectedProfiles.Count},{selectedUsers.Count},{associations.Count},{missing.Count},{selectedGroups.Count},{groupUsers.Count},{rejected}";
+                    }
+                }
+                """;
+            //compilo il risultato dello scaffold ed eseguo le query sul database reale, includendo duplicati e valori null nel ponte
+            string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+            var trees = Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories).Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path))).Append(CSharpSyntaxTree.ParseText(runner));
+            CSharpCompilation compilation = CSharpCompilation.Create("GeneratedRelationSqlite", trees, trustedAssemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            using MemoryStream stream = new();
+            EmitResult result = compilation.Emit(stream);
+            Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+            Assembly generated = AssemblyLoadContext.Default.LoadFromStream(new MemoryStream(stream.ToArray()));
+            MethodInfo method = generated.GetType("RelationSqlite.Data.Runner")?.GetMethod("RunAsync") ?? throw new InvalidOperationException();
+            Assert.Equal("2,2,4,0,1,2,True", await (method.Invoke(null, [session]) as Task<string> ?? throw new InvalidOperationException()));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     /// <summary>

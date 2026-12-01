@@ -1,17 +1,15 @@
 using System;
 
-namespace Zenze.Scaffolding.Templates;
+namespace Zenze.TestFixtures;
 
 /// <summary>
-/// Template of the enumerations of a table: one enumeration for each ENUM column, with the conversions from and to the values stored in the database
+/// Provides sample enumerations: one enumeration for each ENUM column, with the conversions from and to the values stored in the database
 /// </summary>
-/// <template>Class name: the entity name followed by Enums; generated only for a table with ENUM columns.</template>
-public static class TemplateEnums
+public static class FixtureEnums
 {
     /// <summary>
     /// Values of the status column
     /// </summary>
-    /// <template>One enumeration for each ENUM column, named like the entity property; one member for each value, in PascalCase, in declaration order.</template>
     public enum Status
     {
         /// <summary>
@@ -31,7 +29,6 @@ public static class TemplateEnums
     /// <param name="value">The value stored in the database</param>
     /// <returns>The value</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not one of the declared values</exception>
-    /// <template>One method for each ENUM column, named Get followed by the enumeration name, with one case for each value.</template>
     public static Status GetStatus(string value) => value switch
     {
         "draft" => Status.Draft,
@@ -45,7 +42,6 @@ public static class TemplateEnums
     /// <param name="value">The value</param>
     /// <returns>The value stored in the database</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not a member of the enumeration</exception>
-    /// <template>One overload for each ENUM column, with one case for each value.</template>
     public static string GetDbValue(Status value) => value switch
     {
         Status.Draft => "draft",

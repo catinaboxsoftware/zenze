@@ -132,7 +132,7 @@ public sealed class PredicateTests
     public void CreatesConditionsFromAColumn()
     {
         TestTableMap orders = new("orders", "o", "id", "status", "total", "code", "deleted_at", "created_at");
-        PredicateCollection where = new PredicateCollection().Add(orders["status"].EqualTo("paid").AddOr(orders["total"].GreaterThan(100))).AddAnd(orders["id"].In(new[] { 1, 2 }));
+        PredicateCollection where = new PredicateCollection().Add(orders["status"].EqualTo("paid").AddOr(orders["total"].GreaterThan(100))).AddAnd(orders["id"].In(new object[] { 1, 2 }));
         Assert.Equal("SELECT `o`.`id` FROM `orders` AS `o` WHERE (`o`.`status` = @p0 OR `o`.`total` > @p1) AND `o`.`id` IN (@p2, @p3)", GetMySql(new SelectQuery().Select(orders["id"]).From(orders).Where(where)));
 
         Assert.Equal("SELECT `o`.`total` AS `b` FROM `orders` AS `o`", GetMySql(new SelectQuery().Select(orders["total"].As("a").As("b")).From(orders)));

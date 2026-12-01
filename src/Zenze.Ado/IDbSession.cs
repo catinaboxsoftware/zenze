@@ -133,11 +133,11 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// </summary>
     /// <typeparam name="TRow">The type of the objects read</typeparam>
     /// <param name="sql">The SQL text</param>
-    /// <param name="read">Reads the current row of the reader</param>
+    /// <param name="hydrate">Creates an object from the current row of the reader</param>
     /// <param name="parameters">The parameters referenced by the text, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The rows read, in order</returns>
-    Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> read, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and loads every result into a table of a data set

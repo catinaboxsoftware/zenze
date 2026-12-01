@@ -1,6 +1,8 @@
+using System;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zenze.Queries;
+using Zenze.Queries.Mapping;
 
 namespace Zenze.Orm;
 
@@ -17,11 +19,13 @@ public static class OrmServiceCollectionExtensions
         /// registered without a key; injected with <c>[FromKeyedServices(key)]</c> it is created for that key (with <see cref="KeyedService.AnyKey"/>), on the session of the key.
         /// It needs the database registered without a key, or with that key, when it is injected. Calling it more times registers it once; a factory registered before by the application is kept.
         /// </summary>
+        /// <param name="resolveSchema">Resolves schema references with the services of the current scope, or null for identity</param>
         /// <returns>The services</returns>
-        public IServiceCollection AddZenzeOrm()
+        public IServiceCollection AddZenzeOrm(Func<IServiceProvider, SchemaResolutionContext, string>? resolveSchema = null)
         {
-            services.TryAddScoped(provider => new CrudderFactory(provider.GetRequiredService<QuerySession>(), [.. provider.GetServices<ICrudderHook>()], provider.GetRequiredService<DatabaseTarget>().Schema));
-            services.TryAddKeyedScoped(KeyedService.AnyKey, (provider, key) => new CrudderFactory(provider.GetRequiredKeyedService<QuerySession>(key), [.. provider.GetServices<ICrudderHook>()], provider.GetRequiredKeyedService<DatabaseTarget>(key).Schema));
+            services.AddZenzeTableMaps(resolveSchema);
+            services.TryAddScoped(provider => new CrudderFactory(provider.GetRequiredService<QuerySession>(), provider.GetRequiredService<TableMapFactory>(), [.. provider.GetServices<ICrudderHook>()]));
+            services.TryAddKeyedScoped(KeyedService.AnyKey, (provider, key) => new CrudderFactory(provider.GetRequiredKeyedService<QuerySession>(key), provider.GetRequiredKeyedService<TableMapFactory>(key), [.. provider.GetServices<ICrudderHook>()]));
             return services;
         }
     }

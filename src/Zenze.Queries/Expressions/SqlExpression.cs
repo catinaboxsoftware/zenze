@@ -48,6 +48,13 @@ public static class SqlExpression
     public static AggregateFunctionExpression Count(ISqlExpression argument, bool distinct = false) => AggregateCall(SqlFunctionNames.COUNT, argument, distinct);
 
     /// <summary>
+    /// Creates a COUNT call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="distinct">Whether to aggregate distinct values</param>
+    public static AggregateFunctionExpression Count(IColumnMap column, bool distinct = false) => Count((ISqlExpression)column, distinct);
+
+    /// <summary>
     /// SUM(column)
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -59,6 +66,13 @@ public static class SqlExpression
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="distinct">Whether to sum only distinct values</param>
     public static AggregateFunctionExpression Sum(ISqlExpression argument, bool distinct = false) => AggregateCall(SqlFunctionNames.SUM, argument, distinct);
+
+    /// <summary>
+    /// Creates a SUM call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="distinct">Whether to aggregate distinct values</param>
+    public static AggregateFunctionExpression Sum(IColumnMap column, bool distinct = false) => Sum((ISqlExpression)column, distinct);
 
     /// <summary>
     /// AVG(column)
@@ -74,6 +88,13 @@ public static class SqlExpression
     public static AggregateFunctionExpression Avg(ISqlExpression argument, bool distinct = false) => AggregateCall(SqlFunctionNames.AVG, argument, distinct);
 
     /// <summary>
+    /// Creates an AVG call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="distinct">Whether to aggregate distinct values</param>
+    public static AggregateFunctionExpression Avg(IColumnMap column, bool distinct = false) => Avg((ISqlExpression)column, distinct);
+
+    /// <summary>
     /// MIN(column)
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -83,6 +104,12 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     public static AggregateFunctionExpression Min(ISqlExpression argument) => AggregateCall(SqlFunctionNames.MIN, argument);
+
+    /// <summary>
+    /// Creates a MIN call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static AggregateFunctionExpression Min(IColumnMap column) => Min((ISqlExpression)column);
 
     /// <summary>
     /// MAX(column)
@@ -95,6 +122,12 @@ public static class SqlExpression
     /// <param name="argument">A mapped column or an expression</param>
     public static AggregateFunctionExpression Max(ISqlExpression argument) => AggregateCall(SqlFunctionNames.MAX, argument);
 
+    /// <summary>
+    /// Creates a MAX call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static AggregateFunctionExpression Max(IColumnMap column) => Max((ISqlExpression)column);
+
 
     /// <summary>
     /// GROUPING(columns): 1 in the super-aggregate rows added by <c>WithRollup()</c> where the column is rolled up, 0 otherwise,
@@ -103,12 +136,19 @@ public static class SqlExpression
     /// </summary>
     /// <param name="columnNames">The GROUP BY column names, at least one</param>
     public static FunctionExpression Grouping(params string[] columnNames) => columnNames.Length > 0 ? new(SqlFunctionNames.GROUPING, [.. columnNames.Select(Col)]) : throw new ArgumentException("At least one column is required", nameof(columnNames));
+
     /// <summary>
     /// GROUPING(expressions): 1 in the super-aggregate rows added by <c>WithRollup()</c> where the expression is rolled up, 0 otherwise.
     /// With more expressions, a bit mask. Requires MySQL 8.0.
     /// </summary>
     /// <param name="expressions">The GROUP BY mapped columns or expressions, at least one</param>
     public static FunctionExpression Grouping(params ISqlExpression[] expressions) => expressions.Length > 0 ? new(SqlFunctionNames.GROUPING, expressions) : throw new ArgumentException("At least one expression is required", nameof(expressions));
+
+    /// <summary>
+    /// Creates a GROUPING call on mapped columns
+    /// </summary>
+    /// <param name="columns">The mapped columns, in argument order</param>
+    public static FunctionExpression Grouping(params IColumnMap[] columns) => Grouping((ISqlExpression[])columns);
 
     #endregion
 
@@ -128,6 +168,14 @@ public static class SqlExpression
     public static FunctionExpression Coalesce(ISqlExpression argument, params object?[] fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [argument, .. (fallbacks ?? [null]).Select(Arg)]);
 
     /// <summary>
+    /// Creates a COALESCE call with fallback values converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="fallbacks">The fallback values, in order; a null array supplies one SQL NULL</param>
+    public static FunctionExpression Coalesce<T>(ColumnMap<T> column, params T[]? fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [column, .. (fallbacks == null ? new[] { Arg(null) } : fallbacks.Select(value => Arg(column.GetDbValue(value))))]);
+
+    /// <summary>
     /// NULLIF(column, value): NULL when the column equals the value, the column otherwise (e.g. <c>NullIf("u.nickname", "")</c>)
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -140,6 +188,14 @@ public static class SqlExpression
     /// <param name="value">The value: an expression or mapped column is written as-is, anything else as a parameter</param>
     public static FunctionExpression NullIf(ISqlExpression argument, object? value) => new FunctionExpression(SqlFunctionNames.NULLIF, [argument, Arg(value)]);
 
+    /// <summary>
+    /// Creates a NULLIF call with a value converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="value">The value compared with the column</param>
+    public static FunctionExpression NullIf<T>(ColumnMap<T> column, T value) => new FunctionExpression(SqlFunctionNames.NULLIF, [column, Arg(column.GetDbValue(value))]);
+
     #endregion
 
     #region Strings
@@ -149,12 +205,23 @@ public static class SqlExpression
     /// </summary>
     /// <param name="columnNames">The column names, optionally qualified</param>
     public static FunctionExpression Concat(params string[] columnNames) => new FunctionExpression(SqlFunctionNames.CONCAT, [.. columnNames.Select(Col)]);
+
+    /// <summary>
+    /// Creates a CONCAT call without arguments
+    /// </summary>
+    public static FunctionExpression Concat() => new FunctionExpression(SqlFunctionNames.CONCAT, []);
     /// <summary>
     /// String concatenation, written by the dialect (<c>a || b</c> in standard SQL, <c>CONCAT(a, b)</c> in MySQL)
     /// (e.g. <c>Concat(Column("u.first_name"), Value(" "), Column("u.last_name"))</c>)
     /// </summary>
     /// <param name="arguments">The arguments: mapped columns or expressions</param>
     public static FunctionExpression Concat(params ISqlExpression[] arguments) => new FunctionExpression(SqlFunctionNames.CONCAT, arguments);
+
+    /// <summary>
+    /// Creates a CONCAT call on mapped columns
+    /// </summary>
+    /// <param name="columns">The mapped columns, in argument order</param>
+    public static FunctionExpression Concat(params IColumnMap[] columns) => Concat((ISqlExpression[])columns);
 
     /// <summary>
     /// Length in characters, written by the dialect (<c>CHAR_LENGTH(x)</c> in standard SQL and MySQL)
@@ -166,6 +233,12 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     public static FunctionExpression Length(ISqlExpression argument) => Function(SqlFunctionNames.LENGTH, argument);
+
+    /// <summary>
+    /// Creates a LENGTH call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Length(IColumnMap column) => Length((ISqlExpression)column);
 
     /// <summary>
     /// Substring, written by the dialect (<c>SUBSTRING(x FROM start FOR length)</c> in standard SQL, <c>SUBSTRING(x, start, length)</c> in MySQL)
@@ -183,6 +256,14 @@ public static class SqlExpression
     public static FunctionExpression Substring(ISqlExpression argument, int start, int? length = null) => new FunctionExpression(SqlFunctionNames.SUBSTRING, length == null ? [argument, Int(start)] : [argument, Int(start), Int(length.Value)]);
 
     /// <summary>
+    /// Creates a SUBSTRING call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="start">The one-based start position</param>
+    /// <param name="length">The number of characters, or null for the remainder</param>
+    public static FunctionExpression Substring(IColumnMap column, int start, int? length = null) => Substring((ISqlExpression)column, start, length);
+
+    /// <summary>
     /// UPPER(column)
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -192,6 +273,12 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     public static FunctionExpression Upper(ISqlExpression argument) => Function(SqlFunctionNames.UPPER, argument);
+
+    /// <summary>
+    /// Creates a UPPER call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Upper(IColumnMap column) => Upper((ISqlExpression)column);
 
     /// <summary>
     /// LOWER(column)
@@ -205,6 +292,12 @@ public static class SqlExpression
     public static FunctionExpression Lower(ISqlExpression argument) => Function(SqlFunctionNames.LOWER, argument);
 
     /// <summary>
+    /// Creates a LOWER call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Lower(IColumnMap column) => Lower((ISqlExpression)column);
+
+    /// <summary>
     /// TRIM(column): removes leading and trailing spaces
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -214,6 +307,12 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     public static FunctionExpression Trim(ISqlExpression argument) => Function(SqlFunctionNames.TRIM, argument);
+
+    /// <summary>
+    /// Creates a TRIM call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Trim(IColumnMap column) => Trim((ISqlExpression)column);
 
     #endregion
 
@@ -231,6 +330,12 @@ public static class SqlExpression
     public static FunctionExpression Abs(ISqlExpression argument) => Function(SqlFunctionNames.ABS, argument);
 
     /// <summary>
+    /// Creates an ABS call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Abs(IColumnMap column) => Abs((ISqlExpression)column);
+
+    /// <summary>
     /// ROUND(column, decimals)
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -242,6 +347,13 @@ public static class SqlExpression
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="decimals">The number of decimal places</param>
     public static FunctionExpression Round(ISqlExpression argument, int decimals = 0) => new FunctionExpression(SqlFunctionNames.ROUND, [argument, Int(decimals)]);
+
+    /// <summary>
+    /// Creates a ROUND call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="decimals">The number of decimal places</param>
+    public static FunctionExpression Round(IColumnMap column, int decimals = 0) => Round((ISqlExpression)column, decimals);
 
     #endregion
 
@@ -313,6 +425,34 @@ public static class SqlExpression
     public static WindowExpression LagOver(ISqlExpression argument, WindowSpec window, int offset = 1, object? defaultValue = null) => Over(SqlFunctionNames.LAG, OffsetArguments(argument, offset, defaultValue), window);
 
     /// <summary>
+    /// Reads a preceding mapped column value without a default value
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="offset">The nonnegative row offset</param>
+    public static WindowExpression LagOver<T>(ColumnMap<T> column, WindowSpec window, int offset = 1) => LagOver((ISqlExpression)column, window, offset);
+
+    /// <summary>
+    /// Reads a preceding column value with a default converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="offset">The nonnegative row offset</param>
+    /// <param name="defaultValue">The default value converted as the column stores it</param>
+    public static WindowExpression LagOver<T>(ColumnMap<T> column, WindowSpec window, int offset, T defaultValue) => LagOver((ISqlExpression)column, window, offset, column.GetDbValue(defaultValue));
+
+    /// <summary>
+    /// Reads a preceding column value at offset one with a default converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="defaultValue">The default value converted as the column stores it</param>
+    public static WindowExpression LagOver<T>(ColumnMap<T> column, WindowSpec window, T defaultValue) => LagOver(column, window, 1, defaultValue);
+
+    /// <summary>
     /// LEAD(column, offset[, default]) OVER (window): the value of a following row of the partition
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -330,6 +470,34 @@ public static class SqlExpression
     public static WindowExpression LeadOver(ISqlExpression argument, WindowSpec window, int offset = 1, object? defaultValue = null) => Over(SqlFunctionNames.LEAD, OffsetArguments(argument, offset, defaultValue), window);
 
     /// <summary>
+    /// Reads a following mapped column value without a default value
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="offset">The nonnegative row offset</param>
+    public static WindowExpression LeadOver<T>(ColumnMap<T> column, WindowSpec window, int offset = 1) => LeadOver((ISqlExpression)column, window, offset);
+
+    /// <summary>
+    /// Reads a following column value with a default converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="offset">The nonnegative row offset</param>
+    /// <param name="defaultValue">The default value converted as the column stores it</param>
+    public static WindowExpression LeadOver<T>(ColumnMap<T> column, WindowSpec window, int offset, T defaultValue) => LeadOver((ISqlExpression)column, window, offset, column.GetDbValue(defaultValue));
+
+    /// <summary>
+    /// Reads a following column value at offset one with a default converted by the mapped column
+    /// </summary>
+    /// <typeparam name="T">The .NET type of the column values</typeparam>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="defaultValue">The default value converted as the column stores it</param>
+    public static WindowExpression LeadOver<T>(ColumnMap<T> column, WindowSpec window, T defaultValue) => LeadOver(column, window, 1, defaultValue);
+
+    /// <summary>
     /// FIRST_VALUE(column) OVER (window): the value of the first row of the frame
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -341,6 +509,13 @@ public static class SqlExpression
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="window">The window</param>
     public static WindowExpression FirstValueOver(ISqlExpression argument, WindowSpec window) => Over(SqlFunctionNames.FIRST_VALUE, [argument], window);
+
+    /// <summary>
+    /// Reads the first mapped column value in the window frame
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    public static WindowExpression FirstValueOver(IColumnMap column, WindowSpec window) => FirstValueOver((ISqlExpression)column, window);
 
     /// <summary>
     /// LAST_VALUE(column) OVER (window): the value of the last row of the frame.
@@ -360,6 +535,13 @@ public static class SqlExpression
     public static WindowExpression LastValueOver(ISqlExpression argument, WindowSpec window) => Over(SqlFunctionNames.LAST_VALUE, [argument], window);
 
     /// <summary>
+    /// Reads the last mapped column value in the window frame
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="window">The window specification</param>
+    public static WindowExpression LastValueOver(IColumnMap column, WindowSpec window) => LastValueOver((ISqlExpression)column, window);
+
+    /// <summary>
     /// NTH_VALUE(column, n) OVER (window): the value of the n-th row of the frame
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
@@ -374,6 +556,14 @@ public static class SqlExpression
     /// <param name="window">The window</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the position is not positive</exception>
     public static WindowExpression NthValueOver(ISqlExpression argument, int n, WindowSpec window) => n > 0 ? Over(SqlFunctionNames.NTH_VALUE, [argument, Int(n)], window) : throw new ArgumentOutOfRangeException(nameof(n), n, "The position must be positive");
+
+    /// <summary>
+    /// Reads the mapped column value at a position in the window frame
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="n">The one-based position</param>
+    /// <param name="window">The window specification</param>
+    public static WindowExpression NthValueOver(IColumnMap column, int n, WindowSpec window) => NthValueOver((ISqlExpression)column, n, window);
 
     /// <summary>
     /// A window-only function without a dedicated method and without arguments: <c>NAME() OVER (window)</c>
@@ -395,6 +585,14 @@ public static class SqlExpression
     /// <param name="window">The window</param>
     /// <param name="arguments">The arguments: mapped columns or expressions</param>
     public static WindowExpression WindowFunction(string functionName, WindowSpec window, params ISqlExpression[] arguments) => Over(functionName, arguments, window);
+
+    /// <summary>
+    /// Creates a custom window function call on mapped columns
+    /// </summary>
+    /// <param name="functionName">The SQL function name</param>
+    /// <param name="window">The window specification</param>
+    /// <param name="columns">The mapped columns, in argument order</param>
+    public static WindowExpression WindowFunction(string functionName, WindowSpec window, params IColumnMap[] columns) => WindowFunction(functionName, window, (ISqlExpression[])columns);
 
     #endregion
 
@@ -852,6 +1050,13 @@ public static class SqlExpression
     /// <param name="typeName">The target type, as the database names it (e.g. "DECIMAL(10, 2)", "CHAR(20)")</param>
     public static CastExpression Cast(ISqlExpression argument, string typeName) => new CastExpression(argument, typeName);
 
+    /// <summary>
+    /// Creates a CAST call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="typeName">The SQL type to cast to</param>
+    public static CastExpression Cast(IColumnMap column, string typeName) => Cast((ISqlExpression)column, typeName);
+
     #endregion
 
     #region Generic functions
@@ -876,6 +1081,13 @@ public static class SqlExpression
     public static FunctionExpression Func(string functionName, params ISqlExpression[] arguments) => new FunctionExpression(functionName, arguments);
 
     /// <summary>
+    /// Creates a custom scalar function call on mapped columns
+    /// </summary>
+    /// <param name="functionName">The SQL function name</param>
+    /// <param name="columns">The mapped columns, in argument order</param>
+    public static FunctionExpression Func(string functionName, params IColumnMap[] columns) => Func(functionName, (ISqlExpression[])columns);
+
+    /// <summary>
     /// An aggregate function without arguments and without a dedicated method, usable alone or with
     /// <see cref="AggregateFunctionExpression.Over()"/>
     /// </summary>
@@ -895,6 +1107,13 @@ public static class SqlExpression
     /// <param name="functionName">The function name</param>
     /// <param name="arguments">The arguments: mapped columns or expressions</param>
     public static AggregateFunctionExpression Aggregate(string functionName, params ISqlExpression[] arguments) => new(functionName, arguments);
+
+    /// <summary>
+    /// Creates a custom aggregate function call on mapped columns
+    /// </summary>
+    /// <param name="functionName">The SQL function name</param>
+    /// <param name="columns">The mapped columns, in argument order</param>
+    public static AggregateFunctionExpression Aggregate(string functionName, params IColumnMap[] columns) => Aggregate(functionName, (ISqlExpression[])columns);
 
     #endregion
 

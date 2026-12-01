@@ -20,6 +20,11 @@ public sealed class TableDbSession(DataTable table) : IDbSession
     /// </summary>
     public List<string> Sql { get; } = [];
 
+    /// <summary>
+    /// Gets the parameter dictionaries received by row reads, in order
+    /// </summary>
+    public List<IReadOnlyDictionary<string, object?>?> RowParameters { get; } = [];
+
     /// <inheritdoc />
     public DbTransaction? CurrentTransaction => null;
 
@@ -68,14 +73,15 @@ public sealed class TableDbSession(DataTable table) : IDbSession
     public Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => throw new NotSupportedException("The table session has no connection");
 
     /// <inheritdoc />
-    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> read, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
     {
         Sql.Add(sql);
+        RowParameters.Add(parameters);
         using DataTableReader reader = table.CreateDataReader();
         List<TRow> rows = [];
         while (reader.Read())
         {
-            rows.Add(read(reader));
+            rows.Add(hydrate(reader));
         }
         return Task.FromResult(rows);
     }

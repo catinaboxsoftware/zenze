@@ -25,10 +25,10 @@
     <Project Path="src/Scaffolding/Zenze.Scaffolding.MySql/Zenze.Scaffolding.MySql.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding.PostgreSql/Zenze.Scaffolding.PostgreSql.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding.Sqlite/Zenze.Scaffolding.Sqlite.csproj" />
-    <Project Path="src/Scaffolding/Zenze.Scaffolding.Templates/Zenze.Scaffolding.Templates.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding/Zenze.Scaffolding.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Zenze.TestFixtures/Zenze.TestFixtures.csproj" />
     <Project Path="tests/Zenze.IntegrationTests/Zenze.IntegrationTests.csproj" />
     <Project Path="tests/Zenze.Tests/Zenze.Tests.csproj" />
   </Folder>

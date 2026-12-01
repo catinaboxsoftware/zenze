@@ -21,6 +21,8 @@ Supporta **MySQL**, **MariaDB**, **PostgreSQL** e **SQLite**, su .NET 10.
 - [Da EF Core a Zenze](#da-ef-core-a-zenze)
 - [Da Dapper a Zenze](#da-dapper-a-zenze)
 - [Approfondimento: il comando scaffold](#approfondimento-il-comando-scaffold)
+- [Relazioni custom](#relazioni-custom)
+- [Alias degli schemi](#alias-degli-schemi)
 - [Approfondimento: l'API delle query](#approfondimento-lapi-delle-query)
 
 ---
@@ -188,11 +190,11 @@ WHERE `o`.`status` = @p0 ORDER BY `o`.`created_at` DESC LIMIT 20
 
 Zenze è fatta di tre pacchetti impilati l'uno sull'altro: usa solo la parte che ti serve.
 
-| Pacchetto | Cosa offre | Quando usarlo |
-|---|---|---|
-| **Zenze.Ado** | `IDbSession` / `DbSession`: una connessione e una transazione opzionale per un'unità di lavoro, su qualsiasi driver ADO.NET. Testo SQL con parametri, righe lette con una funzione, scalari, reader, data table e view, batch di comandi, transazioni (`RunInTransactionAsync` si unisce a una transazione esterna). | Scrivi l'SQL a mano e vuoi una sessione pulita. |
-| **Zenze.Queries** | Il query builder (`SelectQuery`, `InsertQuery`, `UpdateQuery`, `DeleteQuery`), i dialetti, `QuerySession`, una sessione che esegue anche le query costruite con il suo dialetto, la base delle table map generate (`TableMapBase`, `ColumnMap`) e la registrazione delle sessioni nella dependency injection. | Vuoi l'SQL senza concatenare stringhe, per più database. |
-| **Zenze.Orm** | La base delle entity e dei crudder generati: `CrudderBase`, `CrudderFactory`, gli hook e `AddZenzeOrm()` per la dependency injection. | Vuoi un CRUD tipizzato per ogni tabella, generato dallo schema. |
+| Pacchetto | Cosa offre |
+|---|---|
+| **Zenze.Ado** | `IDbSession` / `DbSession`: una connessione e una transazione opzionale per un'unità di lavoro, su qualsiasi driver ADO.NET. Testo SQL con parametri, righe lette con una funzione, scalari, reader, data table e view, batch di comandi, transazioni (`RunInTransactionAsync` si unisce a una transazione esterna). |
+| **Zenze.Queries** | Il query builder (`SelectQuery`, `InsertQuery`, `UpdateQuery`, `DeleteQuery`), i dialetti, `QuerySession`, una sessione che esegue anche le query costruite con il suo dialetto, la base delle table map generate (`TableMapBase`, `ColumnMap<T>`) e la registrazione delle sessioni nella dependency injection. |
+| **Zenze.Orm** | La base delle entity e dei crudder generati: `EntityBase<TSelf>`, `CrudderBase`, `CrudderFactory`, gli hook e `AddZenzeOrm()` per la dependency injection. |
 
 ### Perché usare ciascuna parte
 
@@ -277,7 +279,9 @@ Le parti generate (`.g.cs`) vengono sovrascritte a ogni generazione; le parti sc
 
 ### La Entity
 
-Una classe semplice con una proprietà per colonna, nel namespace `Entities`. È **partial**: aggiungi i tuoi membri nel file scritto a mano.
+Una classe con una proprietà per colonna, nel namespace `Entities`. Deriva da `EntityBase<TEntity>`, che implementa `IEntity<TEntity>` e centralizza copia, clonazione, idratazione e change tracking con bitmap: `Hydrate(source)` copia i valori salvati e resetta il change tracker; `Hydrate(this)` accetta i valori correnti senza ricopiarli. La classe generata mantiene soltanto metadati delle colonne, proprietà e assegnazioni di copia tipizzate; il crudder chiama direttamente il contratto dell’entity. È **partial**: aggiungi i tuoi membri nel file scritto a mano.
+
+`IEntity<TEntity>` espone `CopyTo`, `Clone`, `Hydrate`, `ClearChangedColumns`, `MarkAllColumnsChanged`, `SetColumnChange`, `IsColumnChanged` e `GetOriginalValue`. `ClearChangedColumns()` accetta i valori correnti come salvati senza ricopiarli; `Hydrate(source)` copia i valori, comprese tutte le componenti della primary key, e poi lo chiama. `CopyTo(destination, includePrimaryKey: false)` conserva per default le chiavi del destinatario; `Clone(includePrimaryKey: false)` mantiene le chiavi della nuova istanza. Passa `true` per copiare anche tutte le componenti della primary key. I valori generati che non appartengono alla chiave vengono copiati in entrambi i casi. `SetColumnChange(column, true)` marca una colonna senza modificarne il valore né inventare un valore originale; `false` azzera soltanto quel flag e il relativo valore originale registrato.
 
 ```csharp
 // Entities/User.cs: la parte scritta a mano, mai sovrascritta dallo scaffold
@@ -289,7 +293,7 @@ public partial class User
 }
 ```
 
-- **Tracciamento delle modifiche.** Ogni setter segna la sua colonna. Un insert scrive solo le colonne impostate, così le altre prendono il **default del database**; un update scrive solo le colonne modificate. `MarkAllColumnsChanged()` segna tutte le colonne (ad esempio per inserire una copia di una entity letta dal database).
+- **Tracciamento delle modifiche.** Ogni setter segna la sua colonna. Un insert scrive solo le colonne impostate, così le altre prendono il **default del database**; un update scrive solo le colonne modificate. `MarkAllColumnsChanged()` segna tutte le colonne (ad esempio per inserire una copia di una entity letta dal database). Il crudder identifica le colonne tracciate attraverso le mappe; l’entity possiede la corrispondenza fra nome e bit, indipendentemente dall’ordine delle colonne nel crudder o nella mappa.
 - **Valori originali.** Dopo una lettura o una scrittura, il setter conserva il valore precedente alla prima modifica; gli hook ricevono il valore vecchio e quello nuovo.
 - **Colonne generate** (`AS (...)`): hanno un setter internal; solo il crudder le imposta, con il valore letto dal database.
 - **Colonne ENUM**: diventano un'enumerazione in `UserEnums`, nel namespace `Enums` (ad esempio `UserEnums.Status.Active`), con la conversione da e verso il testo salvato nel database.
@@ -299,9 +303,24 @@ public partial class User
 
 La mappa della tabella, usata per scrivere le query: il nome della tabella, un alias opzionale, uno schema opzionale e una `ColumnMap<T>` tipizzata per colonna, con gli stessi nomi delle proprietà della entity. `T` è il tipo .NET della colonna (`ColumnMap<decimal>`, `ColumnMap<string?>` per una colonna che accetta NULL, `ColumnMap<UserEnums.Status>` per una colonna ENUM): le condizioni, `Set` e `Value` su di lei accettano solo valori di quel tipo, e li scrivono come li salva il database (un'enumerazione come il suo testo, un GUID come testo dove la colonna lo salva così, un cast verso un'enumerazione di PostgreSQL).
 
+
+Le mappe delle colonne contengono anche il comportamento del database usato da `CrudderBase`:
+
+| Flag | Significato |
+|---|---|
+| `IsPrimaryKey` | La colonna appartiene alla primary key; `ITableMap.PrimaryKey` conserva l’ordine dichiarato delle componenti. |
+| `IsGenerated` | La colonna è calcolata dal database e viene omessa da INSERT e UPDATE. |
+| `IsAutoIncrement` | Il database assegna un numero incrementale quando la colonna è omessa nell’insert. |
+| `IsSetOnInsert` | Il database può fornire un valore all’insert: default, NULL implicito, auto-increment o valore calcolato. |
+| `IsUpdatedOnUpdate` | Il database può aggiornare automaticamente il valore tramite un calcolo o `ON UPDATE`. |
+
+Una colonna con `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` ha `IsGenerated = false`, `IsSetOnInsert = true` e `IsUpdatedOnUpdate = true`; rimane scrivibile esplicitamente. Le colonne calcolate implicano entrambi i flag sugli effetti, mentre auto-increment implica `IsSetOnInsert`. I default vengono letti dal catalogo del database, compresi quelli dei domini PostgreSQL. Gli effetti dei trigger richiedono metadati espliciti sulle colonne nello schema fornito al generatore.
+
+Il crudder comune filtra le colonne prima di convertirne i valori, mantiene i valori CLR per gli hook e decide le riletture della riga da questi flag. Gli insert normali con tutte le colonne valorizzate e senza valori automatici e gli update normali senza modifiche automatiche accettano i valori scritti senza rilettura; le operazioni Ignore mantengono la rilettura prevista. Gli insert bulk continuano a omettere esplicitamente rilettura e hook. I crudder generati forniscono l’accesso tipizzato alle colonne anziché ripetere queste regole.
+
 ```csharp
 // una mappa con un alias: le sue colonne vengono scritte con l'alias
-UserTableMap u = new("u");   // oppure TableMapFactory.Create<UserTableMap>("u")
+UserTableMap u = new("u");   // oppure new TableMapFactory().Create<UserTableMap>("u")
 SelectQuery emailsQuery = Query
     .Select(u.Email)
     .From(u);                // SELECT `u`.`email` FROM `users` AS `u`
@@ -318,6 +337,8 @@ Una mappa è immutabile, quindi può essere condivisa da più query e crudder; p
 ### Il Crudder
 
 La classe che legge e scrive le righe di una tabella, costruita su `CrudderBase`. Crealo dalla `CrudderFactory`, usalo, buttalo: conserva le join che aggiungi, quindi non è fatto per essere condiviso. Il suo costruttore è privato: un crudder si crea solo da una factory, che gli dà la sessione, gli hook e lo schema di default (`crudders.Create<UserCrudder>()`, oppure `crudders.Create<UserCrudder, UserTableMap>(mappa)` su una mappa creata prima).
+
+Le foreign key generano anche `GetRelated[Tabella]By[Colonna]Async(entity)` sul crudder referente e `GetRelated[Tabella]ListBy[Colonna]Async(entity)` sul crudder referenziato. `[Tabella]` è il nome dell'entity generata; per le chiavi composite, `[Colonna]` concatena i nomi delle proprietà generate nell'ordine della foreign key. Questi metodi restituiscono un'entity o una lista, creano internamente le mappe tramite la table map factory del chiamante e usano la sua sessione e transazione e restituiscono null o una lista vuota senza eseguire query quando il valore di una foreign key diretta è NULL. Vengono generate solo le relazioni fra tabelle incluse nello scaffold; le join restano esplicite.
 
 | Metodo | SQL |
 |---|---|
@@ -469,7 +490,7 @@ public sealed class TenantOrders(CrudderFactory crudders)
         // una mappa in uno schema: `tenant_foo_0042`.`orders` AS `o`
         OrderTableMap o = new("o", "tenant_foo_0042");
         // lo stesso con la factory statica, senza alias
-        OrderTableMap archive = TableMapFactory.Create<OrderTableMap>(null, "archive_2024");
+        OrderTableMap archive = new TableMapFactory().Create<OrderTableMap>(null, "archive_2024");
         // un crudder su una tabella di quello schema
         OrderCrudder orders = crudders.Create<OrderCrudder>("o", "tenant_foo_0042");
         return await orders.SelectWhereAsync(orders.Table.Status.EqualTo("paid"));
@@ -759,7 +780,7 @@ Un confronto onesto: cosa fa meglio ciascuno e cosa Zenze non fa. I numeri delle
 | Nomi di tabelle e colonne controllati dal compilatore | sì, dal modello | no, sono stringhe | sì, dalle mappe generate (le stringhe restano possibili) |
 | Righe in oggetti | automatico: entity e proiezioni | automatico per nome di colonna, con codice generato a runtime | entity generate; DTO e record per nome di colonna, oppure letti con una funzione che scrivi tu |
 | Tracciamento delle modifiche | tutto il grafo, nel contesto | nessuno | ogni entity tiene traccia delle colonne modificate; niente grafo, niente contesto |
-| Relazioni | navigation, `Include`, lazy loading | multi-mapping a mano | nessuna: le join si scrivono esplicitamente (le foreign key vengono lette dallo scaffold ma non ancora usate) |
+| Relazioni | navigation, `Include`, lazy loading | multi-mapping a mano | metodi generati per leggere le righe correlate tramite foreign key; join esplicite |
 | Insert con rilettura di chiave e default | sì | a mano | sì, anche delle colonne generate e con `ON UPDATE` |
 | Molte righe | `AddRange` e `SaveChanges`, a batch | `Execute` con una lista: un comando per riga, senza batch | `InsertManyAsync` (a batch, chiavi rilette) e `BulkInsertAsync` (`INSERT` su più righe) |
 | Funzionalità dei database | tramite il provider, in parte | qualsiasi, come SQL a mano | nel dialetto: upsert, `RETURNING`, window function, `GROUPING SETS`, lock, optimizer hint, named lock di MySQL |
@@ -929,7 +950,7 @@ zenze scaffold --provider <name> --output <directory> --namespace <namespace> [o
 
 | Opzione | Significato |
 |---|---|
-| `--output <directory>` | La directory del codice generato. Una directory per schema: i file delle tabelle che non esistono più vengono cancellati dalle sue cartelle generate (`Entities/Generated`, `Enums`, `TableMaps`, `Crudders/Generated`; con `--mode query` solo `Enums` e `TableMaps`). |
+| `--output <directory>` | La directory del codice generato. Una directory per insieme di modelli generati (schema radice e dipendenze referenziate): i file delle tabelle che non esistono più vengono cancellati dalle sue cartelle generate (`Entities/Generated`, `Enums`, `TableMaps`, `Crudders/Generated`; con `--mode query` solo `Enums` e `TableMaps`). |
 | `--namespace <namespace>` | Il namespace radice: il codice va nei suoi namespace `Entities`, `TableMaps`, `Crudders` ed `Enums`. |
 | `--mode <mode>` | Cosa viene generato: `orm` (default) le entity, le table map, i crudder e le enumerazioni, per `Zenze.Orm`; `query` solo le table map e le enumerazioni, per il query builder di `Zenze.Queries` (vedi [Solo il query builder](#solo-il-query-builder)). |
 | `--connection <string>` | La stringa di connessione; per default la variabile d'ambiente `ZENZE_CONNECTION`. Il database letto è quello della connessione (per PostgreSQL, lo schema corrente: il primo del `search_path`; per SQLite, il database `main` del file, ad esempio `Data Source=app.db`). |
@@ -937,21 +958,113 @@ zenze scaffold --provider <name> --output <directory> --namespace <namespace> [o
 | `--singularize` | Nomi delle entity al singolare inglese: `users` dà `User`, `order_items` dà `OrderItem`. Per default una entity ha il nome della sua tabella, in PascalCase (`Users`). |
 | `--entity-suffix <suffix>` | Il suffisso dei nomi delle entity, `Entity` per default, aggiunto come dice `--entity-suffix-policy`. |
 | `--entity-suffix-policy <policy>` | `auto` (default): il suffisso solo sui nomi in conflitto con un tipo .NET usato dal codice generato o con una parte del namespace (`Task` dà `TaskEntity`); `all`: su ogni nome calcolato da una tabella (`users` dà `UsersEntity`). I nomi scelti con `--entity-name` restano come sono. |
-| `--entity-name <table=Name>` | Il nome della entity di una tabella, scelto a mano; ripetibile (ad esempio `--entity-name utenti=Utente` per tabelle con nomi in un'altra lingua). |
+| `--entity-name <[schema.]table=Name>` | Il nome della entity di una tabella, scelto a mano; ripetibile (ad esempio `--entity-name utenti=Utente` per tabelle con nomi in un'altra lingua). |
 | `--exclude-table <table>` | Una tabella esclusa dal codice generato, ad esempio quella di uno strumento di migrazione; ripetibile. Un nome che non è una tabella del database viene rifiutato. |
 | `--guid-policy <policy>` | Quali colonne di MySQL, MariaDB e SQLite sono `Guid`: `manual` (default) le colonne `uuid` e quelle indicate con `--guid`; `auto` ogni colonna `uuid`, `char(36)` e `binary(16)`; `never` nessuna (`uuid` e `char(36)` sono `string`, `binary(16)` è `byte[]`). Su PostgreSQL `uuid` è sempre `Guid`, perché Npgsql non lo legge né lo confronta come testo, quindi `never` viene rifiutato. Su SQLite i tipi dichiarati `UUID`, `GUID` e `UNIQUEIDENTIFIER` valgono come `uuid`, mentre `binary(16)` e `BLOB(16)` restano `byte[]`, perché Microsoft.Data.Sqlite scrive i GUID come testo. Il codice generato scrive come testo i GUID `char(36)` e `uuid` e li legge in entrambe le forme, quindi funzionano con qualsiasi `GuidFormat` di MySqlConnector; `binary(16)` come `Guid` richiede il `GuidFormat` che corrisponde ai byte salvati (ad esempio `GuidFormat=Binary16`), e con un formato del genere ogni colonna `binary(16)` va letta come `Guid`. Una colonna `char(36)` con testo diverso da un GUID richiede `GuidFormat=None`, perché per default MySqlConnector legge ogni `char(36)` come un GUID. |
-| `--guid <table.column>` | Una colonna `char(36)` o `binary(16)` letta come `Guid`, con `--guid-policy manual`; ripetibile. |
+| `--guid <[schema.]table.column>` | Una colonna `char(36)` o `binary(16)` letta come `Guid`, con `--guid-policy manual`; ripetibile. |
+| `--custom-relations <file>` | Aggiunge i percorsi ordinati di un file JSON (vedi [Relazioni custom](#relazioni-custom)). |
+| `--schema-alias <fisico=generato>` | Sostituisce un nome esatto di schema nei metadati generati; ripetibile (vedi [Alias degli schemi](#alias-degli-schemi)). |
 | `--help` | Mostra l'uso. |
 
 Il codice di uscita è 0 in caso di successo, 1 per errori di database, di schema o sui file, 2 per argomenti sbagliati.
 
-**Cosa viene generato.** Solo le tabelle di base (niente viste); le colonne, con i commenti come documentazione; le chiavi primarie; le chiavi auto-increment e identity, e il rowid di SQLite (rilette dopo l'insert); le colonne generate (in sola lettura, rilette dopo le scritture); le colonne con `ON UPDATE` (rilette dopo gli update); le colonne ENUM e i tipi enumerazione di PostgreSQL (un'enumerazione con le conversioni; su PostgreSQL i valori vengono convertiti con un cast, perché non converte un parametro di testo). Le foreign key vengono lette ma non ancora usate.
+**Cosa viene generato.** Solo le tabelle di base (niente viste); le colonne, con i commenti come documentazione; le chiavi primarie; le chiavi auto-increment e identity, e il rowid di SQLite (rilette dopo l'insert); le colonne generate (in sola lettura, rilette dopo le scritture); le colonne con `ON UPDATE` (rilette dopo gli update); le colonne ENUM e i tipi enumerazione di PostgreSQL (un'enumerazione con le conversioni; su PostgreSQL i valori vengono convertiti con un cast, perché non converte un parametro di testo). Le foreign key generano i metodi per leggere la riga referenziata e le righe referenzianti quando entrambe le tabelle sono incluse nello scaffold.
 
 **Chiavi primarie.** Ogni tabella ha bisogno di una chiave primaria: il crudder legge e scrive le righe per chiave, e lo scaffold rifiuta uno schema con tabelle che ne sono prive, nominandole tutte. Aggiungi la chiave, oppure escludi la tabella con `--exclude-table` (ad esempio un log o la tabella di uno strumento).
 
 **Nomi.** I nomi di tabelle e colonne diventano PascalCase (`created_at` e `createdAt` danno `CreatedAt`, `CREATED_AT` dà `CreatedAt`). Un nome che non compilerebbe riceve un suffisso: una entity con il nome di un tipo .NET usato dal codice generato (`Task`, `Type`, `File`...) o di una parte del namespace riceve il suffisso delle entity (`Entity` per default); una colonna con il nome di un membro delle classi generate riceve `Column`. Due tabelle che danno lo stesso nome di classe vengono rifiutate: scegli un nome con `--entity-name`.
 
-**Rieseguilo** ogni volta che lo schema cambia: i file generati seguono lo schema, i tuoi file partial restano come sono. Il codice generato non contiene il nome del database da cui è stato letto: lo schema di ogni tabella si sceglie a runtime (vedi [Più database, schemi e tenant](#più-database-schemi-e-tenant)).
+**Rieseguilo** ogni volta che lo schema cambia: i file generati seguono lo schema, i tuoi file partial restano come sono. I modelli interni senza alias esplicito restano indipendenti dal nome del database sorgente; i modelli cross-schema e gli alias espliciti conservano un riferimento allo schema generato risolvibile a runtime (vedi [Più database, schemi e tenant](#più-database-schemi-e-tenant)).
+
+### Relazioni custom
+
+`--custom-relations customRelations.json` legge un file JSON contenente un array di percorsi. Ogni percorso è un array ordinato di oggetti `TableRelation`. Aggiunge percorsi espliciti alle foreign key dirette lette dal database; il generatore non deduce percorsi arbitrari da colonne omonime. Le colonne aggiuntive di una tabella associativa non impediscono un percorso custom molti-a-molti.
+
+Per le tabelle `user(userId)`, `userProfile(userId, profileId, role)` e `profile(profileId)`, salva questo contenuto in `customRelations.json`:
+
+```json
+[
+  [
+    {
+      "sourceTable": "user",
+      "targetTable": "userProfile",
+      "cardinality": "OneToMany",
+      "columns": [["userId", "userId"]]
+    },
+    {
+      "sourceTable": "userProfile",
+      "targetTable": "profile",
+      "cardinality": "ManyToOne",
+      "columns": [["profileId", "profileId"]]
+    }
+  ]
+]
+```
+
+Ogni elemento di `columns` contiene esattamente due nomi di colonne esistenti: `[colonnaPartenza, colonnaArrivo]`. Più coppie sono combinate con `AND`; l'ordine viene conservato anche nell'inversa. Il passo successivo deve partire dalla tabella e dallo schema raggiunti dal precedente. Un passo può ripetere una tabella: passa un'occorrenza distinta della mappa e un alias SQL distinto per ciascun uso. Le uguaglianze custom fra colonne sono dichiarazioni SQL esplicite: la compatibilità dei tipi segue il database, non l'uguaglianza dei tipi CLR usati per leggere le colonne.
+
+| Campo | Contratto |
+|---|---|
+| `sourceTable`, `targetTable` | Nomi fisici delle tabelle, prima delle trasformazioni dei nomi C#. |
+| `cardinality` | Obbligatoria: `OneToOne`, `OneToMany`, `ManyToOne` o `ManyToMany`. |
+| `columns` | Un array non vuoto di array di stringhe con due elementi. |
+| `sourceSchema`, `targetSchema` | Nomi degli schemi generati opzionali, dopo `--schema-alias`. Se omessi, il primo passo è interno allo schema radice e i successivi continuano nello schema precedente. Per un passo cross-schema indica entrambi gli estremi. |
+
+```bash
+zenze scaffold --provider mysql --output Data --namespace App.Data \
+  --custom-relations customRelations.json \
+  --schema-alias 'tenant_123=tenant_#'
+```
+
+Il generatore produce il metodo diretto e il percorso inverso sulla tabella finale. Qui sono `GetRelatedProfileListByUserIdAsync` e `GetRelatedUserListByProfileIdAsync`. I metodi delle FK dirette restano disponibili, inclusa la lista delle associazioni `userProfile` con i loro valori di `role`.
+
+Le foreign key automatiche sono `ManyToOne`, con inversa `OneToMany`; i vincoli `UNIQUE` non cambiano il contratto di lista dell'inversa. Un percorso custom restituisce una lista quando almeno un passo è `OneToMany` o `ManyToMany`. Un percorso singolo restituisce null se assente e genera un'eccezione se trova più righe. Una foreign key diretta filtra la tabella correlata con i valori dell'entity, e un valore NULL restituisce null o una lista vuota senza query. I percorsi a più passi partono dalla riga sorgente, identificata dalla chiave primaria, e uniscono le tabelle correlate con `DISTINCT`, restituendo ogni riga di destinazione una volta sola anche se più associazioni vi conducono. Questi metodi leggono i dati: non sincronizzano le scritture delle relazioni né applicano filtri non dichiarati alle colonne delle associazioni.
+
+```csharp
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using App.Data.Crudders;
+using App.Data.Entities;
+using App.Data.TableMaps;
+using Zenze.Orm;
+
+// Legge i profili attraverso l’associazione, creando internamente le mappe del percorso.
+public sealed class UserProfiles(CrudderFactory crudders)
+{
+    public Task<List<Profile>> ReadAsync(User user)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        return users.GetRelatedProfileListByUserIdAsync(user);
+    }
+}
+```
+
+I metodi di relazione accettano l’entity sorgente e un cancellation token opzionale. Creano una mappa per ogni occorrenza del percorso con alias SQL distinti tramite la `TableMapFactory` condivisa. I passaggi interni ereditano lo schema già risolto della mappa precedente; quelli cross-schema risolvono il riferimento generato di destinazione con la mappa precedente come contesto. Tutti i passaggi usano la sessione e la transazione del crudder sorgente. I nomi delle chiavi composite concatenano le colonne nell’ordine dichiarato; i nomi dei metodi FK diretti usano le colonne referenti. Percorsi diversi che producono lo stesso nome di metodo vengono rifiutati. Proprietà JSON sconosciute, cardinalità mancanti, coppie di colonne non valide, passaggi scollegati e modelli mancanti sono errori prima della scrittura dei file generati.
+
+La CLI legge anche i modelli delle tabelle necessari alle FK cross-schema e ai percorsi custom, seguendo ricorsivamente le loro foreign key dichiarate, e genera queste dipendenze nello stesso output e namespace. Non genera ogni tabella di uno schema esterno. Se i nomi delle classi collidono, usa nomi qualificati come `--entity-name shared.user=SharedUser`. Le esclusioni radice di `--exclude-table` vengono rispettate; un percorso custom esplicito non può riferirsi a un modello escluso. Lo scaffold CLI di SQLite legge solo `main`: i modelli di schemi collegati esterni devono essere forniti programmaticamente al generatore. Con `--mode query` vengono generate le mappe, ma non i metodi ORM delle relazioni.
+
+Per i modelli importati usa un override GUID qualificato con lo schema fisico, come `--guid shared.profile.public_id`. `--guid profile.public_id` senza schema si applica soltanto allo schema radice. Gli override qualificati vengono passati al reader del modello corrispondente e rifiutati se il modello indicato non viene generato, salvo le tabelle radice escluse esplicitamente, i cui override sono già stati validati durante la lettura del catalogo. Questi nomi vengono letti prima di applicare gli alias degli schemi; uno schema qualificato deve corrispondere esattamente alle maiuscole e minuscole del nome fisico.
+
+### Alias degli schemi
+
+`--schema-alias 'tenant_123=tenant_#'` è ripetibile e traduce un nome fisico esatto di schema in un riferimento generato. Non seleziona il database da leggere, non rinomina oggetti nel database, non cambia i namespace CLR e non sostituisce wildcard. Ogni nome fisico viene tradotto una volta; ripetendo la stessa chiave prevale l'ultimo valore. Gli schemi delle relazioni custom usano i nomi generati, quindi il file è riutilizzabile fra database tenant rappresentativi. Le corrispondenze inverse ambigue verso più schemi fisici vengono rifiutate durante la scoperta delle dipendenze custom.
+
+Le relazioni interne non richiedono uno schema esplicito. I modelli cross-schema conservano il riferimento allo schema generato in `DefaultSchema`; lo conserva anche uno schema radice mappato esplicitamente. La factory usa il default del modello prima del proprio; un argomento schema esplicito lo sostituisce e null esplicito continua a indicare il default della connessione. La mappatura comprende anche gli schemi proprietari fissi dei tipi enum/dominio PostgreSQL usati nei cast.
+
+```csharp
+using Microsoft.Extensions.Hosting;
+using Zenze.Orm;
+using Zenze.Providers.MySql;
+
+// Risolve il riferimento allo schema generato quando crea le mappe nello scope corrente.
+HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;User ID=app;Password=example";
+builder
+    .AddZenzeMySql()
+    .AddZenzeOrm((services, context) => context.SchemaReference == "tenant_#" ? "tenant_456" : context.SchemaReference);
+```
+
+Il callback riceve l’`IServiceProvider` dello scope corrente e uno `SchemaResolutionContext` contenente `SchemaReference`, `CallerTable` opzionale con lo schema già risolto e `Session` opzionale. `TableMapFactory` risolve gli schemi delle tabelle e dei tipi fissi prima di costruire le mappe; i costruttori ricevono soltanto nomi risolti e non chiamano il resolver. `CrudderFactory` usa la stessa factory dello scope. Senza callback i riferimenti sono letterali, incluso `tenant_#`; `#` non ha un significato di sostituzione incorporato. Le mappe esistenti passate a un crudder restano invariate. Senza ORM, registra `services.AddZenzeTableMaps(...)` oppure crea un’istanza di `TableMapFactory` con il suo resolver. Un alias cambia soltanto il nome dello schema: tutte le tabelle del percorso devono essere accessibili sulla stessa connessione.
 
 ### Solo il query builder
 
@@ -967,7 +1080,7 @@ Data/Shop/
   TableMaps/   UserTableMap.g.cs, OrderTableMap.g.cs...
 ```
 
-Le mappe e le enumerazioni dipendono solo da `Zenze.Queries`, come i pacchetti dei database. Ogni scope ha la sua `QuerySession`, che esegue le query costruite con le mappe. Senza l'ORM lo schema dato alla registrazione non viene applicato da solo: inietta il `DatabaseTarget` della registrazione (con la chiave, se il database ne ha una) e crea le mappe con il suo schema, `new OrderTableMap("o", target.Schema)`.
+Le mappe e le enumerazioni dipendono solo da `Zenze.Queries`, come i pacchetti dei database. Ogni scope ha la sua `QuerySession`, che esegue le query costruite con le mappe. Registra `services.AddZenzeTableMaps(...)` e inietta `TableMapFactory` per applicare lo schema registrato e il suo resolver senza ORM. Costruendo le mappe direttamente, passa lo schema esplicitamente, per esempio `new OrderTableMap("o", target.Schema)`, dove `target` è il `DatabaseTarget` della registrazione (con la chiave quando prevista).
 
 ```csharp
 // un servizio che legge gli ordini pagati di un utente con il solo query builder
@@ -1163,7 +1276,7 @@ Una condizione è una `PredicateCollection`: una o più condizioni unite da `AND
 
 Una condizione si crea in uno di due modi, che costruiscono lo stesso oggetto:
 
-- **Da una colonna.** Una colonna mappata (`o.Status`) o un'espressione (`SqlExpression.Lower("u.email")`) ha un metodo per ogni operatore SQL, che restituisce una condizione nuova: `o.Status.EqualTo("paid")`. Ogni chiamata restituisce una collezione nuova: per unire due condizioni aggiungi una all'altra (`a.AddAnd(b)`, che modifica `a`) o aggiungile a una collezione padre (`new PredicateCollection().Add(a).AddAnd(b)`, che lascia `a` e `b` come sono). È la forma per le condizioni che conosci quando scrivi il codice. Su una colonna di una mappa generata il valore deve avere il tipo della colonna, quindi `o.Total.GreaterThan("abc")` non compila, e un'enumerazione viene scritta come il suo testo: `u.Status.EqualTo(UserEnums.Status.Active)`, anche in `SqlExpression.Case(u.Status).When(...)`. Una colonna che accetta NULL si confronta con valori e colonne del suo tipo senza NULL (una foreign key `int?` con una chiave `int`, un `int[]` in `In`). Una colonna per nome o un'espressione senza tipo (`SqlExpression.Column("o.total")`, una funzione, `SqlExpression.Value(x)`) accetta qualsiasi valore, senza il controllo del tipo e la conversione; `.As<T>()` dà un tipo a un'espressione, ad esempio `SqlExpression.Sum(o.Total).As<decimal>().GreaterThan(1000m)`. Il codice che lavora su qualsiasi colonna di una mappa (`table.Columns`, le modifiche passate a un hook) usa `column.AsUntyped()`, i cui valori vengono scritti così come sono.
+- **Da una colonna.** Una colonna mappata (`o.Status`) o un'espressione (`SqlExpression.Lower("u.email")`) ha un metodo per ogni operatore SQL, che restituisce una condizione nuova: `o.Status.EqualTo("paid")`. Ogni chiamata restituisce una collezione nuova: per unire due condizioni aggiungi una all'altra (`a.AddAnd(b)`, che modifica `a`) o aggiungile a una collezione padre (`new PredicateCollection().Add(a).AddAnd(b)`, che lascia `a` e `b` come sono). È la forma per le condizioni che conosci quando scrivi il codice. Su una colonna di una mappa generata il valore deve avere il tipo della colonna, quindi `o.Total.GreaterThan("abc")` non compila, e un'enumerazione viene scritta come il suo testo: `u.Status.EqualTo(UserEnums.Status.Active)`, anche in `SqlExpression.Case(u.Status).When(...)`. Una colonna che accetta NULL si confronta con valori e colonne del suo tipo senza NULL (una foreign key `int?` con una chiave `int`, un `int[]` in `In`). Una colonna per nome o un'espressione senza tipo (`SqlExpression.Column("o.total")`, una funzione, `SqlExpression.Value(x)`) accetta qualsiasi valore, senza il controllo del tipo e la conversione; `.As<T>()` dà un tipo a un'espressione, ad esempio `SqlExpression.Sum(o.Total).As<decimal>().GreaterThan(1000m)`.
 - **Da una collezione vuota.** `new PredicateCollection()` è vuota; ogni metodo `Add...` le aggiunge una condizione, unita alla precedente con `AND`, o con `OR` nella sua variante `...Or`, e restituisce la stessa collezione, così le chiamate si possono concatenare. La colonna può essere un nome (`"o.status"`) o una mappa (`o.Status`). È la forma per le condizioni costruite un pezzo alla volta, come i filtri di una richiesta, e per ciò che non ha un metodo sulla colonna: il confronto tra due colonne (`AddRelation`), `EXISTS`, l'SQL scritto a mano.
 
 ```csharp

@@ -9,4 +9,5 @@ namespace Zenze.Scaffolding.Schema;
 /// <param name="Columns">The columns of the table, in key order</param>
 /// <param name="ReferencedTable">The referenced table</param>
 /// <param name="ReferencedColumns">The referenced columns, in the order of <paramref name="Columns"/></param>
-public sealed record ForeignKeySchema(string Name, IReadOnlyList<string> Columns, string ReferencedTable, IReadOnlyList<string> ReferencedColumns);
+/// <param name="ReferencedSchema">The referenced schema, or null for the schema of the source table</param>
+public sealed record ForeignKeySchema(string Name, IReadOnlyList<string> Columns, string ReferencedTable, IReadOnlyList<string> ReferencedColumns, string? ReferencedSchema = null);

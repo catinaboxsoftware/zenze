@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Queries.Mapping;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.Tests;
 
@@ -22,7 +22,7 @@ public sealed class TableMapThreadSafetyTests
     {
         for (int round = 0; round < 200; round++)
         {
-            ITableMap map = new TemplateTableMap("t");
+            ITableMap map = new FixtureTableMap("t");
             IEnumerable<IColumnMap>[] columns = new IEnumerable<IColumnMap>[16];
             IReadOnlyList<IColumnMap>[] keys = new IReadOnlyList<IColumnMap>[16];
             Parallel.For(0, 16, new ParallelOptions { MaxDegreeOfParallelism = 16 }, index =>
@@ -59,14 +59,14 @@ public sealed class TableMapThreadSafetyTests
         protected override IEnumerable<IColumnMap> GetColumns()
         {
             _barrier.SignalAndWait(TimeSpan.FromSeconds(10));
-            return [new ColumnMap(this, "id", typeof(int)), new ColumnMap(this, "name", typeof(string))];
+            return [new ColumnMap<int>(this, "id"), new ColumnMap<string>(this, "name")];
         }
 
         /// <inheritdoc />
         protected override IReadOnlyList<IColumnMap> GetPrimaryKey()
         {
             _barrier.SignalAndWait(TimeSpan.FromSeconds(10));
-            return [new ColumnMap(this, "id", typeof(int))];
+            return [new ColumnMap<int>(this, "id")];
         }
     }
 

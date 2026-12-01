@@ -98,19 +98,6 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     }
 
     /// <summary>
-    /// Adds values to the current row, each with its mapped column without a .NET type, as <see cref="Values(ValueTuple{string, object}[])"/>;
-    /// the typed columns of the generated maps use <see cref="Value{T}(ColumnMap{T}, T)"/>, which checks the type of the value
-    /// </summary>
-    /// <param name="values">The mapped columns with their values; only the names of the columns are written</param>
-    /// <returns>The updated query</returns>
-    /// <exception cref="ArgumentException">Thrown when there are no values, a column is null or a column is already in the row</exception>
-    public InsertQuery Values(params (IUntypedColumnMap Column, object? Value)[] values)
-    {
-        if (values.Length == 0 || values.Any(value => value.Column is null)) throw new ArgumentException("At least one value is required, and no column can be null", nameof(values));
-        return AddValues([.. values.Select(value => (new ColumnReference(value.Column), value.Value))]);
-    }
-
-    /// <summary>
     /// Adds the value of a typed column to the current row, written as the database stores it (e.g. an enumeration as its text); another type is a compile error
     /// (e.g. <c>Value(u.Email, "a@x.it").Value(u.Status, UserEnums.Status.Active)</c>). The rows follow the rules of <see cref="Values(ValueTuple{string, object}[])"/>.
     /// </summary>
@@ -155,15 +142,6 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="values">Gives the columns with their values of an item</param>
     /// <returns>The updated query</returns>
     public InsertQuery Rows<TItem>(IEnumerable<TItem> items, Func<TItem, (string Column, object? Value)[]> values) => AddRowSource(items, item => values(item).Select(value => (new ColumnReference(value.Column), value.Value)));
-
-    /// <summary>
-    /// Adds one row for each item, with the values of mapped columns without a .NET type given by a function, as <see cref="Rows{TItem}(IEnumerable{TItem}, Func{TItem, ValueTuple{string, object}[]})"/>
-    /// </summary>
-    /// <typeparam name="TItem">The type of the items</typeparam>
-    /// <param name="items">The items, one row each</param>
-    /// <param name="values">Gives the mapped columns with their values of an item</param>
-    /// <returns>The updated query</returns>
-    public InsertQuery Rows<TItem>(IEnumerable<TItem> items, Func<TItem, (IUntypedColumnMap Column, object? Value)[]> values) => AddRowSource(items, item => values(item).Select(value => (new ColumnReference(value.Column), value.Value)));
 
     /// <summary>
     /// Adds one row for each item, with the values of the typed columns written by a function on the row, each checked for its type and written as the database stores it

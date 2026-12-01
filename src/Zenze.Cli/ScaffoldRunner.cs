@@ -29,6 +29,7 @@ public static class ScaffoldRunner
     /// <returns>The exit code: 0 when the code is written</returns>
     public static async Task<int> RunAsync(ScaffoldArguments arguments, TextWriter output, CancellationToken cancellationToken = default)
     {
+        IReadOnlyList<IReadOnlyList<TableRelation>> customRelations = arguments.CustomRelationsFile == null ? [] : await TableRelationMapping.ReadAsync(arguments.CustomRelationsFile, cancellationToken);
         //leggo lo schema del database della connessione, con il driver e il lettore del database scelto; un file SQLite viene aperto in sola lettura, così un percorso sbagliato è un errore e non un database vuoto nuovo
         (DbDataSource source, SqlDialectBase dialect) = ProviderConnections.Create(arguments.Provider, arguments.ConnectionString, isReadOnly: true);
         ISchemaReader reader = arguments.Provider switch
@@ -47,8 +48,66 @@ public static class ScaffoldRunner
         if (unknownTables.Length > 0) throw new InvalidOperationException($"The tables to exclude {string.Join(", ", unknownTables)} are not in the database {schema.Name}");
         schema = schema with { Tables = [.. schema.Tables.Where(table => !excludedTables.Contains(table.Name))] };
 
+        //raccolgo i modelli delle tabelle esterne effettivamente usate dalle chiavi e dai percorsi dichiarati
+        Dictionary<string, DatabaseSchema> catalogs = new() { [schema.Name] = schema };
+        Dictionary<(string Schema, string Table), TableSchema> models = [];
+        Queue<(string Schema, string Table)> pending = new(schema.Tables.Select(table => (schema.Name, table.Name)));
+        foreach (IReadOnlyList<TableRelation> path in customRelations)
+        {
+            string current = schema.Name;
+            foreach (TableRelation step in path)
+            {
+                string from = step.SourceSchema == null ? current : SchemaAliasMapping.GetPhysicalName(step.SourceSchema, arguments.SchemaAliases);
+                string to = step.TargetSchema == null ? from : SchemaAliasMapping.GetPhysicalName(step.TargetSchema, arguments.SchemaAliases);
+                pending.Enqueue((from, step.SourceTable));
+                pending.Enqueue((to, step.TargetTable));
+                current = to;
+            }
+        }
+        while (pending.TryDequeue(out var requested))
+        {
+            if (models.ContainsKey(requested) || (requested.Schema == schema.Name && excludedTables.Contains(requested.Table)))
+            {
+                continue;
+            }
+            if (!catalogs.TryGetValue(requested.Schema, out DatabaseSchema? catalog) || !catalog.Tables.Any(table => table.Name == requested.Table))
+            {
+                string[] externalGuidColumns = arguments.GuidColumns.Where(column =>
+                {
+                    string[] parts = column.Split('.');
+                    return parts.Length == 3 && parts[0] == requested.Schema && string.Equals(parts[1], requested.Table, StringComparison.OrdinalIgnoreCase);
+                }).ToArray();
+                ISchemaReader externalReader = arguments.Provider switch
+                {
+                    "postgresql" => new PostgreSqlSchemaReader(externalGuidColumns, schemaName: requested.Schema, tableNames: [requested.Table]),
+                    "mysql" => new MySqlSchemaReader(externalGuidColumns, guidPolicy: arguments.GuidPolicy, schemaName: requested.Schema, tableNames: [requested.Table]),
+                    _ => throw new NotSupportedException("SQLite scaffolding reads main only; external models must be supplied to the code generator explicitly")
+                };
+                DatabaseSchema selected = await externalReader.GetSchemaAsync(session, cancellationToken);
+                catalog = catalog == null ? selected : catalog with { Tables = [.. catalog.Tables, .. selected.Tables] };
+                catalogs[requested.Schema] = catalog;
+            }
+            TableSchema model = catalog.Tables.SingleOrDefault(table => table.Name == requested.Table) ?? throw new InvalidOperationException($"The relation table {requested.Schema}.{requested.Table} does not exist");
+            models.Add(requested, model with { Schema = requested.Schema == schema.Name ? null : requested.Schema });
+            foreach (ForeignKeySchema key in model.ForeignKeys)
+            {
+                pending.Enqueue((key.ReferencedSchema ?? requested.Schema, key.ReferencedTable));
+            }
+        }
+        //rifiuto gli override qualificati che nessun modello importato ha potuto applicare
+        foreach (string guid in arguments.GuidColumns.Where(column => column.Split('.').Length == 3))
+        {
+            string[] parts = guid.Split('.');
+            bool excluded = string.Equals(parts[0], schema.Name, StringComparison.Ordinal) && excludedTables.Contains(parts[1]);
+            if (!excluded && !models.Any(model => string.Equals(model.Key.Schema, parts[0], StringComparison.Ordinal) && string.Equals(model.Key.Table, parts[1], StringComparison.OrdinalIgnoreCase) && model.Value.Columns.Any(column => string.Equals(column.Name, parts[2], StringComparison.OrdinalIgnoreCase))))
+            {
+                throw new InvalidOperationException($"The GUID column {guid} does not belong to a generated model");
+            }
+        }
+        schema = schema with { Tables = models.Values.ToArray() };
+
         //genero e scrivo il codice
-        ScaffoldingOptions options = new(arguments.Namespace, arguments.Singularize, arguments.EntitySuffix, arguments.EntityNames, arguments.EntitySuffixPolicy, arguments.Mode);
+        ScaffoldingOptions options = new(arguments.Namespace, arguments.Singularize, arguments.EntitySuffix, arguments.EntityNames, arguments.EntitySuffixPolicy, arguments.Mode, customRelations, arguments.SchemaAliases);
         IReadOnlyList<GeneratedFile> files = new CodeGenerator(options).CreateFiles(schema);
         (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.WriteAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
 
@@ -56,8 +115,8 @@ public static class ScaffoldRunner
         await output.WriteLineAsync($"Database {schema.Name}: {schema.Tables.Count} tables");
         foreach (TableSchema table in schema.Tables)
         {
-            TableNames names = new(table, options);
-            await output.WriteLineAsync($"  {table.Name} -> {(arguments.Mode == ScaffoldMode.Orm ? names.Entity : names.TableMap)}");
+            TableNames names = new(table, options, schema.Name);
+            await output.WriteLineAsync($"  {(table.Schema == null ? table.Name : table.Schema + "." + table.Name)} -> {(arguments.Mode == ScaffoldMode.Orm ? names.Entity : names.TableMap)}");
         }
         await output.WriteLineAsync($"{written.Count} files written, {deleted.Count} deleted in {Path.GetFullPath(arguments.OutputDirectory)}");
         foreach (string path in deleted)

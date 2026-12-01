@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Security;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -15,8 +14,8 @@ namespace Zenze.Scaffolding.Generation;
 /// <summary>
 /// Generates the code of the tables of a database schema: for each table the entity, the enumerations of its ENUM columns, the table map and the crudder;
 /// in <see cref="ScaffoldMode.Query"/> only the table map and the enumerations.
-/// The code is copied from the template classes of Zenze.Scaffolding.Templates, which are compiled and tested like any other code:
-/// the class shape and the members that do not depend on the table are kept, the names are changed and the members that depend on the columns are written for the table.
+/// Common structure comes from complete, compiled C# templates; the SchemaMembers region is replaced with members derived from the database schema.
+/// Compilation tests validate the completed source, independently of the concrete fixtures used to test the ORM.
 /// Entities and crudders are partial: the generated part goes in a <c>Generated</c> folder and is overwritten, the part written by hand is created once, empty.
 /// </summary>
 /// <param name="options">The options of the code generator</param>
@@ -52,23 +51,26 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
         string enumsNamespace = options.Namespace + ".Enums";
         bool isOrm = options.Mode == ScaffoldMode.Orm;
 
+        IReadOnlyList<IReadOnlyList<TableRelation>> relationPaths = TableRelations.CreatePaths(schema, options);
         List<GeneratedFile> files = [];
         Dictionary<string, string> classTables = new(StringComparer.OrdinalIgnoreCase);
         foreach (TableSchema table in schema.Tables)
         {
             //calcolo i nomi della tabella e verifico che nessuna classe generata abbia il nome di una classe di un'altra tabella, perché i file e gli using le mettono insieme
-            TableNames names = new(table, options);
+            TableNames names = new(table, options, schema.Name);
             bool hasEnums = table.Columns.Any(column => column.EnumValues.Count > 0);
             foreach (string className in (isOrm ? new[] { names.Entity, names.TableMap, names.Crudder } : [names.TableMap]).Concat(hasEnums ? [names.Enums] : []))
             {
-                if (!classTables.TryAdd(className, table.Name)) throw new InvalidOperationException($"The tables {classTables[className]} and {table.Name} both give the class name {className}: choose another entity name in EntityNames");
+                if (!classTables.TryAdd(className, table.Schema == null ? table.Name : table.Schema + "." + table.Name)) throw new InvalidOperationException($"The tables {classTables[className]} and {(table.Schema == null ? table.Name : table.Schema + "." + table.Name)} both give the class name {className}: choose another entity name in EntityNames");
             }
             Dictionary<string, string> renames = new() { ["Template"] = names.Entity, ["TemplateEnums"] = names.Enums, ["TemplateTableMap"] = names.TableMap, ["TemplateCrudder"] = names.Crudder };
+            string physicalSchema = table.Schema ?? schema.Name;
+            string? schemaReference = table.Schema != null || options.SchemaAliases?.ContainsKey(physicalSchema) == true ? SchemaAliasMapping.GetGeneratedName(physicalSchema, options.SchemaAliases) : null;
+            string schemaLiteral = schemaReference == null ? "null" : SymbolDisplay.FormatLiteral(schemaReference, true);
             string tableLiteral = SymbolDisplay.FormatLiteral(table.Name, true);
             string tableText = SecurityElement.Escape(table.Name);
 
             //preparo per ogni colonna la proprietà, il suo tipo, come leggerla dal lettore e come scriverne il valore nel database
-            int fieldCount = (table.Columns.Count + 63) / 64;
             var columns = table.Columns.Select((column, index) =>
             {
                 string property = names.Properties[column.Name];
@@ -77,20 +79,25 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
                 string ordinal = CodeNames.GetCamelCase(property + "Ordinal");
                 bool isTextGuid = column.IsTextGuid && column.ClrType == typeof(Guid);
                 string read = isEnum ? $"{names.Enums}.Get{property}(row.GetString({ordinal}))" : isTextGuid ? $"GetTextGuid(row, {ordinal})" : column.IsTextGuid ? $"GetGuidText(row, {ordinal})" : $"row.{CSharpTypes.GetReaderMethod(column.ClrType)}({ordinal})";
-                string castPrefix = column.CastTypeName == null ? "" : "SqlExpression.Cast(SqlExpression.Value(";
-                string castType = column.CastTypeName == null ? "" : SymbolDisplay.FormatLiteral(column.CastTypeName, true);
-                string castSuffix = column.CastTypeName == null ? "" : column.IsCastTypeInTableSchema ? $"), GetTableTypeName({castType}))" : $"), {castType})";
-                string storedValue = isEnum ? column.IsNullable ? $"{names.Enums}.GetDbValue(entity.{property}.Value)" : $"{names.Enums}.GetDbValue(entity.{property})" : isTextGuid ? column.IsNullable ? $"entity.{property}?.ToString()" : $"entity.{property}.ToString()" : $"entity.{property}";
-                string dbValue = column.IsNullable && (isEnum || column.CastTypeName != null) ? $"entity.{property} == null ? null : {castPrefix}{storedValue}{castSuffix}" : $"{castPrefix}{storedValue}{castSuffix}";
+                //converto il valore nel crudder con la colonna della mappa, che sa come lo scrive il database: testo dell'enumerazione, GUID come testo, cast
+                bool hasConversion = isEnum || isTextGuid || column.DbTypeName != null;
+                string dbValue = hasConversion ? $"Table.{property}.GetDbValue(entity.{property})" : $"entity.{property}";
                 string doc = (column.Comment != null ? SecurityElement.Escape(column.Comment) : $"The <c>{SecurityElement.Escape(column.Name)}</c> column").ReplaceLineEndings("\n").Replace("\n", "\n    /// ");
                 string parameter = CodeNames.GetCamelCase(property == "CancellationToken" ? property + "Value" : property);
-                string changedField = fieldCount == 1 ? "_changedColumns" : $"_changedColumns{index / 64}";
-                //preparo la conversione della mappa della colonna verso il valore del database, come la scrive il crudder: testo dell'enumerazione, GUID come testo, cast
+                //preparo la conversione della colonna verso il valore del database, che il crudder chiama con GetDbValue: testo dell'enumerazione, GUID come testo, cast
                 string mapValue = column.IsNullable ? "value.GetValueOrDefault()" : "value";
                 string toDbValue = isEnum ? (column.IsNullable ? $", value => {names.Enums}.GetDbValue({mapValue})" : $", {names.Enums}.GetDbValue") : isTextGuid ? $", value => {mapValue}.ToString()" : "";
-                string mapCast = column.CastTypeName == null ? "" : $"{(toDbValue.Length == 0 ? ", null" : "")}, {SymbolDisplay.FormatLiteral(column.CastTypeName, true)}{(column.IsCastTypeInTableSchema ? ", true" : "")}";
-                string mapConversion = toDbValue + mapCast;
-                return (Column: column, IsTextGuid: isTextGuid, CastPrefix: castPrefix, CastSuffix: castSuffix, Index: index, ChangedField: changedField, Bit: index % 64, Property: property, IsEnum: isEnum, ValueType: valueType, Type: column.IsNullable ? valueType + "?" : valueType, Ordinal: ordinal, Parameter: parameter, Read: column.IsNullable ? $"row.IsDBNull({ordinal}) ? null : {read}" : read, DbValue: dbValue, Doc: doc, MapConversion: mapConversion);
+                string? typeOwner = column.DbTypeOwnerSchema == null ? null : SchemaAliasMapping.GetGeneratedName(column.DbTypeOwnerSchema, options.SchemaAliases);
+                string ownerLiteral = typeOwner == null ? "" : SymbolDisplay.FormatLiteral(typeOwner, true);
+                string mapOwner = typeOwner == null ? "" : $", typeSchemas == null ? {ownerLiteral} : typeSchemas[{ownerLiteral}]";
+                string mapDbType = column.DbTypeName == null ? "" : $"{(toDbValue.Length == 0 ? ", null" : "")}, {SymbolDisplay.FormatLiteral(column.DbTypeName, true)}{mapOwner}";
+                string mapConversion = toDbValue + mapDbType;
+                string mapFlags = (table.PrimaryKey.Contains(column.Name) ? ", isPrimaryKey: true" : "")
+                    + (column.IsGenerated ? ", isGenerated: true" : "")
+                    + (column.IsAutoIncrement ? ", isAutoIncrement: true" : "")
+                    + (column.IsSetOnInsert || column.IsNullable ? ", isSetOnInsert: true" : "")
+                    + (column.IsUpdatedOnUpdate ? ", isUpdatedOnUpdate: true" : "");
+                return (Column: column, IsTextGuid: isTextGuid, HasConversion: hasConversion, Index: index, Property: property, IsEnum: isEnum, ValueType: valueType, Type: column.IsNullable ? valueType + "?" : valueType, Ordinal: ordinal, Parameter: parameter, Read: column.IsNullable ? $"row.IsDBNull({ordinal}) ? null : {read}" : read, DbValue: dbValue, Doc: doc, MapConversion: mapConversion + mapFlags);
             }).ToList();
             var primaryKey = table.PrimaryKey.Select(name => columns.First(column => column.Column.Name == name)).ToList();
             var generatedKey = columns.FirstOrDefault(column => column.Column.IsAutoIncrement);
@@ -99,92 +106,63 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
 
             if (isOrm)
             {
-                //genero l'entità, con il tracker delle colonne impostate (un campo ogni 64 colonne), una proprietà per colonna, e la sua parte scritta a mano
+                //genero soltanto i metadati, le proprietà e la copia tipizzata; il tracker risiede nella base comune
                 string entityDoc = ($"Entity of the table <c>{tableText}</c>" + (table.Comment != null ? ": " + SecurityElement.Escape(table.Comment) : "")).ReplaceLineEndings("\n").Replace("\n", "\n/// ");
-                bool propertiesWritten = false;
-                files.Add(new GeneratedFile($"Entities/Generated/{names.Entity}.g.cs", CreateFile(entityTemplate, entitiesNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// {entityDoc}\n/// </summary>\n", renames, member =>
-                {
-                    string[] changedFields = [.. Enumerable.Range(0, fieldCount).Select(field => fieldCount == 1 ? "_changedColumns" : $"_changedColumns{field}")];
-                    if (member is FieldDeclarationSyntax fieldDeclaration && !fieldDeclaration.Declaration.Variables[0].Identifier.ValueText.StartsWith("_changedColumns", StringComparison.Ordinal)) return null;
-                    if (member is FieldDeclarationSyntax) return [.. changedFields.Select((field, i) => $"\n    /// <summary>\n    /// The columns {i * 64 + 1} to {Math.Min(table.Columns.Count, (i + 1) * 64)} set since the entity was created, read or written, one bit for each column in the order of the table\n    /// </summary>\n    private ulong {field};\n")];
-                    if (member is MethodDeclarationSyntax { Identifier.ValueText: "IsColumnChanged" }) return [$"\n    /// <summary>\n    /// Gets whether a column was set since the entity was created, read or written\n    /// </summary>\n    /// <param name=\"column\">The position of the column in the table, from zero</param>\n    /// <returns>True if the column was set</returns>\n    internal bool IsColumnChanged(int column) => (" + (fieldCount == 1 ? "_changedColumns" : $"(column / 64) switch {{ {string.Join(" ", changedFields.Select((field, i) => $"{i} => {field},"))} _ => 0UL }}") + $" & (1UL << (column % 64))) != 0;\n"];
-                    if (member is MethodDeclarationSyntax { Identifier.ValueText: "MarkAllColumnsChanged" }) return [$"\n    /// <summary>\n    /// Marks every column as set, e.g. to insert again an entity read from the database\n    /// </summary>\n    public void MarkAllColumnsChanged()\n    {{\n{string.Join("", changedFields.Select(field => $"        {field} = ulong.MaxValue;\n"))}    }}\n"];
-                    if (member is MethodDeclarationSyntax { Identifier.ValueText: "ClearChangedColumns" }) return [$"\n    /// <summary>\n    /// Marks every column as not changed, after the entity is read or written, and forgets the original values: from now on the setters keep them\n    /// </summary>\n    internal void ClearChangedColumns()\n    {{\n{string.Join("", changedFields.Select(field => $"        {field} = 0;\n"))}        _originalValues = null;\n        _isStored = true;\n    }}\n"];
-                    if (member is MethodDeclarationSyntax { Identifier.ValueText: "SetOriginalValue" }) return [$"\n    /// <summary>\n    /// Keeps the value of a column before its first change\n    /// </summary>\n    /// <param name=\"column\">The position of the column in the table, from zero</param>\n    /// <param name=\"value\">The value before the change</param>\n    private void SetOriginalValue(int column, object? value)\n    {{\n        _originalValues ??= new object?[{table.Columns.Count}];\n        _originalValues[column] = value;\n    }}\n"];
-                    if (member is not PropertyDeclarationSyntax) return null;
-                    if (propertiesWritten) return [];
-                    propertiesWritten = true;
-                    return [.. columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public {column.Type} {column.Property} " + (column.Column.IsGenerated ? "{ get; internal set; }" : $"{{ get => field; set {{ if (_isStored && !IsColumnChanged({column.Index})) SetOriginalValue({column.Index}, field); field = value; {column.ChangedField} |= 1UL << {column.Bit}; }} }}") + (column.Column.IsNullable ? "" : column.ValueType == "string" ? " = string.Empty;" : column.ValueType == "byte[]" ? " = [];" : "") + "\n")];
-                }), IsUserFile: false));
+                List<string> entityMembers = [];
+                entityMembers.Add($"\n    /// <summary>\n    /// Maps physical column names to the tracking positions owned by this entity\n    /// </summary>\n    private static readonly Dictionary<string, int> COLUMN_ORDINALS = new(StringComparer.Ordinal)\n    {{\n{string.Join("", columns.Select(column => $"        [{SymbolDisplay.FormatLiteral(column.Column.Name, true)}] = {column.Index},\n"))}    }};\n");
+                entityMembers.Add($"\n    /// <summary>\n    /// Creates the entity with its physical table and entity-owned column metadata\n    /// </summary>\n    public {names.Entity}() : base({tableLiteral}, COLUMN_ORDINALS)\n    {{\n    }}\n");
+                entityMembers.Add($"\n    /// <inheritdoc />\n    public override void CopyTo({names.Entity} entity, bool includePrimaryKey = false)\n    {{\n        if (includePrimaryKey)\n        {{\n{string.Join("", primaryKey.Select(column => $"            entity.{column.Property} = {column.Property};\n"))}        }}\n{string.Join("", columns.Where(column => !table.PrimaryKey.Contains(column.Column.Name)).Select(column => $"        entity.{column.Property} = {column.Property};\n"))}    }}\n");
+                entityMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public {column.Type} {column.Property} " + (column.Column.IsGenerated ? "{ get; internal set; }" : $"{{ get => field; set => SetColumn(ref field, value, {column.Index}); }}") + (column.Column.IsNullable ? "" : column.ValueType == "string" ? " = string.Empty;" : column.ValueType == "byte[]" ? " = [];" : "") + "\n"));
+                files.Add(new GeneratedFile($"Entities/Generated/{names.Entity}.g.cs", CreateFile(entityTemplate, entitiesNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// {entityDoc}\n/// </summary>\n", renames, entityMembers), IsUserFile: false));
                 files.Add(new GeneratedFile($"Entities/{names.Entity}.cs", $"namespace {entitiesNamespace};\n\npublic partial class {names.Entity}\n{{\n}}\n", IsUserFile: true));
             }
 
             //genero le enumerazioni delle colonne ENUM, con le conversioni dai valori del database e verso di essi
             if (enumColumns.Count > 0)
             {
-                bool enumsWritten = false;
-                files.Add(new GeneratedFile($"Enums/{names.Enums}.g.cs", CreateFile(enumsTemplate, enumsNamespace, [], $"/// <summary>\n/// Enumerations of the ENUM columns of the table <c>{tableText}</c>, with the conversions from and to the values stored in the database\n/// </summary>\n", renames, member =>
+                List<string> enumMembers = [];
+                foreach (var column in enumColumns)
                 {
-                    if (member is EnumDeclarationSyntax)
+                    IReadOnlyList<string> memberNames = CodeNames.GetEnumMemberNames(column.Column.EnumValues);
+                    string members = string.Join(",\n\n", column.Column.EnumValues.Select((value, i) => $"        /// <summary>\n        /// Database value <c>{SecurityElement.Escape(value).ReplaceLineEndings("\n").Replace("\n", "\n        /// ")}</c>\n        /// </summary>\n        {memberNames[i]}"));
+                    enumMembers.Add($"\n    /// <summary>\n    /// Values of the <c>{SecurityElement.Escape(column.Column.Name)}</c> column\n    /// </summary>\n    public enum {column.Property}\n    {{\n{members}\n    }}\n");
+                    foreach (bool toEnum in new[] { true, false })
                     {
-                        if (enumsWritten) return [];
-                        enumsWritten = true;
-                        return [.. enumColumns.Select(column =>
-                        {
-                            IReadOnlyList<string> memberNames = CodeNames.GetEnumMemberNames(column.Column.EnumValues);
-                            string members = string.Join(",\n\n", column.Column.EnumValues.Select((value, i) => $"        /// <summary>\n        /// Database value <c>{SecurityElement.Escape(value).ReplaceLineEndings("\n").Replace("\n", "\n        /// ")}</c>\n        /// </summary>\n        {memberNames[i]}"));
-                            return $"\n    /// <summary>\n    /// Values of the <c>{SecurityElement.Escape(column.Column.Name)}</c> column\n    /// </summary>\n    public enum {column.Property}\n    {{\n{members}\n    }}\n";
-                        })];
-                    }
-                    if (member is not MethodDeclarationSyntax method) return null;
-                    bool toEnum = method.Identifier.ValueText != "GetDbValue";
-                    return [.. enumColumns.Select(column =>
-                    {
-                        IReadOnlyList<string> memberNames = CodeNames.GetEnumMemberNames(column.Column.EnumValues);
                         string columnText = SecurityElement.Escape(column.Column.Name);
                         string error = SymbolDisplay.FormatLiteral($"Not a value of the {column.Column.Name} column", true);
                         string cases = string.Join("", column.Column.EnumValues.Select((value, i) => toEnum ? $"        {SymbolDisplay.FormatLiteral(value, true)} => {column.Property}.{memberNames[i]},\n" : $"        {column.Property}.{memberNames[i]} => {SymbolDisplay.FormatLiteral(value, true)},\n"));
-                        return toEnum ? $"\n    /// <summary>\n    /// Gets the value of the <c>{columnText}</c> column from the value stored in the database\n    /// </summary>\n    /// <param name=\"value\">The value stored in the database</param>\n    /// <returns>The value</returns>\n    /// <exception cref=\"ArgumentOutOfRangeException\">Thrown when the value is not one of the declared values</exception>\n    public static {column.Property} Get{column.Property}(string value) => value switch\n    {{\n{cases}        _ => throw new ArgumentOutOfRangeException(nameof(value), value, {error})\n    }};\n" : $"\n    /// <summary>\n    /// Gets the value stored in the database for a value of the <c>{columnText}</c> column\n    /// </summary>\n    /// <param name=\"value\">The value</param>\n    /// <returns>The value stored in the database</returns>\n    /// <exception cref=\"ArgumentOutOfRangeException\">Thrown when the value is not a member of the enumeration</exception>\n    public static string GetDbValue({column.Property} value) => value switch\n    {{\n{cases}        _ => throw new ArgumentOutOfRangeException(nameof(value), value, {error})\n    }};\n";
-                    })];
-                }), IsUserFile: false));
+                        enumMembers.Add(toEnum ? $"\n    /// <summary>\n    /// Gets the value of the <c>{columnText}</c> column from the value stored in the database\n    /// </summary>\n    /// <param name=\"value\">The value stored in the database</param>\n    /// <returns>The value</returns>\n    /// <exception cref=\"ArgumentOutOfRangeException\">Thrown when the value is not one of the declared values</exception>\n    public static {column.Property} Get{column.Property}(string value) => value switch\n    {{\n{cases}        _ => throw new ArgumentOutOfRangeException(nameof(value), value, {error})\n    }};\n" : $"\n    /// <summary>\n    /// Gets the value stored in the database for a value of the <c>{columnText}</c> column\n    /// </summary>\n    /// <param name=\"value\">The value</param>\n    /// <returns>The value stored in the database</returns>\n    /// <exception cref=\"ArgumentOutOfRangeException\">Thrown when the value is not a member of the enumeration</exception>\n    public static string GetDbValue({column.Property} value) => value switch\n    {{\n{cases}        _ => throw new ArgumentOutOfRangeException(nameof(value), value, {error})\n    }};\n");
+                    }
+                }
+                files.Add(new GeneratedFile($"Enums/{names.Enums}.g.cs", CreateFile(enumsTemplate, enumsNamespace, [], $"/// <summary>\n/// Enumerations of the ENUM columns of the table <c>{tableText}</c>, with the conversions from and to the values stored in the database\n/// </summary>\n", renames, enumMembers), IsUserFile: false));
             }
 
             //genero la mappa della tabella, con una colonna mappata per colonna
-            bool columnMapsWritten = false;
-            files.Add(new GeneratedFile($"TableMaps/{names.TableMap}.g.cs", CreateFile(tableMapTemplate, tableMapsNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// Map of the table <c>{tableText}</c>, used to write queries\n/// </summary>\n", renames, member => member switch
-            {
-                ConstructorDeclarationSyntax => [$"\n    /// <summary>\n    /// Creates the map, with an optional alias and schema; use more instances with different aliases to use the table more times in a query\n    /// </summary>\n    /// <param name=\"alias\">The alias, or null for none</param>\n    /// <param name=\"schema\">The schema of the table (on MySQL and MariaDB, its database), or null for the default one of the connection</param>\n    public {names.TableMap}(string? alias = null, string? schema = null) : base({tableLiteral}, alias, schema)\n    {{\n" + string.Join("", columns.Select(column => $"        {column.Property} = new ColumnMap<{column.Type}>(this, {SymbolDisplay.FormatLiteral(column.Column.Name, true)}{column.MapConversion});\n")) + "    }\n"],
-                PropertyDeclarationSyntax when columnMapsWritten => [],
-                PropertyDeclarationSyntax => [.. columns.Select(column =>
-                {
-                    columnMapsWritten = true;
-                    return $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public ColumnMap<{column.Type}> {column.Property} {{ get; }}\n";
-                })],
-                MethodDeclarationSyntax { Identifier.ValueText: "GetColumns" } => [$"\n    /// <inheritdoc />\n    protected override IEnumerable<IColumnMap> GetColumns() => [{string.Join(", ", columns.Select(column => column.Property))}];\n"],
-                MethodDeclarationSyntax { Identifier.ValueText: "GetPrimaryKey" } => [$"\n    /// <inheritdoc />\n    protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [{string.Join(", ", primaryKey.Select(column => column.Property))}];\n"],
-                _ => null
-            }), IsUserFile: false));
+            List<string> mapMembers = [];
+            mapMembers.Add($"\n    /// <summary>\n    /// Creates the map, with an optional alias and schema; use more instances with different aliases to use the table more times in a query\n    /// </summary>\n    /// <param name=\"alias\">The alias, or null for none</param>\n    /// <param name=\"schema\">The schema of the table (on MySQL and MariaDB, its database), or null for the default one of the connection</param>\n    /// <param name=\"typeSchemas\">The already resolved fixed type schemas, or null to use literal references</param>\n    public {names.TableMap}(string? alias = null, string? schema = {schemaLiteral}, IReadOnlyDictionary<string, string>? typeSchemas = null) : base({tableLiteral}, alias, schema)\n    {{\n" + string.Join("", columns.Select(column => $"        {column.Property} = new ColumnMap<{column.Type}>(this, {SymbolDisplay.FormatLiteral(column.Column.Name, true)}{column.MapConversion});\n")) + "    }\n");
+            mapMembers.Add($"\n    /// <summary>\n    /// Gets the generated default schema reference\n    /// </summary>\n    public static string? DefaultSchema => {schemaLiteral};\n");
+            string[] typeSchemaReferences = columns.Select(column => column.Column.DbTypeOwnerSchema).OfType<string>().Select(owner => SchemaAliasMapping.GetGeneratedName(owner, options.SchemaAliases)).Distinct(StringComparer.Ordinal).ToArray();
+            mapMembers.Add($"\n    /// <summary>\n    /// Gets the fixed schema references of column database types\n    /// </summary>\n    public static IReadOnlyList<string> TypeSchemaReferences => [{string.Join(", ", typeSchemaReferences.Select(reference => SymbolDisplay.FormatLiteral(reference, true)))}];\n");
+            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IEnumerable<IColumnMap> GetColumns() => [{string.Join(", ", columns.Select(column => column.Property))}];\n");
+            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [{string.Join(", ", primaryKey.Select(column => column.Property))}];\n");
+            mapMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public ColumnMap<{column.Type}> {column.Property} {{ get; }}\n"));
+            files.Add(new GeneratedFile($"TableMaps/{names.TableMap}.g.cs", CreateFile(tableMapTemplate, tableMapsNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// Map of the table <c>{tableText}</c>, used to write queries\n/// </summary>\n", renames, mapMembers), IsUserFile: false));
 
             if (isOrm)
             {
-                //genero il crudder: lettura delle righe, chiave primaria, valori delle colonne impostate da inserire o aggiornare, rilettura e chiave generata, più la sua parte scritta a mano
-                string insertValues = string.Join("", columns.Where(column => !column.Column.IsGenerated).Select(column => $"        if (entity.IsColumnChanged({column.Index})) values.Add((Table.{column.Property}, {column.DbValue}));\n"));
-                string updateValues = string.Join("", columns.Where(column => !table.PrimaryKey.Contains(column.Column.Name) && !column.Column.IsGenerated).Select(column => $"        if (entity.IsColumnChanged({column.Index})) values.Add((Table.{column.Property}, {column.DbValue}));\n"));
-                bool isReadAfterUpdate = columns.Any(column => column.Column.IsGenerated || column.Column.IsUpdatedByDatabase);
-                files.Add(new GeneratedFile($"Crudders/Generated/{names.Crudder}.g.cs", CreateFile(crudderTemplate, cruddersNamespace, hasEnums ? [entitiesNamespace, tableMapsNamespace, "Zenze.Queries.Expressions", enumsNamespace] : [entitiesNamespace, tableMapsNamespace, "Zenze.Queries.Expressions"], $"/// <summary>\n/// Crudder of the table <c>{tableText}</c>: reads and changes its rows\n/// </summary>\n", renames, member => member switch
+                //genero la lettura, il getter dei valori e la chiave numerica; la base applica i metadati della mappa
+                IReadOnlyList<string> relatedMethods = RelationMethods.Create(table, schema, options, relationPaths);
+
+                string[] relatedUsings = relatedMethods.Count == 0 ? [] : ["Zenze.Queries.Predicates"];
+                List<string> crudderMembers = [];
+                if (hasGeneratedKey)
                 {
-                    PropertyDeclarationSyntax { Identifier.ValueText: "GeneratedKeyColumn" } => !hasGeneratedKey ? [] : [$"\n    /// <inheritdoc />\n    protected override IColumnMap? GeneratedKeyColumn => Table.{generatedKey.Property};\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "SetGeneratedKey" } => !hasGeneratedKey ? [] : [$"\n    /// <inheritdoc />\n    protected override void SetGeneratedKey({names.Entity} entity, long value) => entity.{generatedKey.Property} = ({generatedKey.ValueType})value;\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "SelectByPrimaryKeyAsync" } => [$"\n    /// <summary>\n    /// Reads the row with the given primary key\n    /// </summary>\n" + string.Join("", primaryKey.Select(column => $"    /// <param name=\"{column.Parameter.TrimStart('@')}\">The value of the <c>{SecurityElement.Escape(column.Column.Name)}</c> column</param>\n")) + $"    /// <param name=\"lockMode\">The row lock to take until the end of the transaction (<c>FOR UPDATE</c> or <c>FOR SHARE</c>), or null for none; it needs a transaction</param>\n    /// <param name=\"lockWait\">What to do when the row is locked by another transaction, wait by default</param>\n    /// <param name=\"cancellationToken\">Cancels the operation</param>\n    /// <returns>The entity, or null if it does not exist or the joins of the crudder exclude it</returns>\n    public Task<{names.Entity}?> SelectByPrimaryKeyAsync({string.Join(", ", primaryKey.Select(column => $"{column.ValueType} {column.Parameter}"))}, LockMode? lockMode = null, LockWait lockWait = LockWait.Wait, CancellationToken cancellationToken = default) => SelectByKeyAsync([{string.Join(", ", primaryKey.Select(column => column.CastPrefix + (column.IsEnum ? $"{names.Enums}.GetDbValue({column.Parameter})" : column.IsTextGuid ? $"{column.Parameter}.ToString()" : column.Parameter) + column.CastSuffix))}], lockMode, lockWait, cancellationToken);\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "CreateRowReader" } => [$"\n    /// <inheritdoc />\n    protected override Func<DbDataReader, {names.Entity}> CreateRowReader(DbDataReader reader)\n    {{\n" + string.Join("", columns.Select(column => $"        int {column.Ordinal} = reader.GetOrdinal(Table.{column.Property}.Name);\n")) + $"        return row =>\n        {{\n            {names.Entity} entity = new() {{ {string.Join(", ", columns.Select(column => $"{column.Property} = {column.Read}"))} }};\n            entity.ClearChangedColumns();\n            return entity;\n        }};\n    }}\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "GetPrimaryKeyValues" } => [$"\n    /// <inheritdoc />\n    protected override object?[] GetPrimaryKeyValues({names.Entity} entity) => [{string.Join(", ", primaryKey.Select(column => column.DbValue))}];\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "GetInsertValues" } => [$"\n    /// <inheritdoc />\n    protected override IReadOnlyList<(IColumnMap Column, object? Value)> GetInsertValues({names.Entity} entity)\n    {{\n        List<(IColumnMap Column, object? Value)> values = [];\n{insertValues}        return values;\n    }}\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "GetUpdateValues" } => [$"\n    /// <inheritdoc />\n    protected override IReadOnlyList<(IColumnMap Column, object? Value)> GetUpdateValues({names.Entity} entity)\n    {{\n        List<(IColumnMap Column, object? Value)> values = [];\n{updateValues}        return values;\n    }}\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "GetColumnChanges" } => [$"\n    /// <inheritdoc />\n    protected override IReadOnlyList<ColumnChange> GetColumnChanges({names.Entity} entity)\n    {{\n        List<ColumnChange> changes = [];\n{string.Join("", columns.Where(column => !column.Column.IsGenerated).Select(column => $"        if (entity.IsColumnChanged({column.Index})) changes.Add(new ColumnChange(Table.{column.Property}, entity.GetOriginalValue({column.Index}), entity.{column.Property}));\n"))}        return changes;\n    }}\n"],
-                    MethodDeclarationSyntax { Identifier.ValueText: "SetStoredValues" } => [$"\n    /// <inheritdoc />\n    protected override void SetStoredValues({names.Entity} entity, {names.Entity} stored)\n    {{\n{string.Join("", columns.Select(column => $"        entity.{column.Property} = stored.{column.Property};\n"))}        entity.ClearChangedColumns();\n    }}\n"],
-                    PropertyDeclarationSyntax { Identifier.ValueText: "IsReadAfterUpdate" } => isReadAfterUpdate ? null : [],
-                    _ => null
-                }), IsUserFile: false));
+                    crudderMembers.Add($"\n    /// <inheritdoc />\n    protected override void SetGeneratedKey({names.Entity} entity, long value) => entity.{generatedKey.Property} = ({generatedKey.ValueType})value;\n");
+                }
+                crudderMembers.AddRange([$"\n    /// <summary>\n    /// Reads the row with the given primary key\n    /// </summary>\n" + string.Join("", primaryKey.Select(column => $"    /// <param name=\"{column.Parameter.TrimStart('@')}\">The value of the <c>{SecurityElement.Escape(column.Column.Name)}</c> column</param>\n")) + $"    /// <param name=\"lockMode\">The row lock to take until the end of the transaction (<c>FOR UPDATE</c> or <c>FOR SHARE</c>), or null for none; it needs a transaction</param>\n    /// <param name=\"lockWait\">What to do when the row is locked by another transaction, wait by default</param>\n    /// <param name=\"cancellationToken\">Cancels the operation</param>\n    /// <returns>The entity, or null if it does not exist or the joins of the crudder exclude it</returns>\n    public Task<{names.Entity}?> SelectByPrimaryKeyAsync({string.Join(", ", primaryKey.Select(column => $"{column.ValueType} {column.Parameter}"))}, LockMode? lockMode = null, LockWait lockWait = LockWait.Wait, CancellationToken cancellationToken = default) => SelectByKeyAsync([{string.Join(", ", primaryKey.Select(column => column.HasConversion ? $"Table.{column.Property}.GetDbValue({column.Parameter})" : column.Parameter))}], lockMode, lockWait, cancellationToken);\n", .. relatedMethods]);
+                crudderMembers.Add($"\n    /// <inheritdoc />\n    protected override Func<DbDataReader, {names.Entity}> CreateRowReader(DbDataReader reader)\n    {{\n" + string.Join("", columns.Select(column => $"        int {column.Ordinal} = reader.GetOrdinal(Table.{column.Property}.Name);\n")) + $"        return row =>\n        {{\n            {names.Entity} entity = new() {{ {string.Join(", ", columns.Select(column => $"{column.Property} = {column.Read}"))} }};\n            entity.ClearChangedColumns();\n            return entity;\n        }};\n    }}\n");
+                crudderMembers.Add($"\n    /// <inheritdoc />\n    protected override object? GetColumnValue({names.Entity} entity, IColumnMap column, bool useDbValue) => column.Name switch\n    {{\n{string.Join("", columns.Select(column => $"        {SymbolDisplay.FormatLiteral(column.Column.Name, true)} => " + (column.HasConversion ? $"useDbValue ? {column.DbValue} : entity.{column.Property}" : $"entity.{column.Property}") + ",\n"))}        _ => throw new ArgumentException(\"The mapped column does not belong to this entity\", nameof(column))\n    }};\n");
+                files.Add(new GeneratedFile($"Crudders/Generated/{names.Crudder}.g.cs", CreateFile(crudderTemplate, cruddersNamespace, hasEnums ? [entitiesNamespace, tableMapsNamespace, "Zenze.Queries.Expressions", enumsNamespace, .. relatedUsings] : [entitiesNamespace, tableMapsNamespace, "Zenze.Queries.Expressions", .. relatedUsings], $"/// <summary>\n/// Crudder of the table <c>{tableText}</c>: reads and changes its rows\n/// </summary>\n", renames, crudderMembers), IsUserFile: false));
                 files.Add(new GeneratedFile($"Crudders/{names.Crudder}.cs", $"namespace {cruddersNamespace};\n\npublic partial class {names.Crudder}\n{{\n}}\n", IsUserFile: true));
             }
         }
@@ -194,7 +172,7 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
     /// <summary>
     /// Gets the source of a template class, embedded in this assembly
     /// </summary>
-    /// <param name="fileName">The file name of the template (e.g. <c>Template.cs</c>)</param>
+    /// <param name="fileName">The embedded source file name (e.g. <c>Template.cs</c>)</param>
     /// <returns>The source</returns>
     private static string GetTemplate(string fileName)
     {
@@ -205,41 +183,45 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
 
     /// <summary>
     /// Creates a generated file from a template class: renames the template classes, moves the class to a namespace, adds usings, replaces the class documentation
-    /// and the members that depend on the table, removes the <c>template</c> documentation tags and adds the header of generated code
+    /// and appends the schema-dependent members and the generated code header
     /// </summary>
     /// <param name="template">The source of the template</param>
     /// <param name="namespaceName">The namespace of the generated class</param>
     /// <param name="usings">The namespaces to add to the usings of the template</param>
     /// <param name="classDocumentation">The documentation comment of the generated class, ending with a new line</param>
     /// <param name="renames">The new name of each template class</param>
-    /// <param name="replaceMember">Gets the code of the members that replace a member of the template (none to remove it), or null to keep it</param>
+    /// <param name="generatedMembers">The schema-dependent members appended to the common template structure</param>
     /// <returns>The content of the file</returns>
-    private static string CreateFile(string template, string namespaceName, IReadOnlyList<string> usings, string classDocumentation, IReadOnlyDictionary<string, string> renames, Func<MemberDeclarationSyntax, IReadOnlyList<string>?> replaceMember)
+    private static string CreateFile(string template, string namespaceName, IReadOnlyList<string> usings, string classDocumentation, IReadOnlyDictionary<string, string> renames, IReadOnlyList<string> generatedMembers)
     {
+        //sostituisco la regione dello schema di esempio prima di rinominare i tipi del template
+        const string schemaRegion = "#region SchemaMembers";
+        int regionStart = template.IndexOf(schemaRegion, StringComparison.Ordinal);
+        if (regionStart >= 0)
+        {
+            int regionEnd = template.IndexOf("#endregion", regionStart, StringComparison.Ordinal);
+            if (regionEnd < 0)
+            {
+                throw new InvalidOperationException("The template SchemaMembers region is not closed");
+            }
+            template = template.Remove(regionStart, regionEnd + "#endregion".Length - regionStart);
+        }
+
         //rinomino le classi del template, anche nei commenti di documentazione, e sposto la classe nel namespace generato
         CompilationUnitSyntax root = (CompilationUnitSyntax)new IdentifierRenamer(renames).Visit(CSharpSyntaxTree.ParseText(template).GetRoot());
         FileScopedNamespaceDeclarationSyntax namespaceDeclaration = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
         TypeDeclarationSyntax classDeclaration = namespaceDeclaration.Members.OfType<TypeDeclarationSyntax>().Single();
 
-        //sostituisco i membri che dipendono dalla tabella con quelli generati e la documentazione della classe con quella della tabella
-        List<MemberDeclarationSyntax> members = [];
-        foreach (MemberDeclarationSyntax member in classDeclaration.Members)
+        //aggiungo i membri dello schema alla struttura comune del template
+        List<MemberDeclarationSyntax> members = [.. classDeclaration.Members];
+        foreach (string memberCode in generatedMembers)
         {
-            IReadOnlyList<string>? replacement = replaceMember(member);
-            if (replacement == null)
-            {
-                members.Add(member);
-                continue;
-            }
-            foreach (string memberCode in replacement)
-            {
-                members.Add(SyntaxFactory.ParseMemberDeclaration(memberCode) ?? throw new InvalidOperationException($"The generated member is not valid C#: {memberCode}"));
-            }
+            members.Add(SyntaxFactory.ParseMemberDeclaration(memberCode) ?? throw new InvalidOperationException($"The generated member is not valid C#: {memberCode}"));
         }
-        TypeDeclarationSyntax generatedClass = classDeclaration.WithMembers(SyntaxFactory.List(members)).WithLeadingTrivia(SyntaxFactory.ParseLeadingTrivia("\n" + classDocumentation));
+        TypeDeclarationSyntax generatedClass = classDeclaration.WithModifiers(SyntaxFactory.TokenList(classDeclaration.Modifiers.Select(token => token.IsKind(SyntaxKind.InternalKeyword) ? SyntaxFactory.Token(SyntaxKind.PublicKeyword).WithTriviaFrom(token) : token))).WithMembers(SyntaxFactory.List(members)).WithLeadingTrivia(SyntaxFactory.ParseLeadingTrivia("\n" + classDocumentation));
         root = root.ReplaceNode(namespaceDeclaration, namespaceDeclaration.WithName(SyntaxFactory.ParseName(namespaceName).WithTriviaFrom(namespaceDeclaration.Name)).WithMembers(SyntaxFactory.SingletonList<MemberDeclarationSyntax>(generatedClass)));
 
-        //aggiungo gli using, tolgo i tag template e la riga vuota dopo la graffa di apertura della classe
+        //aggiungo gli using richiesti dal modello e l’intestazione del file generato
         StringBuilder code = new(GENERATED_HEADER);
         string text = root.ToFullString();
         int namespaceStart = text.IndexOf("namespace ", StringComparison.Ordinal);
@@ -249,7 +231,6 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
             code.Append("using ").Append(usingNamespace).Append(";\n");
         }
         code.Append('\n').Append(text[namespaceStart..]);
-        string generated = Regex.Replace(code.ToString(), @"[ \t]*/// <template>[\s\S]*?</template>\n", "");
-        return Regex.Replace(generated, @"\{\n\n", "{\n");
+        return code.ToString();
     }
 }

@@ -6,7 +6,7 @@ using Zenze.Ado;
 using Zenze.Orm;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
 
@@ -45,7 +45,7 @@ public static class RowMappingScenario
         /// <summary>
         /// Gets or sets the status
         /// </summary>
-        public TemplateEnums.Status Status { get; set; }
+        public FixtureEnums.Status Status { get; set; }
 
         /// <summary>
         /// Gets or sets the update time
@@ -73,9 +73,9 @@ public static class RowMappingScenario
     /// <returns>The task</returns>
     public static async Task RunAsync(QuerySession session)
     {
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
-        Template first = new() { Name = "map1", Notes = "n", CreatedAt = new DateTime(2026, 2, 3, 4, 5, 6) };
-        Template second = new() { Name = "map22", CreatedAt = new DateTime(2026, 3, 4) };
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity first = new() { Name = "map1", Notes = "n", CreatedAt = new DateTime(2026, 2, 3, 4, 5, 6) };
+        FixtureEntity second = new() { Name = "map22", CreatedAt = new DateTime(2026, 3, 4) };
         Assert.Equal(1, await crudder.InsertAsync(first));
         Assert.Equal(1, await crudder.InsertAsync(second));
 
@@ -84,7 +84,7 @@ public static class RowMappingScenario
         SelectQuery query = new SelectQuery().Select("id", "name", "notes", "created_at", "status", "updated_at", "name_length").From("template").Where(where).OrderBy("id");
         List<TemplateRow> rows = await session.GetRowsAsync<TemplateRow>(query);
         Assert.Equal(2, rows.Count);
-        Assert.Equal((first.Id, "map1", "n", new DateTime(2026, 2, 3, 4, 5, 6), TemplateEnums.Status.Draft, 4), (rows[0].Id, rows[0].Title, rows[0].Notes, rows[0].CreatedAt, rows[0].Status, rows[0].NameLength));
+        Assert.Equal((first.Id, "map1", "n", new DateTime(2026, 2, 3, 4, 5, 6), FixtureEnums.Status.Draft, 4), (rows[0].Id, rows[0].Title, rows[0].Notes, rows[0].CreatedAt, rows[0].Status, rows[0].NameLength));
         Assert.Equal((second.Id, "map22", (string?)null, 5), (rows[1].Id, rows[1].Title, rows[1].Notes, rows[1].NameLength));
         Assert.NotEqual(default, rows[0].UpdatedAt);
 
@@ -92,7 +92,7 @@ public static class RowMappingScenario
         List<TemplateSummary> summaries = await session.GetRowsAsync<TemplateSummary>($"SELECT id, name, name_length FROM template WHERE id IN ({first.Id}, {second.Id}) ORDER BY id");
         Assert.Equal([new TemplateSummary(first.Id, "map1", 4), new TemplateSummary(second.Id, "map22", 5)], summaries);
         TemplateRow? one = await session.GetRowAsync<TemplateRow>(new SelectQuery().Select("id", "name", "status").From("template").Where(new PredicateCollection().AddComparison("id", second.Id)));
-        Assert.Equal((second.Id, "map22", TemplateEnums.Status.Draft), (one?.Id, one?.Title, one?.Status));
+        Assert.Equal((second.Id, "map22", FixtureEnums.Status.Draft), (one?.Id, one?.Title, one?.Status));
         Assert.Null(await session.GetRowAsync<TemplateRow>(new SelectQuery().Select("id", "name").From("template").Where(new PredicateCollection().AddComparison("id", -1))));
         Assert.Equal(2L, await session.GetRowAsync<long>($"SELECT COUNT(*) FROM template WHERE id IN ({first.Id}, {second.Id})"));
 

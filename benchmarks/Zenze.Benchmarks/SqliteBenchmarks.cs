@@ -14,7 +14,7 @@ using Zenze.Orm;
 using Zenze.Providers.Sqlite;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.Benchmarks;
 
@@ -108,10 +108,10 @@ public class SqliteBenchmarks
     /// Reads one row by key with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("OneRow")]
-    public async Task<Template?> OneRow_Zenze()
+    public async Task<FixtureEntity?> OneRow_Zenze()
     {
         await using QuerySession session = new(DataSource, SqliteDialect.Instance);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         return await crudder.SelectByPrimaryKeyAsync(5000);
     }
 
@@ -153,10 +153,10 @@ public class SqliteBenchmarks
     /// Reads one hundred rows with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Hundred")]
-    public async Task<List<Template>> Hundred_Zenze()
+    public async Task<List<FixtureEntity>> Hundred_Zenze()
     {
         await using QuerySession session = new(DataSource, SqliteDialect.Instance);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         PredicateCollection where = new PredicateCollection().AddComparison(crudder.Table.Id, 100, Operator.LessThanOrEqual);
         return await crudder.SelectWhereAsync(where, orderBy: [(crudder.Table.Id, SortDirection.Ascending)]);
     }
@@ -204,10 +204,10 @@ public class SqliteBenchmarks
     /// Reads ten thousand rows with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("TenThousand")]
-    public async Task<List<Template>> TenThousand_Zenze()
+    public async Task<List<FixtureEntity>> TenThousand_Zenze()
     {
         await using QuerySession session = new(DataSource, SqliteDialect.Instance);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         return await crudder.SelectAllAsync(orderBy: [(crudder.Table.Id, SortDirection.Ascending)]);
     }
 
@@ -256,8 +256,8 @@ public class SqliteBenchmarks
     public async Task<int> Insert_Zenze()
     {
         await using QuerySession session = new(DataSource, SqliteDialect.Instance);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
-        return await crudder.InsertAsync(new Template { Name = "n" + _counter++, Notes = "x", CreatedAt = new DateTime(2026, 1, 1) });
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        return await crudder.InsertAsync(new FixtureEntity { Name = "n" + _counter++, Notes = "x", CreatedAt = new DateTime(2026, 1, 1) });
     }
 
     /// <summary>
@@ -305,8 +305,8 @@ public class SqliteBenchmarks
     public async Task<int> Update_Zenze()
     {
         await using QuerySession session = new(DataSource, SqliteDialect.Instance);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
-        Template? entity = await crudder.SelectByPrimaryKeyAsync(7000);
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity? entity = await crudder.SelectByPrimaryKeyAsync(7000);
         if (entity == null)
         {
             throw new InvalidOperationException("The row 7000 does not exist");
@@ -447,7 +447,7 @@ public class SqliteBenchmarks
         Name = reader.GetString(1),
         Notes = reader.IsDBNull(2) ? null : reader.GetString(2),
         CreatedAt = reader.GetDateTime(3),
-        Status = Enum.Parse<TemplateEnums.Status>(reader.GetString(4), true),
+        Status = Enum.Parse<FixtureEnums.Status>(reader.GetString(4), true),
         UpdatedAt = reader.GetDateTime(5),
         NameLength = reader.GetInt32(6)
     };

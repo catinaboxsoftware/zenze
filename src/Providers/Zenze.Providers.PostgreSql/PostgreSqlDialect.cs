@@ -1,6 +1,7 @@
 using System.Globalization;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Expressions;
 
 namespace Zenze.Providers.PostgreSql;
 
@@ -19,6 +20,19 @@ public sealed class PostgreSqlDialect : SqlDialectBase
     /// Gets a shared instance of the dialect
     /// </summary>
     public static PostgreSqlDialect Instance { get; } = new();
+
+    /// <inheritdoc />
+    public override void AppendDbValue(QueryBuildContext ctx, ISqlExpression expression, string dbTypeName, string? dbTypeOwnerSchema)
+    {
+        ctx.Sql.Append("CAST(");
+        expression.AppendQueryStub(ctx);
+        ctx.Sql.Append(" AS ");
+        if (dbTypeOwnerSchema != null)
+        {
+            ctx.Sql.Append(QuoteIdentifier(dbTypeOwnerSchema)).Append('.');
+        }
+        ctx.Sql.Append(dbTypeName).Append(')');
+    }
 
     /// <inheritdoc />
     protected override string QuoteIdentifier(string identifier) => $"\"{identifier.Replace("\"", "\"\"")}\"";

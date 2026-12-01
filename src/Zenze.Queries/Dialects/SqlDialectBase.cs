@@ -81,6 +81,15 @@ public abstract class SqlDialectBase
     public virtual object? ConvertParameterValue(object? value) => value;
 
     /// <summary>
+    /// Writes a column value, applying a database type conversion when required by the dialect
+    /// </summary>
+    /// <param name="ctx">The query build context</param>
+    /// <param name="expression">The converted value to write</param>
+    /// <param name="dbTypeName">The database type name without its schema, including any array suffix</param>
+    /// <param name="dbTypeOwnerSchema">The schema of the database type, or null for none</param>
+    public virtual void AppendDbValue(QueryBuildContext ctx, ISqlExpression expression, string dbTypeName, string? dbTypeOwnerSchema) => expression.AppendQueryStub(ctx);
+
+    /// <summary>
     /// Gets the name of the parameter with the given index (e.g. "@p0")
     /// </summary>
     /// <param name="index">The zero-based parameter index</param>

@@ -17,7 +17,7 @@ using Zenze.Queries;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.Schema;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
 
@@ -28,6 +28,18 @@ namespace Zenze.IntegrationTests;
 [Collection("mariadb")]
 public sealed class MariaDbTests(MariaDbFixture db)
 {
+    /// <summary>
+    /// Writes generated entities with assigned composite keys and no database value effects
+    /// </summary>
+    [Fact]
+    public async Task WritesWithoutDatabaseValueEffects()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await using QuerySession session = new(source, MariaDbDialect.Instance);
+        Assert.True(session.CanBatch);
+        await ColumnMetadataScenario.RunAsync(session, new MySqlSchemaReader(tableNames: ["effect_plain"]));
+    }
+
     /// <summary>
     /// The migrations apply the scripts to MariaDB with the store of MySQL.
     /// </summary>
@@ -74,11 +86,11 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await using QuerySession session = new(dataSource, MariaDbDialect.Instance);
         await session.ExecuteAsync("DROP TABLE IF EXISTS template");
         await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
+        FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
-        Assert.Equal((1, TemplateEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
+        Assert.Equal((1, FixtureEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
         Assert.NotEqual(default, entity.UpdatedAt);
 
         entity.Name = "abcd";
@@ -87,8 +99,8 @@ public sealed class MariaDbTests(MariaDbFixture db)
 
         //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
         RecordingHook hook = new();
-        crudder = new CrudderFactory(session, [hook]).Create<TemplateCrudder>();
-        List<Template> many = [.. new[] { "x", "yy" }.Select(name => new Template { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
+        crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        List<FixtureEntity> many = [.. new[] { "x", "yy" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(2, await crudder.InsertManyAsync(many));
         Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
         Assert.Equal(new[] { 1, 2 }, many.Select(item => item.NameLength));
@@ -110,11 +122,11 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await session.ExecuteAsync("DROP DATABASE IF EXISTS zenze_tenant_m");
         await session.ExecuteAsync("CREATE DATABASE zenze_tenant_m");
         await session.ExecuteAsync("CREATE TABLE zenze_tenant_m.template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        TemplateCrudder crudder = new CrudderFactory(session, null, "zenze_tenant_m").Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session, null, "zenze_tenant_m").Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
+        FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
-        Assert.Equal((1, TemplateEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
+        Assert.Equal((1, FixtureEnums.Status.Draft, 3), (entity.Id, entity.Status, entity.NameLength));
         Assert.Equal(1L, await session.GetScalarAsync<long>("SELECT COUNT(*) FROM zenze_tenant_m.template"));
         await session.ExecuteAsync("DROP DATABASE zenze_tenant_m");
     }

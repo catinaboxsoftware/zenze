@@ -10,4 +10,5 @@ namespace Zenze.Scaffolding.Schema;
 /// <param name="Columns">The columns, in the table order</param>
 /// <param name="PrimaryKey">The names of the primary key columns, in key order; empty if the table has no primary key, which the generator refuses</param>
 /// <param name="ForeignKeys">The foreign keys of the table, ordered by name</param>
-public sealed record TableSchema(string Name, string? Comment, IReadOnlyList<ColumnSchema> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKeySchema> ForeignKeys);
+/// <param name="Schema">The owning schema of an additional model, or null for the root database schema</param>
+public sealed record TableSchema(string Name, string? Comment, IReadOnlyList<ColumnSchema> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKeySchema> ForeignKeys, string? Schema = null);

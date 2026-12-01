@@ -6,7 +6,7 @@ namespace Zenze.IntegrationTests;
 /// <summary>
 /// Map of the test table of notes, children of the template table, shaped like a generated map
 /// </summary>
-public sealed class TestNoteTableMap : TableMapBase, ICreatableTableMap<TestNoteTableMap>
+public sealed class TestNoteTableMap : TableMapBase, ITableMap<TestNoteTableMap>
 {
     /// <summary>
     /// Creates the map
@@ -15,25 +15,25 @@ public sealed class TestNoteTableMap : TableMapBase, ICreatableTableMap<TestNote
     /// <param name="schema">The schema, or null for none</param>
     public TestNoteTableMap(string? alias = null, string? schema = null) : base("template_note", alias, schema)
     {
-        Id = new ColumnMap(this, "id", typeof(int));
-        TemplateId = new ColumnMap(this, "template_id", typeof(int));
-        Active = new ColumnMap(this, "active", typeof(bool));
+        Id = new ColumnMap<int>(this, "id", isPrimaryKey: true);
+        TemplateId = new ColumnMap<int>(this, "template_id");
+        Active = new ColumnMap<bool>(this, "active");
     }
 
     /// <summary>
     /// The id column
     /// </summary>
-    public ColumnMap Id { get; }
+    public ColumnMap<int> Id { get; }
 
     /// <summary>
     /// The template_id column
     /// </summary>
-    public ColumnMap TemplateId { get; }
+    public ColumnMap<int> TemplateId { get; }
 
     /// <summary>
     /// The active column
     /// </summary>
-    public ColumnMap Active { get; }
+    public ColumnMap<bool> Active { get; }
 
     /// <inheritdoc />
     public static TestNoteTableMap Create(string? alias, string? schema) => new(alias, schema);

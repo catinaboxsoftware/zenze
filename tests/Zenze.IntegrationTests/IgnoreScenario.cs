@@ -5,7 +5,7 @@ using Xunit;
 using Zenze.Orm;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
 
@@ -25,31 +25,31 @@ public static class IgnoreScenario
     public static async Task RunAsync(QuerySession session, bool canUpdateIgnore, bool canDeleteIgnore)
     {
         RecordingHook hook = new();
-        TemplateCrudder crudder = new CrudderFactory(session, [hook]).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
         DateTime createdAt = new(2026, 1, 1);
 
         //inserisco una riga, poi una con la stessa chiave primaria, che viene saltata senza rileggerla né eseguire gli hook
-        Template first = new() { Name = "a", CreatedAt = createdAt };
+        FixtureEntity first = new() { Name = "a", CreatedAt = createdAt };
         Assert.Equal(1, await crudder.InsertIgnoreAsync(first));
-        Template duplicate = new() { Id = first.Id, Name = "b", CreatedAt = createdAt };
+        FixtureEntity duplicate = new() { Id = first.Id, Name = "b", CreatedAt = createdAt };
         Assert.Equal(0, await crudder.InsertIgnoreAsync(duplicate));
         Assert.Equal(("b", default(DateTime)), (duplicate.Name, duplicate.UpdatedAt));
         Assert.Single(hook.Changes);
 
         //inserisco più righe, saltando quella con il nome già usato e rileggendo l'altra
-        List<Template> many = [new() { Name = "a", CreatedAt = createdAt }, new() { Name = "c", CreatedAt = createdAt }];
+        List<FixtureEntity> many = [new() { Name = "a", CreatedAt = createdAt }, new() { Name = "c", CreatedAt = createdAt }];
         Assert.Equal(1, await crudder.InsertManyIgnoreAsync(many));
         Assert.Equal(0, many[0].Id);
         Assert.NotEqual(0, many[1].Id);
         Assert.Equal(2, hook.Changes.Count);
 
         //inserisco più righe con un INSERT solo, dove la riga duplicata viene saltata e l'altra scritta
-        Assert.Equal(1, await crudder.BulkInsertIgnoreAsync([new Template { Name = "c", CreatedAt = createdAt }, new Template { Name = "d", CreatedAt = createdAt }]));
+        Assert.Equal(1, await crudder.BulkInsertIgnoreAsync([new FixtureEntity { Name = "c", CreatedAt = createdAt }, new FixtureEntity { Name = "d", CreatedAt = createdAt }]));
 
         //aggiorno con un nome già usato: la riga viene saltata dove il database lo permette, altrimenti il metodo è rifiutato
-        Template renamed = many[1];
+        FixtureEntity renamed = many[1];
         renamed.Name = "a";
-        TemplateCrudder plain = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder plain = new CrudderFactory(session).Create<FixtureCrudder>();
         if (canUpdateIgnore)
         {
             //senza hook l'update non apre una transazione: la riga saltata va riconosciuta anche così, e un crudder con hook non li esegue
@@ -90,7 +90,7 @@ public static class IgnoreScenario
         Assert.Equal(0L, await crudder.CountWhereAsync());
 
         //cancello più entity in una transazione, con e senza Ignore, e il resto con le righe rimaste
-        List<Template> more = [new() { Name = "p", CreatedAt = createdAt }, new() { Name = "q", CreatedAt = createdAt }, new() { Name = "r", CreatedAt = createdAt }];
+        List<FixtureEntity> more = [new() { Name = "p", CreatedAt = createdAt }, new() { Name = "q", CreatedAt = createdAt }, new() { Name = "r", CreatedAt = createdAt }];
         Assert.Equal(3, await crudder.InsertManyAsync(more));
         Assert.Equal(2, await crudder.DeleteManyAsync(more.GetRange(0, 2)));
         if (canDeleteIgnore)

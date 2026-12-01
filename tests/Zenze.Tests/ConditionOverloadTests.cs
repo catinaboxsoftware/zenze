@@ -3,7 +3,7 @@ using Xunit;
 using Zenze.Queries;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;
 
@@ -26,7 +26,7 @@ public sealed class ConditionOverloadTests
     [Fact]
     public void ComparisonsOfATypedColumnAcceptValuesColumnsExpressionsAndQueries()
     {
-        TemplateTableMap t = new("t");
+        FixtureTableMap t = new("t");
         SelectQuery ids = new SelectQuery().Select("id").From("b");
         (string op, PredicateCollection[] forms)[] cases =
         [
@@ -50,7 +50,7 @@ public sealed class ConditionOverloadTests
     [Fact]
     public void ConditionsOfUntypedAndTypedColumnsWriteTheirOperators()
     {
-        TemplateTableMap t = new("t");
+        FixtureTableMap t = new("t");
         SelectQuery ids = new SelectQuery().Select("id").From("b");
         Assert.Equal("LOWER(`a`) <> @p0", GetWhereSql(Lower("a").NotEqualTo(1)));
         Assert.Equal("LOWER(`a`) >= @p0", GetWhereSql(Lower("a").GreaterThanOrEqualTo(1)));
@@ -72,7 +72,7 @@ public sealed class ConditionOverloadTests
     [Fact]
     public void NullableColumnsAreComparedWithColumnsThatAreNot()
     {
-        TemplateTableMap t = new("t");
+        FixtureTableMap t = new("t");
         ColumnMap<int?> age = new(t, "age");
         (string op, PredicateCollection nullableFirst, PredicateCollection nullableSecond)[] cases =
         [

@@ -1,12 +1,11 @@
 using System;
 using Xunit;
-using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;
@@ -71,10 +70,11 @@ public sealed class QueryGapTests
     [Fact]
     public void MappedColumnsAreWrittenOnInsertUpdateAndDelete()
     {
-        TemplateTableMap t = new("t");
-        TemplateTableMap plain = new();
-        Assert.Equal("INSERT INTO `template` (`id`, `name`) VALUES (@p0, @p1)", GetMySql(new InsertQuery().Into(plain).Values((plain.Id.AsUntyped(), 1), (plain.Name.AsUntyped(), "a"))));
-        Assert.Throws<ArgumentException>(() => new InsertQuery().Into(plain).Values(Array.Empty<(IUntypedColumnMap Column, object? Value)>()));
+        FixtureTableMap t = new("t");
+        FixtureTableMap plain = new();
+        ColumnMap<object> idColumn = new(plain, "id");
+        ColumnMap<object> nameColumn = new(plain, "name");
+        Assert.Equal("INSERT INTO `template` (`id`, `name`) VALUES (@p0, @p1)", GetMySql(new InsertQuery().Into(plain).Value(idColumn, 1).Value(nameColumn, "a")));
         Assert.Equal("INSERT INTO `template` (`id`, `name`) SELECT `id`, `name` FROM `old`", GetMySql(new InsertQuery().Into(plain).Select(new SelectQuery().Select("id", "name").From("old"), plain.Id, plain.Name)));
         Assert.Throws<ArgumentException>(() => new InsertQuery().Into(plain).Select(new SelectQuery().Select("id").From("old"), Array.Empty<IColumnMap>()));
         Assert.Equal("INSERT INTO `template` (`name`, `id`) VALUES (@p0, `id`)", GetMySql(new InsertQuery().Into(plain).Value(plain.Name, "a").Value(plain.Id, Column("id"))));
@@ -82,21 +82,6 @@ public sealed class QueryGapTests
         Assert.Throws<ArgumentException>(() => GetMySql(new InsertQuery().Into(plain).Rows([1], (row, item) => row.Value(" ", item))));
         Assert.Equal("UPDATE `template` AS `t` SET `name_length` = `t`.`id` WHERE `t`.`id` = @p0", GetMySql(new UpdateQuery().Update(t).Set(t.NameLength, t.Id).Where(t.Id.EqualTo(1))));
         Assert.Equal("DELETE FROM `template` AS `t` ORDER BY `t`.`id` DESC LIMIT 5", GetMySql(new DeleteQuery().From(t).OrderBy(t.Id, SortDirection.Descending).Limit(5).WithoutWhere()));
-    }
-
-    /// <summary>
-    /// A typed column given without its type keeps its table, name and type, and writes its qualified name.
-    /// </summary>
-    [Fact]
-    public void ColumnWithoutItsTypeKeepsTheDataOfTheColumn()
-    {
-        TemplateTableMap t = new("t");
-        IUntypedColumnMap column = t.Id.AsUntyped();
-        Assert.Same(t, column.OwningTable);
-        Assert.Equal("id", column.Name);
-        Assert.Equal(typeof(int), column.Type);
-        Assert.Equal("`t`.`id`", column.GetFullColumnName(MySqlDialect.Instance));
-        Assert.Equal("SELECT `t`.`id` FROM `template` AS `t`", GetMySql(new SelectQuery().Select(column).From(t)));
     }
 
     /// <summary>

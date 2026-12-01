@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Zenze.Scaffolding.Schema;
 
 namespace Zenze.Scaffolding.Generation;
 
@@ -11,4 +12,6 @@ namespace Zenze.Scaffolding.Generation;
 /// <param name="EntityNames">Entity names chosen by hand, by table name, used instead of the computed ones (e.g. for tables named in Italian with <paramref name="Singularize"/>)</param>
 /// <param name="EntitySuffixPolicy">Which entity names get the suffix: only the clashing ones (default) or every computed one</param>
 /// <param name="Mode">What is generated: everything the ORM needs (default), or only the table maps and the enumerations for the query builder</param>
-public sealed record ScaffoldingOptions(string Namespace, bool Singularize = false, string EntitySuffix = "Entity", IReadOnlyDictionary<string, string>? EntityNames = null, EntitySuffixPolicy EntitySuffixPolicy = EntitySuffixPolicy.Auto, ScaffoldMode Mode = ScaffoldMode.Orm);
+/// <param name="CustomRelations">The additional ordered relation paths, or null for none</param>
+/// <param name="SchemaAliases">The exact physical-to-generated schema mappings, or null for none</param>
+public sealed record ScaffoldingOptions(string Namespace, bool Singularize = false, string EntitySuffix = "Entity", IReadOnlyDictionary<string, string>? EntityNames = null, EntitySuffixPolicy EntitySuffixPolicy = EntitySuffixPolicy.Auto, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<IReadOnlyList<TableRelation>>? CustomRelations = null, IReadOnlyDictionary<string, string>? SchemaAliases = null);

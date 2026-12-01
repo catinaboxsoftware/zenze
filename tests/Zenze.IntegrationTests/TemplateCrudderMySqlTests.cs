@@ -9,7 +9,8 @@ using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.Scaffolding.MySql;
+using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
 
@@ -20,6 +21,18 @@ namespace Zenze.IntegrationTests;
 [Collection("mysql")]
 public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
 {
+    /// <summary>
+    /// Writes generated entities with assigned composite keys and no database value effects
+    /// </summary>
+    [Fact]
+    public async Task WritesWithoutDatabaseValueEffects()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await using QuerySession session = new(source, MySqlDialect.Instance);
+        Assert.True(session.CanBatch);
+        await ColumnMetadataScenario.RunAsync(session, new MySqlSchemaReader(tableNames: ["effect_plain"]));
+    }
+
     /// <summary>
     /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE and UPDATE IGNORE.
     /// </summary>
@@ -54,12 +67,12 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     {
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
+        FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
         Assert.NotEqual(0, entity.Id);
-        Assert.Equal((TemplateEnums.Status.Draft, 1), (entity.Status, entity.NameLength));
+        Assert.Equal((FixtureEnums.Status.Draft, 1), (entity.Status, entity.NameLength));
         Assert.NotEqual(default, entity.UpdatedAt);
 
         entity.Name = "bb";
@@ -72,7 +85,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Equal("elsewhere", entity.Notes);
         entity.Notes = "changed";
         Assert.Equal(1, await crudder.UpdateAsync(entity));
-        Template? read = await crudder.SelectByPrimaryKeyAsync(entity.Id);
+        FixtureEntity? read = await crudder.SelectByPrimaryKeyAsync(entity.Id);
         Assert.NotNull(read);
         Assert.Equal(("bb", "changed", entity.CreatedAt), (read.Name, read.Notes, read.CreatedAt));
 
@@ -87,7 +100,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Null(await crudder.SelectByPrimaryKeyAsync(entity.Id));
 
         //un update che non trova la riga lascia le modifiche segnate, così l'entità si può inserire, anche con la chiave scelta a mano
-        Template upsert = new() { Id = entity.Id, Name = "again", CreatedAt = new DateTime(2026, 1, 2) };
+        FixtureEntity upsert = new() { Id = entity.Id, Name = "again", CreatedAt = new DateTime(2026, 1, 2) };
         Assert.Equal(0, await crudder.UpdateAsync(upsert));
         Assert.Equal(1, await crudder.InsertAsync(upsert));
         Assert.Equal(("again", entity.Id), ((await crudder.SelectByPrimaryKeyAsync(entity.Id))?.Name, upsert.Id));
@@ -104,10 +117,10 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     {
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>("t");
-        TemplateTableMap table = crudder.Table;
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>("t");
+        FixtureTableMap table = crudder.Table;
 
-        Assert.Equal(5, await crudder.InsertManyAsync(Enumerable.Range(1, 5).Select(i => new Template { Name = $"n{i}", CreatedAt = new DateTime(2026, 1, i) })));
+        Assert.Equal(5, await crudder.InsertManyAsync(Enumerable.Range(1, 5).Select(i => new FixtureEntity { Name = $"n{i}", CreatedAt = new DateTime(2026, 1, i) })));
         Assert.Equal(new[] { "n2", "n3" }, (await crudder.SelectAllAsync(limit: 2, offset: 1)).Select(entity => entity.Name).ToArray());
 
         PredicateCollection recent = new PredicateCollection().AddComparison(table.CreatedAt, new DateTime(2026, 1, 4), Operator.GreaterThanOrEqual);
@@ -131,7 +144,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
             Assert.Equal(2, (await crudder.SelectWhereAsync(recent, lockMode: LockMode.Share, cancellationToken: ct)).Count);
         });
 
-        List<Template> all = await crudder.SelectAllAsync();
+        List<FixtureEntity> all = await crudder.SelectAllAsync();
         all.ForEach(entity => entity.Notes = "bulk");
         Assert.Equal(5, await crudder.UpdateManyAsync(all));
         Assert.Equal(5, await crudder.CountWhereAsync(new PredicateCollection().AddComparison(table.Notes, "bulk")));
@@ -149,11 +162,11 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     {
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         await session.ExecuteAsync("ALTER TABLE template ADD COLUMN extra VARCHAR(20) NOT NULL DEFAULT 'extra' FIRST");
-        await crudder.InsertAsync(new Template { Name = "a", Notes = "n", CreatedAt = new DateTime(2026, 1, 1) });
+        await crudder.InsertAsync(new FixtureEntity { Name = "a", Notes = "n", CreatedAt = new DateTime(2026, 1, 1) });
 
-        Template read = Assert.Single(await crudder.SelectAllAsync());
+        FixtureEntity read = Assert.Single(await crudder.SelectAllAsync());
         Assert.Equal(("a", "n"), (read.Name, read.Notes));
         read = Assert.Single(await crudder.SelectQueryAsync(new SelectQuery().SelectAllColumns(crudder.Table).From(crudder.Table)));
         Assert.Equal(("a", "n"), (read.Name, read.Notes));
@@ -173,11 +186,11 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await session.ExecuteAsync("DROP TABLE IF EXISTS template_note");
         await session.ExecuteAsync("CREATE TABLE template_note (id INT AUTO_INCREMENT PRIMARY KEY, template_id INT NOT NULL, active TINYINT(1) NOT NULL)");
         CrudderFactory crudders = new(session);
-        await crudders.Create<TemplateCrudder>().InsertManyAsync(new[] { "a", "b", "c" }.Select(name => new Template { Name = name, CreatedAt = new DateTime(2026, 1, 1) }));
+        await crudders.Create<FixtureCrudder>().InsertManyAsync(new[] { "a", "b", "c" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 1) }));
         await session.ExecuteAsync("INSERT INTO template_note (template_id, active) VALUES (1, 1), (1, 1), (2, 0)");
 
-        TemplateCrudder withActive = crudders.Create<TemplateCrudder>("t");
-        TestNoteTableMap notes = TableMapFactory.Create<TestNoteTableMap>("n");
+        FixtureCrudder withActive = crudders.Create<FixtureCrudder>("t");
+        TestNoteTableMap notes = new TableMapFactory().Create<TestNoteTableMap>("n");
         withActive.JoinTableMap(notes, withActive.Table.Id, notes.TemplateId);
         PredicateCollection active = new PredicateCollection().AddComparison(notes.Active, true);
         Assert.Equal(new[] { "a", "a" }, (await withActive.SelectWhereAsync(active)).Select(entity => entity.Name).ToArray());
@@ -185,15 +198,15 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Equal(2, await withActive.CountWhereAsync(active));
         Assert.Equal(1, await withActive.CountDistinctWhereAsync(active));
 
-        TemplateCrudder withoutActive = crudders.Create<TemplateCrudder>("t");
-        notes = TableMapFactory.Create<TestNoteTableMap>("n");
+        FixtureCrudder withoutActive = crudders.Create<FixtureCrudder>("t");
+        notes = new TableMapFactory().Create<TestNoteTableMap>("n");
         withoutActive.JoinTableMap(notes, new PredicateCollection().AddRelation(notes.TemplateId, withoutActive.Table.Id).AddComparison(notes.Active, true), JoinType.Left);
         Assert.Equal(new[] { "b", "c" }, (await withoutActive.SelectWhereAsync(new PredicateCollection().AddIsNull(notes.Id))).Select(entity => entity.Name).ToArray());
 
         //collego alle note una seconda mappa delle note sulla chiave primaria, in catena, e filtro sulla seconda
-        TemplateCrudder chained = crudders.Create<TemplateCrudder>("t");
-        TestNoteTableMap childNotes = TableMapFactory.Create<TestNoteTableMap>("c");
-        TestNoteTableMap sameNotes = TableMapFactory.Create<TestNoteTableMap>("m");
+        FixtureCrudder chained = crudders.Create<FixtureCrudder>("t");
+        TestNoteTableMap childNotes = new TableMapFactory().Create<TestNoteTableMap>("c");
+        TestNoteTableMap sameNotes = new TableMapFactory().Create<TestNoteTableMap>("m");
         chained.JoinTableMap(childNotes, chained.Table.Id, childNotes.TemplateId).JoinTableMap(sameNotes, childNotes.Id, sameNotes.Id);
         Assert.Equal(new[] { "b" }, (await chained.SelectWhereAsync(new PredicateCollection().AddComparison(sameNotes.Active, false))).Select(entity => entity.Name).ToArray());
     }
@@ -209,9 +222,9 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
         RecordingHook hook = new();
         CrudderFactory crudders = new(session, [hook]);
-        TemplateCrudder crudder = crudders.Create<TemplateCrudder>();
+        FixtureCrudder crudder = crudders.Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1) };
+        FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1) };
         await crudder.InsertAsync(entity);
         entity.Name = "b";
         await crudder.UpdateAsync(entity);
@@ -223,16 +236,16 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Empty(hook.Changes[2].Changes);
 
         //inserisco più entità in un batch, rileggendo chiave, default e colonna generata di ognuna
-        List<Template> many = [.. new[] { "x", "yy", "zzz" }.Select(name => new Template { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
+        List<FixtureEntity> many = [.. new[] { "x", "yy", "zzz" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(3, await crudder.InsertManyAsync(many));
         Assert.Equal(3, many.Select(item => item.Id).Distinct().Count(id => id > 0));
         Assert.Equal(new[] { 1, 2, 3 }, many.Select(item => item.NameLength));
-        Assert.All(many, item => Assert.Equal(TemplateEnums.Status.Draft, item.Status));
+        Assert.All(many, item => Assert.Equal(FixtureEnums.Status.Draft, item.Status));
         Assert.Equal(6, hook.Changes.Count);
 
         //verifico che un hook che fallisce annulli la scrittura
         hook.Fails = true;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.InsertAsync(new Template { Name = "rolled back", CreatedAt = new DateTime(2026, 1, 3) }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.InsertAsync(new FixtureEntity { Name = "rolled back", CreatedAt = new DateTime(2026, 1, 3) }));
         Assert.Equal(3, await crudder.CountWhereAsync());
     }
 
@@ -250,25 +263,25 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await session.ExecuteAsync("CREATE DATABASE zenze_tenant_b");
         await session.ExecuteAsync("CREATE TABLE zenze_tenant_b.template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
         CrudderFactory crudders = new(session, null, "zenze_tenant_b");
-        TemplateCrudder tenantCrudder = crudders.Create<TemplateCrudder>();
+        FixtureCrudder tenantCrudder = crudders.Create<FixtureCrudder>();
 
-        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
+        FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
         Assert.Equal(1, await tenantCrudder.InsertAsync(entity));
         Assert.Equal((1, 3), (entity.Id, entity.NameLength));
         entity.Name = "abcd";
         Assert.Equal(1, await tenantCrudder.UpdateAsync(entity));
         Assert.Equal(4, entity.NameLength);
         Assert.True(await tenantCrudder.RefreshAsync(entity));
-        Assert.Equal((0, 1), (await crudders.Create<TemplateCrudder>(null, null).CountWhereAsync(), await tenantCrudder.CountWhereAsync()));
+        Assert.Equal((0, 1), (await crudders.Create<FixtureCrudder>(null, null).CountWhereAsync(), await tenantCrudder.CountWhereAsync()));
 
         //unisco la tabella del database di default a quella dell'altro database nella stessa query
-        TemplateCrudder defaultCrudder = crudders.Create<TemplateCrudder>("d", null);
-        await defaultCrudder.InsertAsync(new Template { Name = "abcd", CreatedAt = new DateTime(2026, 1, 2) });
-        TemplateTableMap tenantTable = crudders.CreateTableMap<TemplateTableMap>("b");
+        FixtureCrudder defaultCrudder = crudders.Create<FixtureCrudder>("d", null);
+        await defaultCrudder.InsertAsync(new FixtureEntity { Name = "abcd", CreatedAt = new DateTime(2026, 1, 2) });
+        FixtureTableMap tenantTable = crudders.CreateTableMap<FixtureTableMap>("b");
         Assert.Equal(1, await defaultCrudder.JoinTableMap(tenantTable, defaultCrudder.Table.Name, tenantTable.Name).CountWhereAsync());
 
         //con i due tipi scritti per esteso il crudder usa la stessa mappa, con il suo alias e il suo schema
-        TemplateCrudder sameMapCrudder = crudders.Create<TemplateCrudder, TemplateTableMap>(tenantTable);
+        FixtureCrudder sameMapCrudder = crudders.Create<FixtureCrudder, FixtureTableMap>(tenantTable);
         Assert.Same(tenantTable, sameMapCrudder.Table);
         Assert.Equal("abcd", Assert.Single(await sameMapCrudder.SelectWhereAsync(new PredicateCollection().AddComparison(tenantTable.Name, "abcd"))).Name);
         await session.ExecuteAsync("DROP DATABASE zenze_tenant_b");
@@ -282,8 +295,8 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     {
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
-        Template entity = new() { Name = "batched", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Name = "batched", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
 
         //conto i comandi del server sulla connessione della sessione prima e dopo l'insert
         long commitBefore = await GetCommitCountAsync(session);
@@ -302,8 +315,8 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     {
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
-        TemplateCrudder crudder = new CrudderFactory(session).Create<TemplateCrudder>();
-        Template entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
 
         //rileggo la colonna generata dalla riga aggiornata
@@ -312,7 +325,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Equal(6, entity.NameLength);
 
         //su una riga che non esiste non conto né leggo nulla e lascio le modifiche segnate
-        Template missing = new() { Id = entity.Id + 100, Name = "none", CreatedAt = new DateTime(2026, 1, 2) };
+        FixtureEntity missing = new() { Id = entity.Id + 100, Name = "none", CreatedAt = new DateTime(2026, 1, 2) };
         Assert.Equal(0, await crudder.UpdateAsync(missing));
         Assert.Equal(0, missing.NameLength);
         Assert.Equal(1, await crudder.InsertAsync(missing));
@@ -328,8 +341,8 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
         RecordingHook hook = new();
-        TemplateCrudder crudder = new CrudderFactory(session, [hook]).Create<TemplateCrudder>();
-        Template entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
+        FixtureCrudder crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
         Assert.Equal(3, entity.NameLength);
         entity.Name = "abcdef";
@@ -342,7 +355,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         entity.Name = "changed";
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.UpdateAsync(entity));
         Assert.Equal("abcdef", (await crudder.SelectByPrimaryKeyAsync(entity.Id))?.Name);
-        Template failing = new() { Name = "never", CreatedAt = new DateTime(2026, 1, 2) };
+        FixtureEntity failing = new() { Name = "never", CreatedAt = new DateTime(2026, 1, 2) };
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.InsertAsync(failing));
         Assert.Equal(1L, await session.GetScalarAsync<long>("SELECT COUNT(*) FROM template"));
     }

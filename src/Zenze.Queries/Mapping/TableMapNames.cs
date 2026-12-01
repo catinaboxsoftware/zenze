@@ -17,6 +17,33 @@ public static class TableMapNames
     /// <exception cref="ArgumentException">Thrown when the schema name is not valid</exception>
     public static string? CheckSchema(string? schema) => schema == null || (!String.IsNullOrWhiteSpace(schema) && !schema.Any(character => character == '.' || character == '\\' || Char.IsControl(character))) ? schema : throw new ArgumentException($"The schema \"{schema}\" is empty or contains a dot, a backslash or a control character", nameof(schema));
 
+    /// <summary>
+    /// Resolves and validates a schema reference before an immutable map is created
+    /// </summary>
+    /// <param name="schema">The reference, or null for the connection default</param>
+    /// <param name="resolveSchema">The resolver, or null for identity</param>
+    /// <returns>The validated physical schema, or null for the connection default</returns>
+    /// <exception cref="ArgumentException">Thrown when the resolver returns null or an invalid schema name</exception>
+    public static string? ResolveSchema(string? schema, Func<string, string>? resolveSchema) => schema == null ? null : CheckSchema(ResolveTypeSchema(schema, resolveSchema));
+
+    /// <summary>
+    /// Resolves the schema of a database type as one identifier, including dots, quotes and backslashes
+    /// </summary>
+    /// <param name="schema">The schema reference</param>
+    /// <param name="resolveSchema">The resolver, or null for identity</param>
+    /// <returns>The physical schema, quoted as one identifier by the dialect</returns>
+    /// <exception cref="ArgumentException">Thrown when the resolved schema is null, empty or contains control characters</exception>
+    public static string ResolveTypeSchema(string schema, Func<string, string>? resolveSchema)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        string? resolved = resolveSchema == null ? schema : resolveSchema(schema);
+        if (string.IsNullOrWhiteSpace(resolved) || resolved.Any(Char.IsControl))
+        {
+            throw new ArgumentException("The resolved schema is null, empty or contains a control character", nameof(resolveSchema));
+        }
+        return resolved;
+    }
+
     extension(ITableMap table)
     {
         /// <summary>

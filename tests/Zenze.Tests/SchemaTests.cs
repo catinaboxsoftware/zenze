@@ -7,7 +7,7 @@ using Zenze.Providers.PostgreSql;
 using Zenze.Queries;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
@@ -24,19 +24,19 @@ public sealed class SchemaTests
     [Fact]
     public void WritesTheSchemaBeforeTheTable()
     {
-        TemplateTableMap aliased = new("t", "shop");
+        FixtureTableMap aliased = new("t", "shop");
         SelectQuery aliasedQuery = new SelectQuery().Select(aliased.Id).From(aliased);
         Assert.Equal("SELECT `t`.`id` FROM `shop`.`template` AS `t`", Sql.GetMySql(aliasedQuery));
         Assert.Equal("SELECT \"t\".\"id\" FROM \"shop\".\"template\" AS \"t\"", aliasedQuery.GetQuery(PostgreSqlDialect.Instance).query);
 
-        TemplateTableMap plain = new(null, "shop");
+        FixtureTableMap plain = new(null, "shop");
         Assert.Equal("SELECT `shop`.`template`.`id` FROM `shop`.`template`", Sql.GetMySql(new SelectQuery().Select(plain.Id).From(plain)));
-        Assert.Equal("SELECT `template`.`id` FROM `template`", Sql.GetMySql(new SelectQuery().Select(new TemplateTableMap().Id).From(new TemplateTableMap())));
+        Assert.Equal("SELECT `template`.`id` FROM `template`", Sql.GetMySql(new SelectQuery().Select(new FixtureTableMap().Id).From(new FixtureTableMap())));
         Assert.StartsWith("INSERT INTO `shop`.`template` (`name`)", Sql.GetMySql(new InsertQuery().Into(plain).Values(("name", "a"))));
 
-        Assert.Throws<ArgumentException>(() => new TemplateTableMap("t", " "));
-        Assert.Throws<ArgumentException>(() => new TemplateTableMap("t", "shop.archive"));
-        Assert.Throws<ArgumentException>(() => new TemplateTableMap("t", "shop\\archive"));
+        Assert.Throws<ArgumentException>(() => new FixtureTableMap("t", " "));
+        Assert.Throws<ArgumentException>(() => new FixtureTableMap("t", "shop.archive"));
+        Assert.Throws<ArgumentException>(() => new FixtureTableMap("t", "shop\\archive"));
         Assert.Throws<ArgumentException>(() => new DatabaseTarget("Server=a", ""));
         Assert.Equal("tenant_1", new DatabaseTarget("Server=a", "tenant_1").Schema);
     }
@@ -50,19 +50,19 @@ public sealed class SchemaTests
         RecordingDbSession recording = new();
         CrudderFactory crudders = new(new QuerySession(recording, MySqlDialect.Instance), null, "tenant_1");
 
-        TemplateCrudder tenantCrudder = crudders.Create<TemplateCrudder>("t");
+        FixtureCrudder tenantCrudder = crudders.Create<FixtureCrudder>("t");
         Assert.Equal(("tenant_1", "t"), (((ITableMap)tenantCrudder.Table).Schema, ((ITableMap)tenantCrudder.Table).Alias));
-        Assert.Null(((ITableMap)crudders.Create<TemplateCrudder>("t", null).Table).Schema);
-        Assert.Equal("tenant_1", ((ITableMap)crudders.CreateTableMap<TemplateTableMap>()).Schema);
-        Assert.Equal("common", ((ITableMap)crudders.CreateTableMap<TemplateTableMap>("c", "common")).Schema);
-        Assert.Equal("archive", ((ITableMap)TableMapFactory.Create<TemplateTableMap>(null, "archive")).Schema);
+        Assert.Null(((ITableMap)crudders.Create<FixtureCrudder>("t", null).Table).Schema);
+        Assert.Equal("tenant_1", ((ITableMap)crudders.CreateTableMap<FixtureTableMap>()).Schema);
+        Assert.Equal("common", ((ITableMap)crudders.CreateTableMap<FixtureTableMap>("c", "common")).Schema);
+        Assert.Equal("archive", ((ITableMap)new TableMapFactory().Create<FixtureTableMap>(null, "archive")).Schema);
 
         await tenantCrudder.SelectByPrimaryKeyAsync(1);
         Assert.Contains("FROM `tenant_1`.`template` AS `t` WHERE `t`.`id` = @p0", recording.Sql[0]);
 
         //unisco la stessa tabella di due schemi senza alias: i nomi qualificati la distinguono
-        TemplateCrudder plainCrudder = crudders.Create<TemplateCrudder>();
-        TemplateTableMap common = crudders.CreateTableMap<TemplateTableMap>(null, "common");
+        FixtureCrudder plainCrudder = crudders.Create<FixtureCrudder>();
+        FixtureTableMap common = crudders.CreateTableMap<FixtureTableMap>(null, "common");
         await plainCrudder.JoinTableMap(common, plainCrudder.Table.Name, common.Name).SelectAllAsync();
         Assert.Contains("FROM `tenant_1`.`template` INNER JOIN `common`.`template` ON `common`.`template`.`name` = `tenant_1`.`template`.`name`", recording.Sql[1]);
     }
@@ -75,12 +75,12 @@ public sealed class SchemaTests
     {
         RecordingDbSession recording = new();
         CrudderFactory crudders = new(new QuerySession(recording, MySqlDialect.Instance), [new NoHook()]);
-        TemplateTableMap existing = TableMapFactory.Create<TemplateTableMap>("x", "tenant_2");
+        FixtureTableMap existing = new TableMapFactory().Create<FixtureTableMap>("x", "tenant_2");
         PredicateCollection where = new PredicateCollection().AddComparison(existing.Name, "a");
 
-        TemplateCrudder crudder = crudders.Create<TemplateCrudder, TemplateTableMap>(existing);
+        FixtureCrudder crudder = crudders.Create<FixtureCrudder, FixtureTableMap>(existing);
         Assert.Same(existing, crudder.Table);
-        Assert.Empty(typeof(TemplateCrudder).GetConstructors());
+        Assert.Empty(typeof(FixtureCrudder).GetConstructors());
         Assert.IsType<NoHook>(Assert.Single(crudder.Hooks));
 
         await crudder.SelectWhereAsync(where);

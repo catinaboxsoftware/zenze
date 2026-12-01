@@ -29,29 +29,30 @@ public sealed class TableNames
     /// Names an entity cannot take, otherwise the generated code would not compile: the public types of the imported namespaces (e.g. <c>Task</c>, <c>Type</c>, <c>Version</c>),
     /// read from the assemblies that contain them, and the namespaces the generated code may resolve instead of the entity
     /// </summary>
-    private static readonly HashSet<string> RESERVED_TYPE_NAMES = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(ITableMap), typeof(ColumnMap), typeof(CrudderFactory) }
+    private static readonly HashSet<string> RESERVED_TYPE_NAMES = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(ITableMap), typeof(CrudderFactory) }
         .Select(type => type.Assembly)
         .Distinct()
         .SelectMany(assembly => assembly.GetExportedTypes())
         .Where(type => !type.IsNested && type.Namespace != null && IMPORTED_NAMESPACES.Contains(type.Namespace))
         .Select(type => type.Name.Split('`')[0])
-        .Concat(["System", "Microsoft", "Zenze", "Entities", "TableMaps", "Crudders", "Enums"])];
+        .Concat(["System", "Microsoft", "Zenze", "Entities", "TableMaps", "Crudders", "Enums", "CopyTo", "Clone", "Hydrate"])];
 
     /// <summary>
     /// Names of members of the generated classes and of <see cref="object"/>: a column with one of these names gets the <c>Column</c> suffix
     /// </summary>
-    private static readonly HashSet<string> RESERVED_MEMBER_NAMES = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged"];
+    private static readonly HashSet<string> RESERVED_MEMBER_NAMES = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged", "CopyTo", "Clone", "Hydrate", "DefaultSchema", "TypeSchemaReferences", "TableMaps", "GetColumnOrdinal", "GetOriginalValue", "SetOriginalValue", "SetColumn", "SetColumnChange"];
 
     /// <summary>
     /// Computes the names of a table
     /// </summary>
     /// <param name="table">The table</param>
     /// <param name="options">The options of the code generator</param>
-    public TableNames(TableSchema table, ScaffoldingOptions options)
+    /// <param name="defaultSchema">The physical root schema used to match qualified entity names</param>
+    public TableNames(TableSchema table, ScaffoldingOptions options, string? defaultSchema = null)
     {
         //scelgo il nome dell'entità: indicato a mano, oppure il nome della tabella in PascalCase, al singolare se richiesto
         string entity;
-        if (options.EntityNames != null && options.EntityNames.TryGetValue(table.Name, out string? chosen))
+        if (options.EntityNames != null && (options.EntityNames.TryGetValue(table.Schema == null && defaultSchema == null ? table.Name : $"{table.Schema ?? defaultSchema}.{table.Name}", out string? chosen) || options.EntityNames.TryGetValue(table.Name, out chosen)))
         {
             entity = SyntaxFacts.IsValidIdentifier(chosen) ? chosen : throw new ArgumentException($"The entity name {chosen} chosen for the table {table.Name} is not a valid C# name", nameof(options));
         }

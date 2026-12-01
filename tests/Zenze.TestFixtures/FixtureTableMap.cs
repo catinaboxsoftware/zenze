@@ -2,35 +2,38 @@ using System;
 using System.Collections.Generic;
 using Zenze.Queries.Mapping;
 
-namespace Zenze.Scaffolding.Templates;
+namespace Zenze.TestFixtures;
 
 /// <summary>
-/// Template of the map of a table, used to write queries: the table name and one mapped column for each column
+/// Provides a sample table map: the table name and one mapped column for each column
 /// </summary>
-/// <template>Class name: the table name in PascalCase followed by TableMap.</template>
-public sealed class TemplateTableMap : TableMapBase, ICreatableTableMap<TemplateTableMap>
+public sealed class FixtureTableMap : TableMapBase, ITableMap<FixtureTableMap>
 {
     /// <summary>
     /// Creates the map, with an optional alias and schema; use more instances with different aliases to use the table more times in a query
     /// </summary>
     /// <param name="alias">The alias, or null for none</param>
     /// <param name="schema">The schema of the table (on MySQL and MariaDB, its database), or null for the default one of the connection</param>
-    /// <template>The table name, as in the database.</template>
-    public TemplateTableMap(string? alias = null, string? schema = null) : base("template", alias, schema)
+    /// <param name="typeSchemas">The already resolved fixed type schemas, or null to use literal references</param>
+    public FixtureTableMap(string? alias = null, string? schema = null, IReadOnlyDictionary<string, string>? typeSchemas = null) : base("template", alias, schema)
     {
-        Id = new ColumnMap<int>(this, "id");
+        Id = new ColumnMap<int>(this, "id", isPrimaryKey: true, isAutoIncrement: true);
         Name = new ColumnMap<string>(this, "name");
         Notes = new ColumnMap<string?>(this, "notes");
         CreatedAt = new ColumnMap<DateTime>(this, "created_at");
-        Status = new ColumnMap<TemplateEnums.Status>(this, "status", TemplateEnums.GetDbValue);
-        UpdatedAt = new ColumnMap<DateTime>(this, "updated_at");
-        NameLength = new ColumnMap<int>(this, "name_length");
+        Status = new ColumnMap<FixtureEnums.Status>(this, "status", FixtureEnums.GetDbValue, isSetOnInsert: true);
+        UpdatedAt = new ColumnMap<DateTime>(this, "updated_at", isSetOnInsert: true, isUpdatedOnUpdate: true);
+        NameLength = new ColumnMap<int>(this, "name_length", isGenerated: true);
     }
+
+    /// <summary>
+    /// Gets the generated default schema reference, or null for the factory default
+    /// </summary>
+    public static string? DefaultSchema => null;
 
     /// <summary>
     /// The id column
     /// </summary>
-    /// <template>One property for each column, named like the entity property and created in the constructor with the column name and the .NET type.</template>
     public ColumnMap<int> Id { get; }
 
     /// <summary>
@@ -51,7 +54,7 @@ public sealed class TemplateTableMap : TableMapBase, ICreatableTableMap<Template
     /// <summary>
     /// The status column
     /// </summary>
-    public ColumnMap<TemplateEnums.Status> Status { get; }
+    public ColumnMap<FixtureEnums.Status> Status { get; }
 
     /// <summary>
     /// The updated_at column
@@ -64,13 +67,15 @@ public sealed class TemplateTableMap : TableMapBase, ICreatableTableMap<Template
     public ColumnMap<int> NameLength { get; }
 
     /// <inheritdoc />
-    public static TemplateTableMap Create(string? alias, string? schema) => new(alias, schema);
+    public static FixtureTableMap Create(string? alias, string? schema) => new(alias, schema);
 
     /// <inheritdoc />
-    /// <template>Every column, in the table order.</template>
     protected override IEnumerable<IColumnMap> GetColumns() => [Id, Name, Notes, CreatedAt, Status, UpdatedAt, NameLength];
 
     /// <inheritdoc />
-    /// <template>The primary key columns, in order.</template>
     protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [Id];
+
+    /// <inheritdoc />
+    public static FixtureTableMap Create(string? alias, string? schema, IReadOnlyDictionary<string, string> typeSchemas) => new(alias, schema, typeSchemas);
+
 }

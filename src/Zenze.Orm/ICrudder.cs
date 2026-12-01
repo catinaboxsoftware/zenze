@@ -5,38 +5,47 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// A crudder that can be created knowing only its type, implemented by every generated crudder.
-/// It is an interface because <see cref="CrudderFactory"/> creates the crudders through a static abstract member, without reflection;
-/// the generated crudders implement it explicitly and have a private constructor, so that they are created only by the factory, with its session, hooks and default schema.
+/// Creates a crudder through its shared table map factory without reflection
 /// </summary>
-/// <typeparam name="TSelf">The crudder type</typeparam>
+/// <typeparam name="TSelf">The concrete crudder type</typeparam>
 public interface ICrudder<TSelf> where TSelf : ICrudder<TSelf>
 {
     /// <summary>
-    /// Creates a crudder with a new map of its table
+    /// Creates a crudder using the generated or factory default schema
     /// </summary>
     /// <param name="session">The database session</param>
-    /// <param name="alias">The alias of the table, or null for none</param>
-    /// <param name="schema">The schema of the table, or null for the default one of the connection</param>
-    /// <param name="hooks">The hooks run after every write on the row of an entity, in order</param>
+    /// <param name="alias">The SQL alias</param>
+    /// <param name="hooks">The write hooks</param>
+    /// <param name="tableMapFactory">The shared table map factory</param>
     /// <returns>The crudder</returns>
-    static abstract TSelf Create(QuerySession session, string? alias, string? schema, IReadOnlyList<ICrudderHook> hooks);
+    static abstract TSelf Create(QuerySession session, string? alias, IReadOnlyList<ICrudderHook> hooks, TableMapFactory tableMapFactory);
+
+    /// <summary>
+    /// Creates a crudder using an explicit schema reference, or null for the connection default
+    /// </summary>
+    /// <param name="session">The database session</param>
+    /// <param name="alias">The SQL alias</param>
+    /// <param name="schema">The schema reference</param>
+    /// <param name="hooks">The write hooks</param>
+    /// <param name="tableMapFactory">The shared table map factory</param>
+    /// <returns>The crudder</returns>
+    static abstract TSelf Create(QuerySession session, string? alias, string? schema, IReadOnlyList<ICrudderHook> hooks, TableMapFactory tableMapFactory);
 }
 
 /// <summary>
-/// A crudder that can be created on a map of its table created before, implemented by every generated crudder.
-/// It is an interface because <see cref="CrudderFactory"/> creates the crudders through a static abstract member, and only the crudders of that map type.
+/// Creates a crudder on an existing typed map while retaining its map factory for related reads
 /// </summary>
-/// <typeparam name="TSelf">The crudder type</typeparam>
-/// <typeparam name="TTableMap">The map of its table</typeparam>
+/// <typeparam name="TSelf">The concrete crudder type</typeparam>
+/// <typeparam name="TTableMap">The table map type</typeparam>
 public interface ICrudder<TSelf, TTableMap> : ICrudder<TSelf> where TSelf : ICrudder<TSelf, TTableMap> where TTableMap : ITableMap
 {
     /// <summary>
-    /// Creates a crudder on a map of its table, which keeps its alias and schema
+    /// Creates a crudder without modifying the supplied map
     /// </summary>
     /// <param name="session">The database session</param>
-    /// <param name="table">The map of the table</param>
-    /// <param name="hooks">The hooks run after every write on the row of an entity, in order</param>
+    /// <param name="table">The existing map</param>
+    /// <param name="hooks">The write hooks</param>
+    /// <param name="tableMapFactory">The shared table map factory</param>
     /// <returns>The crudder</returns>
-    static abstract TSelf Create(QuerySession session, TTableMap table, IReadOnlyList<ICrudderHook> hooks);
+    static abstract TSelf Create(QuerySession session, TTableMap table, IReadOnlyList<ICrudderHook> hooks, TableMapFactory tableMapFactory);
 }

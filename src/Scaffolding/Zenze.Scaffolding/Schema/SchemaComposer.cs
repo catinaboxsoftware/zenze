@@ -11,6 +11,35 @@ namespace Zenze.Scaffolding.Schema;
 public static class SchemaComposer
 {
     /// <summary>
+    /// Gets the GUID column overrides belonging to one physical schema, removing their optional schema prefix
+    /// </summary>
+    /// <param name="guidColumns">The overrides as table.column or schema.table.column</param>
+    /// <param name="database">The physical schema being read</param>
+    /// <returns>The overrides relative to that schema</returns>
+    /// <exception cref="ArgumentException">Thrown when an override has an invalid number of name components</exception>
+    public static IReadOnlyList<string> GetGuidColumns(IEnumerable<string> guidColumns, string database)
+    {
+        List<string> selected = [];
+        foreach (string guid in guidColumns)
+        {
+            string[] parts = guid.Split('.');
+            if (parts.Length is not (2 or 3) || parts.Any(string.IsNullOrWhiteSpace))
+            {
+                throw new ArgumentException($"The GUID column {guid} must be written as [schema.]table.column", nameof(guidColumns));
+            }
+            if (parts.Length == 2)
+            {
+                selected.Add(guid);
+            }
+            else if (string.Equals(parts[0], database, StringComparison.Ordinal))
+            {
+                selected.Add(parts[1] + "." + parts[2]);
+            }
+        }
+        return selected;
+    }
+
+    /// <summary>
     /// Checks that every column asked as GUID exists, since a wrong name would leave the column a string without any warning
     /// </summary>
     /// <param name="guidColumns">The columns asked as GUID, as <c>table.column</c></param>
@@ -40,14 +69,14 @@ public static class SchemaComposer
     /// <param name="primaryKeys">The primary key columns with their table, in key order</param>
     /// <param name="foreignKeys">The foreign key columns with their table, constraint name and referenced table and column, in key order</param>
     /// <returns>The schema</returns>
-    public static DatabaseSchema CreateSchema(string database, IReadOnlyList<(string Name, string? Comment)> tables, IReadOnlyList<(string Table, ColumnSchema Column)> columns, IReadOnlyList<(string Table, string Column)> primaryKeys, IReadOnlyList<(string Table, string Name, string Column, string ReferencedTable, string ReferencedColumn)> foreignKeys)
+    public static DatabaseSchema CreateSchema(string database, IReadOnlyList<(string Name, string? Comment)> tables, IReadOnlyList<(string Table, ColumnSchema Column)> columns, IReadOnlyList<(string Table, string Column)> primaryKeys, IReadOnlyList<(string Table, string Name, string Column, string ReferencedTable, string ReferencedColumn, string? ReferencedSchema)> foreignKeys)
     {
         List<TableSchema> schemaTables = [];
         foreach ((string name, string? comment) in tables)
         {
             List<ColumnSchema> tableColumns = [.. columns.Where(column => column.Table == name).Select(column => column.Column)];
             List<string> primaryKey = [.. primaryKeys.Where(key => key.Table == name).Select(key => key.Column)];
-            List<ForeignKeySchema> tableForeignKeys = [.. foreignKeys.Where(key => key.Table == name).GroupBy(key => key.Name).Select(key => new ForeignKeySchema(key.Key, [.. key.Select(part => part.Column)], key.First().ReferencedTable, [.. key.Select(part => part.ReferencedColumn)]))];
+            List<ForeignKeySchema> tableForeignKeys = [.. foreignKeys.Where(key => key.Table == name).GroupBy(key => key.Name).Select(key => new ForeignKeySchema(key.Key, [.. key.Select(part => part.Column)], key.First().ReferencedTable, [.. key.Select(part => part.ReferencedColumn)], key.First().ReferencedSchema))];
             schemaTables.Add(new TableSchema(name, comment, tableColumns, primaryKey, tableForeignKeys));
         }
         return new DatabaseSchema(database, schemaTables);

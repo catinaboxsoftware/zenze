@@ -20,6 +20,37 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
     private string RootConnectionString => new MySqlConnectionStringBuilder(db.ConnectionString) { UserID = "root" }.ConnectionString;
 
     /// <summary>
+    /// Imports a cross-schema foreign key model with its qualified GUID override without reading unrelated unsupported tables
+    /// </summary>
+    [Fact]
+    public async Task ImportsQualifiedGuidOverridesForCrossSchemaModels()
+    {
+        const string root = "zenze_relation_guid_root";
+        const string shared = "zenze_relation_guid_shared";
+        string directory = Path.Combine(Path.GetTempPath(), "zenze-guid-relations-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await CreateDatabaseAsync(shared, "CREATE TABLE profile (id CHAR(36) PRIMARY KEY); CREATE TABLE ignored (value GEOMETRY)");
+            string connection = await CreateDatabaseAsync(root, $"CREATE TABLE orders (id INT PRIMARY KEY, profile_id CHAR(36), FOREIGN KEY (profile_id) REFERENCES {shared}.profile(id))");
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connection, "--output", directory, "--namespace", "GuidRelations.Data", "--guid", "orders.profile_id", "--guid", shared + ".profile.id", "--schema-alias", shared + "=common"], null);
+            Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, new StringWriter()));
+            Assert.Contains("public Guid Id", await File.ReadAllTextAsync(Path.Combine(directory, "Entities", "Generated", "Profile.g.cs")));
+            Assert.Contains("DefaultSchema => \"common\"", await File.ReadAllTextAsync(Path.Combine(directory, "TableMaps", "ProfileTableMap.g.cs")));
+            Assert.False(File.Exists(Path.Combine(directory, "Entities", "Generated", "Ignored.g.cs")));
+            ScaffoldArguments unknown = arguments with { GuidColumns = [.. arguments.GuidColumns, "unread.profile.id"] };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ScaffoldRunner.RunAsync(unknown, new StringWriter()));
+        }
+        finally
+        {
+            await RunRootAsync($"DROP DATABASE IF EXISTS {root}; DROP DATABASE IF EXISTS {shared}");
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates a database of its own with the given tables, so that the scaffold reads only those: the shared database holds the tables of other tests, some without a primary key, which the scaffold refuses
     /// </summary>
     /// <param name="name">The name of the database</param>

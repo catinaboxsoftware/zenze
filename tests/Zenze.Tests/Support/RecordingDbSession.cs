@@ -67,7 +67,7 @@ public sealed class RecordingDbSession : IDbSession
     public Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => throw new NotSupportedException("The recording session has no connection");
 
     /// <inheritdoc />
-    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> read, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
     {
         Sql.Add(sql);
         return Task.FromResult(new List<TRow>());

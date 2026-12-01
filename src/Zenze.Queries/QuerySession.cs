@@ -83,7 +83,7 @@ public sealed class QuerySession : IDbSession
     public Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetReaderAsync(sql, parameters, cancellationToken);
 
     /// <inheritdoc />
-    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> read, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetRowsAsync(sql, read, parameters, cancellationToken);
+    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetRowsAsync(sql, hydrate, parameters, cancellationToken);
 
     /// <inheritdoc />
     public Task<DataSet> GetDataSetAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetDataSetAsync(sql, parameters, cancellationToken);
@@ -163,13 +163,13 @@ public sealed class QuerySession : IDbSession
     /// </summary>
     /// <typeparam name="TRow">The type of the objects read</typeparam>
     /// <param name="query">The query, built with the dialect of the session</param>
-    /// <param name="read">Reads the current row of the reader</param>
+    /// <param name="hydrate">Creates an object from the current row of the reader</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The rows read, in order</returns>
-    public Task<List<TRow>> GetRowsAsync<TRow>(IQuery query, Func<DbDataReader, TRow> read, CancellationToken cancellationToken = default)
+    public Task<List<TRow>> GetRowsAsync<TRow>(IQuery query, Func<DbDataReader, TRow> hydrate, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetRowsAsync(sql, read, parameters, cancellationToken);
+        return Session.GetRowsAsync(sql, hydrate, parameters, cancellationToken);
     }
 
     /// <summary>

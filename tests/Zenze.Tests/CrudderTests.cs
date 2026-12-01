@@ -6,7 +6,7 @@ using Zenze.Orm;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
@@ -23,10 +23,10 @@ public sealed class CrudderTests
     public async Task BulkInsertSplitsCommandsWithinTheParameterLimit()
     {
         RecordingDbSession session = new();
-        TemplateCrudder crudder = new CrudderFactory(new QuerySession(session, new SmallParameterLimitDialect())).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, new SmallParameterLimitDialect())).Create<FixtureCrudder>();
 
         //due colonne impostate e un limite di 9 parametri: quattro righe per comando
-        await crudder.BulkInsertAsync(Enumerable.Range(1, 5).Select(i => new Template { Name = $"n{i}", CreatedAt = new DateTime(2026, 1, i) }));
+        await crudder.BulkInsertAsync(Enumerable.Range(1, 5).Select(i => new FixtureEntity { Name = $"n{i}", CreatedAt = new DateTime(2026, 1, i) }));
 
         Assert.Equal(new[] { 4, 1 }, session.Sql.Select(sql => sql.Split("), (").Length).ToArray());
     }
@@ -38,8 +38,8 @@ public sealed class CrudderTests
     public void CreatesACrudderOnAnExistingMapWithBothTypes()
     {
         CrudderFactory crudders = new(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance));
-        TemplateTableMap map = crudders.CreateTableMap<TemplateTableMap>("t");
-        Assert.Same(map, crudders.Create<TemplateCrudder, TemplateTableMap>(map).Table);
+        FixtureTableMap map = crudders.CreateTableMap<FixtureTableMap>("t");
+        Assert.Same(map, crudders.Create<FixtureCrudder, FixtureTableMap>(map).Table);
     }
 
     /// <summary>
@@ -50,24 +50,24 @@ public sealed class CrudderTests
     public async Task WritesTheSetColumnsAndReadsTheRowBack()
     {
         RecordingDbSession ansi = new();
-        await new CrudderFactory(new QuerySession(ansi, new SmallParameterLimitDialect())).Create<TemplateCrudder>().InsertAsync(new Template { Name = "a", CreatedAt = new DateTime(2026, 1, 1) });
-        Assert.Equal("/* TemplateCrudder.InsertAsync */ INSERT INTO \"template\" (\"name\", \"created_at\") VALUES (@p0, @p1) RETURNING \"id\", \"name\", \"notes\", \"created_at\", \"status\", \"updated_at\", \"name_length\"", Assert.Single(ansi.Sql));
+        await new CrudderFactory(new QuerySession(ansi, new SmallParameterLimitDialect())).Create<FixtureCrudder>().InsertAsync(new FixtureEntity { Name = "a", CreatedAt = new DateTime(2026, 1, 1) });
+        Assert.Equal("/* FixtureCrudder.InsertAsync */ INSERT INTO \"template\" (\"name\", \"created_at\") VALUES (@p0, @p1) RETURNING \"id\", \"name\", \"notes\", \"created_at\", \"status\", \"updated_at\", \"name_length\"", Assert.Single(ansi.Sql));
 
         RecordingDbSession mySql = new();
-        await new CrudderFactory(new QuerySession(mySql, MySqlDialect.Instance)).Create<TemplateCrudder>().InsertAsync(new Template { Name = "a", CreatedAt = new DateTime(2026, 1, 1) });
-        Assert.Equal("/* TemplateCrudder.InsertAsync */ INSERT INTO `template` (`name`, `created_at`) VALUES (@p0, @p1)", mySql.Sql[0]);
-        Assert.Equal("/* TemplateCrudder.InsertAsync */ SELECT LAST_INSERT_ID()", mySql.Sql[1]);
-        Assert.StartsWith("/* TemplateCrudder.InsertAsync */ SELECT `template`.`id`, ", mySql.Sql[2]);
+        await new CrudderFactory(new QuerySession(mySql, MySqlDialect.Instance)).Create<FixtureCrudder>().InsertAsync(new FixtureEntity { Name = "a", CreatedAt = new DateTime(2026, 1, 1) });
+        Assert.Equal("/* FixtureCrudder.InsertAsync */ INSERT INTO `template` (`name`, `created_at`) VALUES (@p0, @p1)", mySql.Sql[0]);
+        Assert.Equal("/* FixtureCrudder.InsertAsync */ SELECT LAST_INSERT_ID()", mySql.Sql[1]);
+        Assert.StartsWith("/* FixtureCrudder.InsertAsync */ SELECT `template`.`id`, ", mySql.Sql[2]);
 
         //aggiorno solo la colonna cambiata e rileggo la riga per la colonna generata; senza altre modifiche non eseguo nessuna query
         RecordingDbSession update = new();
-        TemplateCrudder crudder = new CrudderFactory(new QuerySession(update, MySqlDialect.Instance)).Create<TemplateCrudder>();
-        Template entity = new() { Id = 1, Notes = "n" };
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(update, MySqlDialect.Instance)).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Id = 1, Notes = "n" };
         Assert.Equal(1, await crudder.UpdateAsync(entity));
         Assert.Equal(0, await crudder.UpdateAsync(entity));
         Assert.Equal(2, update.Sql.Count);
-        Assert.Equal("/* TemplateCrudder.UpdateAsync */ UPDATE `template` SET `notes` = @p0 WHERE `template`.`id` = @p1", update.Sql[0]);
-        Assert.StartsWith("/* TemplateCrudder.UpdateAsync */ SELECT ", update.Sql[1]);
+        Assert.Equal("/* FixtureCrudder.UpdateAsync */ UPDATE `template` SET `notes` = @p0 WHERE `template`.`id` = @p1", update.Sql[0]);
+        Assert.StartsWith("/* FixtureCrudder.UpdateAsync */ SELECT ", update.Sql[1]);
     }
 
     /// <summary>
@@ -77,15 +77,15 @@ public sealed class CrudderTests
     public async Task TagsNameThePublicMethod()
     {
         RecordingDbSession session = new();
-        TemplateCrudder crudder = new CrudderFactory(new QuerySession(session, new SmallParameterLimitDialect())).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, new SmallParameterLimitDialect())).Create<FixtureCrudder>();
 
         await crudder.SelectByPrimaryKeyAsync(1);
         await crudder.SelectAllAsync();
         crudder.TagQueries = false;
         await crudder.CountWhereAsync();
 
-        Assert.StartsWith("/* TemplateCrudder.SelectByPrimaryKeyAsync */ SELECT", session.Sql[0]);
-        Assert.StartsWith("/* TemplateCrudder.SelectAllAsync */ SELECT", session.Sql[1]);
+        Assert.StartsWith("/* FixtureCrudder.SelectByPrimaryKeyAsync */ SELECT", session.Sql[0]);
+        Assert.StartsWith("/* FixtureCrudder.SelectAllAsync */ SELECT", session.Sql[1]);
         Assert.DoesNotContain("*", session.Sql[1].Replace("/*", "").Replace("*/", ""));
         Assert.StartsWith("SELECT COUNT(*)", session.Sql[2]);
     }
@@ -97,14 +97,14 @@ public sealed class CrudderTests
     public async Task SelectsTheFirstEntityWithLimitOne()
     {
         RecordingDbSession session = new();
-        TemplateCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
 
         Assert.Null(await crudder.SelectFirstAsync());
         Assert.Null(await crudder.SelectFirstWhereAsync(new PredicateCollection().AddComparison(crudder.Table.Name, "a"), [(crudder.Table.CreatedAt, SortDirection.Descending)]));
 
-        Assert.StartsWith("/* TemplateCrudder.SelectFirstAsync */ SELECT ", session.Sql[0]);
+        Assert.StartsWith("/* FixtureCrudder.SelectFirstAsync */ SELECT ", session.Sql[0]);
         Assert.EndsWith(" ORDER BY `template`.`id` ASC LIMIT 1", session.Sql[0]);
-        Assert.StartsWith("/* TemplateCrudder.SelectFirstWhereAsync */ SELECT ", session.Sql[1]);
+        Assert.StartsWith("/* FixtureCrudder.SelectFirstWhereAsync */ SELECT ", session.Sql[1]);
         Assert.Contains(" WHERE `template`.`name` = @p0 ", session.Sql[1]);
         Assert.EndsWith(" ORDER BY `template`.`created_at` DESC, `template`.`id` ASC LIMIT 1", session.Sql[1]);
     }
@@ -115,7 +115,7 @@ public sealed class CrudderTests
     [Fact]
     public async Task RefusesTheLockOfTheFirstEntityOutsideATransaction()
     {
-        TemplateCrudder crudder = new CrudderFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance)).Create<TemplateCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance)).Create<FixtureCrudder>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.SelectFirstAsync(lockMode: LockMode.Update));
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.SelectFirstWhereAsync(new PredicateCollection(), lockMode: LockMode.Share));
     }

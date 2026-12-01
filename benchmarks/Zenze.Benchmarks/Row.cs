@@ -1,5 +1,5 @@
 using System;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.Benchmarks;
 
@@ -31,7 +31,7 @@ public sealed class Row
     /// <summary>
     /// Gets or sets the status
     /// </summary>
-    public TemplateEnums.Status Status { get; set; }
+    public FixtureEnums.Status Status { get; set; }
 
     /// <summary>
     /// Gets or sets the update time

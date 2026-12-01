@@ -354,15 +354,15 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> read, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
     {
         //rifiuto subito una funzione di lettura nulla, che si ha passando null al posto dei parametri nella versione generica senza funzione
-        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(hydrate);
         await using DbCommandReader result = await GetReaderAsync(sql, parameters, cancellationToken);
         List<TRow> rows = [];
         while (await result.Reader.ReadAsync(cancellationToken))
         {
-            rows.Add(read(result.Reader));
+            rows.Add(hydrate(result.Reader));
         }
         return rows;
     }

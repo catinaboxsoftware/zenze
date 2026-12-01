@@ -9,7 +9,7 @@ using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using static Zenze.Tests.Support.Sql;
 
 namespace Zenze.Tests;
@@ -56,9 +56,9 @@ public sealed class ConfigurationGapTests
     [Fact]
     public void EnumerationsRefuseUnknownValuesAndInsertRowsAcceptExpressions()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => TemplateEnums.GetStatus("archived"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TemplateEnums.GetDbValue((TemplateEnums.Status)99));
-        TemplateTableMap plain = new();
+        Assert.Throws<ArgumentOutOfRangeException>(() => FixtureEnums.GetStatus("archived"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FixtureEnums.GetDbValue((FixtureEnums.Status)99));
+        FixtureTableMap plain = new();
         Assert.Equal("INSERT INTO `template` (`name`, `created_at`) VALUES (@p0, CURRENT_TIMESTAMP)",
             GetMySql(new InsertQuery().Into(plain).Rows(["a"], (row, item) => row.Value(plain.Name, item).Value(plain.CreatedAt, SqlExpression.CurrentTimestamp()))));
     }

@@ -26,7 +26,7 @@ public sealed class DataChangeQueryTests
 
         //aggiungo una riga per elemento, anche dopo righe scritte con Values e con le colonne delle mappe
         TestTableMap users = new("users", null, "id", "email");
-        InsertQuery itemsQuery = new InsertQuery().Into("users").Values(("id", 1), ("email", "a")).Rows(new[] { (2, "b"), (3, "c") }, item => [(users["id"], item.Item1), (users["email"], item.Item2)]);
+        InsertQuery itemsQuery = new InsertQuery().Into("users").Values(("id", 1), ("email", "a")).Rows(new[] { (2, "b"), (3, "c") }, (row, item) => row.Value(users["id"], item.Item1).Value(users["email"], item.Item2));
         Assert.Equal("INSERT INTO `users` (`id`, `email`) VALUES (@p0, @p1), (@p2, @p3), (@p4, @p5)", GetMySql(itemsQuery));
         Assert.Equal(new object?[] { 1, "a", 2, "b", 3, "c" }, GetMySqlParameters(itemsQuery).Values);
         Assert.Equal("INSERT INTO `users` (`id`) VALUES (@p0), (@p1)", GetMySql(new InsertQuery().Into("users").Rows(new[] { 1, 2 }, id => [("id", id)])));

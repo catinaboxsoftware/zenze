@@ -6,7 +6,7 @@ namespace Zenze.Tests.Support;
 /// <summary>
 /// Map of a test table without a primary key, which the crudder refuses
 /// </summary>
-public sealed class NoKeyTableMap : TableMapBase, ICreatableTableMap<NoKeyTableMap>
+public sealed class NoKeyTableMap : TableMapBase, ITableMap<NoKeyTableMap>
 {
     /// <summary>
     /// Creates the map
@@ -15,13 +15,13 @@ public sealed class NoKeyTableMap : TableMapBase, ICreatableTableMap<NoKeyTableM
     /// <param name="schema">The schema of the table, or null for the default one</param>
     public NoKeyTableMap(string? alias = null, string? schema = null) : base("no_key", alias, schema)
     {
-        Message = new ColumnMap(this, "message", typeof(string));
+        Message = new ColumnMap<string>(this, "message");
     }
 
     /// <summary>
     /// Gets the only column
     /// </summary>
-    public ColumnMap Message { get; }
+    public ColumnMap<string> Message { get; }
 
     /// <inheritdoc />
     public static NoKeyTableMap Create(string? alias, string? schema) => new(alias, schema);

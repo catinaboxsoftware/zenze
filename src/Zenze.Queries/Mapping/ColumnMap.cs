@@ -5,30 +5,6 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Queries.Mapping;
 
 /// <summary>
-/// A mapped column, declared by a generated table map; it is written qualified with the alias of its table or, without alias, with the table name
-/// </summary>
-/// <param name="owningTable">The table the column belongs to</param>
-/// <param name="name">The column name in the database</param>
-/// <param name="type">The .NET type of the values of the column</param>
-public sealed class ColumnMap(ITableMap owningTable, string name, Type type) : IUntypedColumnMap
-{
-    /// <inheritdoc />
-    public ITableMap OwningTable { get; } = owningTable;
-
-    /// <inheritdoc />
-    public string Name { get; } = name;
-
-    /// <inheritdoc />
-    public Type Type { get; } = type;
-
-    /// <inheritdoc />
-    public string GetFullColumnName(SqlDialectBase dialect) => dialect.WrapColumnName(OwningTable.ReferenceName, Name);
-
-    /// <inheritdoc />
-    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Sql.Append(GetFullColumnName(ctx.Dialect));
-}
-
-/// <summary>
 /// A typed column of a table map, as the scaffold generates it: the conditions, the SET of an UPDATE and the values of an INSERT on it accept only values of
 /// its .NET type, so a value of another type is a compile error, and write them as the database stores them, with the conversion of the column
 /// (e.g. an enumeration as its text, a GUID as text, a cast to a PostgreSQL enumeration)
@@ -37,9 +13,14 @@ public sealed class ColumnMap(ITableMap owningTable, string name, Type type) : I
 /// <param name="owningTable">The table map of the column</param>
 /// <param name="name">The column name, as in the database</param>
 /// <param name="toDbValue">Converts a value to the value stored in the database, or null to write the values as they are</param>
-/// <param name="castTypeName">The type the values are cast to, for the databases that do not convert a text parameter to it (e.g. a PostgreSQL enumeration), or null</param>
-/// <param name="isCastTypeInTableSchema">Whether the cast type belongs to the schema of the table, so that it follows the schema of the map</param>
-public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, object?>? toDbValue = null, string? castTypeName = null, bool isCastTypeInTableSchema = false) : IColumnMap, ITypedExpression<T>
+/// <param name="dbTypeName">The database type name without its schema, including any array suffix, used when the dialect requires an explicit conversion, or null</param>
+/// <param name="dbTypeOwnerSchema">The fixed schema of the database type, or null to follow the schema of the table map</param>
+/// <param name="isPrimaryKey">Whether the column belongs to the primary key</param>
+/// <param name="isGenerated">Whether the column is computed and cannot be assigned explicitly</param>
+/// <param name="isAutoIncrement">Whether the database generates an incremental number on insert</param>
+/// <param name="isSetOnInsert">Whether the database can assign a default value on insert</param>
+/// <param name="isUpdatedOnUpdate">Whether the database can assign a value on update</param>
+public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, object?>? toDbValue = null, string? dbTypeName = null, string? dbTypeOwnerSchema = null, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false) : IColumnMap, ITypedExpression<T>
 {
     /// <inheritdoc />
     public ITableMap OwningTable { get; } = owningTable;
@@ -48,8 +29,20 @@ public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, obj
     public string Name { get; } = name;
 
     /// <inheritdoc />
-    /// <remarks>The type of the values without nullability (e.g. <c>int</c> for <c>ColumnMap&lt;int?&gt;</c>)</remarks>
-    public Type Type { get; } = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+    public bool IsPrimaryKey { get; } = isPrimaryKey;
+
+    /// <inheritdoc />
+    public bool IsGenerated { get; } = isGenerated;
+
+    /// <inheritdoc />
+    public bool IsAutoIncrement { get; } = isAutoIncrement;
+
+    /// <inheritdoc />
+    public bool IsSetOnInsert { get; } = isSetOnInsert || isAutoIncrement || isGenerated;
+
+    /// <inheritdoc />
+    public bool IsUpdatedOnUpdate { get; } = isUpdatedOnUpdate || isGenerated;
+
 
     /// <inheritdoc />
     public string GetFullColumnName(SqlDialectBase dialect) => dialect.WrapColumnName(OwningTable.ReferenceName, Name);
@@ -63,6 +56,6 @@ public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, obj
     {
         if (value is null) return null;
         object? dbValue = toDbValue != null ? toDbValue(value) : value;
-        return castTypeName == null ? dbValue : new ColumnCastExpression(SqlExpression.Arg(dbValue), OwningTable, castTypeName, isCastTypeInTableSchema);
+        return dbTypeName == null ? dbValue : new DbValueExpression(SqlExpression.Arg(dbValue), dbTypeName, dbTypeOwnerSchema ?? OwningTable.Schema);
     }
 }

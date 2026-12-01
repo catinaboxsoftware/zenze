@@ -8,7 +8,7 @@ using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Queries;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
@@ -33,7 +33,7 @@ public sealed class HostApplicationBuilderExtensionsTests
 
         await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
         Assert.IsType<PostgreSqlDialect>(scope.ServiceProvider.GetRequiredService<QuerySession>().Dialect);
-        TemplateCrudder crudder = scope.ServiceProvider.GetRequiredService<CrudderFactory>().Create<TemplateCrudder>();
+        FixtureCrudder crudder = scope.ServiceProvider.GetRequiredService<CrudderFactory>().Create<FixtureCrudder>();
         Assert.IsType<NoHook>(Assert.Single(crudder.Hooks));
         await using AsyncServiceScope other = host.Services.CreateAsyncScope();
         Assert.NotSame(scope.ServiceProvider.GetRequiredService<QuerySession>(), other.ServiceProvider.GetRequiredService<QuerySession>());

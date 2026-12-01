@@ -85,10 +85,10 @@ public sealed class CodeGeneratorTests
             new TableSchema("task", null, [
                 new ColumnSchema("id", "bigint unsigned", typeof(ulong), false, true, false, null, []),
                 new ColumnSchema("kind", "enum('a','b')", typeof(string), false, false, false, null, ["a", "b"]),
-                new ColumnSchema("mood", "task_mood", typeof(string), true, false, false, null, ["ok", "ko"], CastTypeName: "task_mood", IsCastTypeInTableSchema: true),
+                new ColumnSchema("mood", "task_mood", typeof(string), true, false, false, null, ["ok", "ko"], DbTypeName: "task_mood", DbTypeOwnerSchema: null),
                 new ColumnSchema("schema", "varchar(10)", typeof(string), true, false, false, null, []),
                 new ColumnSchema("tags", "text[]", typeof(string[]), true, false, false, null, []),
-                new ColumnSchema("data", "jsonb", typeof(string), true, false, false, null, [], CastTypeName: "jsonb"),
+                new ColumnSchema("data", "jsonb", typeof(string), true, false, false, null, [], DbTypeName: "jsonb", DbTypeOwnerSchema: "pg_catalog"),
                 new ColumnSchema("create", "tinyint(1)", typeof(bool), false, false, false, null, [])],
                 ["id"], []),
             new TableSchema("audit_log", null, [new ColumnSchema("message", "varchar(100)", typeof(string), false, false, false, null, [])], ["message"], []),
@@ -98,9 +98,12 @@ public sealed class CodeGeneratorTests
             new TableSchema("USERS", null, [new ColumnSchema("ID", "int", typeof(int), false, false, false, null, [])], ["ID"], []),
             new TableSchema("files", "Riga\rsenza a capo", [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
             new TableSchema("i", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []),
-            new TableSchema("wide", null, [.. Enumerable.Range(0, 70).Select(i => new ColumnSchema($"c{i}", "int", typeof(int), i == 69, false, i == 68, null, [], IsUpdatedByDatabase: i == 67))], ["c0"], [])]);
+            new TableSchema("wide", null, [.. Enumerable.Range(0, 70).Select(i => new ColumnSchema($"c{i}", "int", typeof(int), i == 69, false, i == 68, null, [], IsUpdatedOnUpdate: i == 67))], ["c0"], []),
+            .. new[] { "clone", "copy_to", "hydrate" }.Select(name => new TableSchema(name, null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, []), .. new[] { "clone", "copy_to", "hydrate" }.Select(column => new ColumnSchema(column, "int", typeof(int), false, false, false, null, []))], ["id"], []))]);
 
-        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Singularize: true)).CreateFiles(schema);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Singularize: true, EntityNames: new Dictionary<string, string> { ["i"] = "LetterI" })).CreateFiles(schema);
+
+        Assert.Throws<ArgumentException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])));
 
         //compilo i file generati insieme alle librerie di Zenze e del framework
         string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
@@ -115,22 +118,28 @@ public sealed class CodeGeneratorTests
         Assert.Equal(new[] { "Entities/Generated/OrderItem.g.cs", "Entities/OrderItem.cs", "Enums/OrderItemEnums.g.cs", "TableMaps/OrderItemTableMap.g.cs", "Crudders/Generated/OrderItemCrudder.g.cs", "Crudders/OrderItemCrudder.cs" }, files.Take(6).Select(file => file.RelativePath));
         Assert.Equal("namespace Shop.Data.Entities;\n\npublic partial class OrderItem\n{\n}\n", files[1].Content);
         Assert.Contains(files, file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs");
-        Assert.Contains("public TaskEntityEnums.Kind Kind { get => field; set { if (_isStored && !IsColumnChanged(1)) SetOriginalValue(1, field); field = value; _changedColumns |= 1UL << 1; } }", files.Single(file => file.RelativePath == "Entities/Generated/TaskEntity.g.cs").Content);
+        Assert.Contains("public TaskEntityEnums.Kind Kind { get => field; set => SetColumn(ref field, value, 1); }", files.Single(file => file.RelativePath == "Entities/Generated/TaskEntity.g.cs").Content);
         Assert.DoesNotContain("<template>", string.Concat(files.Select(file => file.Content)));
+        Assert.DoesNotContain("#region SchemaMembers", string.Concat(files.Select(file => file.Content)));
         //verifico che il crudder generato si possa creare solo dalla factory
-        Assert.Contains("    private OrderItemCrudder(QuerySession session, OrderItemTableMap table, IReadOnlyList<ICrudderHook> hooks) : base(session, table, hooks)", files[4].Content);
+        Assert.Contains("    private OrderItemCrudder(QuerySession session, OrderItemTableMap table, IReadOnlyList<ICrudderHook> hooks, TableMapFactory tableMapFactory) : base(session, table, hooks, tableMapFactory)", files[4].Content);
         Assert.DoesNotContain("public OrderItemCrudder(", files[4].Content);
 
         //scrivo come testo e leggo in entrambe le forme i GUID salvati come testo, così funzionano con qualsiasi GuidFormat della connessione
         Assert.Contains("Code = GetTextGuid(row, codeOrdinal)", files[4].Content);
         Assert.Contains("Hash = row.IsDBNull(hashOrdinal) ? null : GetGuidText(row, hashOrdinal)", files[4].Content);
-        Assert.Contains("values.Add((Table.Code, entity.Code.ToString()))", files[4].Content);
-        Assert.Contains("entity.Mood == null ? null : SqlExpression.Cast(SqlExpression.Value(TaskEntityEnums.GetDbValue(entity.Mood.Value)), GetTableTypeName(\"task_mood\"))", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
-        Assert.Contains("SqlExpression.Cast(SqlExpression.Value(entity.Data), \"jsonb\")", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
+        Assert.Contains("useDbValue ? Table.Code.GetDbValue(entity.Code) : entity.Code", files[4].Content);
+        Assert.Contains("useDbValue ? Table.Mood.GetDbValue(entity.Mood) : entity.Mood", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
+        Assert.Contains("useDbValue ? Table.Data.GetDbValue(entity.Data) : entity.Data", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content);
+        string taskMap = files.Single(file => file.RelativePath == "TableMaps/TaskEntityTableMap.g.cs").Content;
+        Assert.Contains("\"task_mood\", isSetOnInsert: true)", taskMap);
+        Assert.Contains("null, \"jsonb\", typeSchemas == null ? \"pg_catalog\" : typeSchemas[\"pg_catalog\"]", taskMap);
         string wide = files.Single(file => file.RelativePath == "Entities/Generated/Wide.g.cs").Content;
-        Assert.Contains("_changedColumns1 |= 1UL << 5;", wide);
+        Assert.Contains("SetColumn(ref field, value, 69)", wide);
+        Assert.DoesNotContain("_changedColumns", wide);
+        Assert.Contains("EntityBase<Wide>", wide);
         Assert.Contains("public int C68 { get; internal set; }", wide);
-        Assert.Equal(new[] { "TypeEntity", "SystemEntity", "ShopEntity", "User", "FileEntity", "IEntity", "Wide" }, files.Where(file => file.RelativePath.StartsWith("Entities/Generated/", StringComparison.Ordinal)).Skip(3).Select(file => Path.GetFileName(file.RelativePath)[..^5]));
+        Assert.Equal(new[] { "TypeEntity", "SystemEntity", "ShopEntity", "User", "FileEntity", "LetterI", "Wide", "CloneEntity", "CopyToEntity", "HydrateEntity" }, files.Where(file => file.RelativePath.StartsWith("Entities/Generated/", StringComparison.Ordinal)).Skip(3).Select(file => Path.GetFileName(file.RelativePath)[..^5]));
 
         //aggiungo il suffisso scelto solo ai nomi in conflitto, oppure a tutti i nomi calcolati
         DatabaseSchema suffixSchema = new("shop", [new TableSchema("task", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], []), new TableSchema("orders", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, [])], ["id"], [])]);

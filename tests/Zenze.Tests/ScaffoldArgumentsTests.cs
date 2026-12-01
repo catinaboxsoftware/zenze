@@ -32,6 +32,23 @@ public sealed class ScaffoldArgumentsTests
     }
 
     /// <summary>
+    /// Reads exact schema aliases and the custom relations JSON path using the repeatable option conventions
+    /// </summary>
+    [Fact]
+    public void ReadsSchemaAliasesAndCustomRelations()
+    {
+        ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "App.Data", "--schema-alias", "tenant_123=old", "--schema-alias", "tenant_123=tenant_#", "--schema-alias", "shared=common", "--custom-relations", "customRelations.json", "--guid", "shared.profile.id"], "Server=unused");
+        Assert.Equal("customRelations.json", arguments.CustomRelationsFile);
+        Assert.Equal(new[] { "shared.profile.id" }, arguments.GuidColumns);
+        Assert.NotNull(arguments.SchemaAliases);
+        Assert.Equal("tenant_#", arguments.SchemaAliases["tenant_123"]);
+        Assert.Equal("common", arguments.SchemaAliases["shared"]);
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "postgresql", "--output", "Data", "--namespace", "App.Data", "--schema-alias", "shared=invalid\0schema"], "Host=unused"));
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "App.Data", "--schema-alias", "invalid"], "Server=unused"));
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "App.Data", "--schema-alias", "tenant="], "Server=unused"));
+    }
+
+    /// <summary>
     /// A wrong command, an unknown option, a missing value, a malformed value, a missing required option (also --provider) or an incompatible GUID option are refused.
     /// </summary>
     [Fact]

@@ -61,19 +61,6 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     }
 
     /// <summary>
-    /// Sets a mapped column without a .NET type to a value, written as a parameter; an expression or a mapped column is written as-is.
-    /// The column is qualified with its table only when the query updates more tables. The typed columns of the generated maps use the typed overloads.
-    /// </summary>
-    /// <param name="column">The mapped column</param>
-    /// <param name="value">The new value</param>
-    /// <returns>The updated query</returns>
-    public UpdateQuery Set(IUntypedColumnMap column, object? value)
-    {
-        _assignments.Add((column, column, SqlExpression.Arg(value)));
-        return Self;
-    }
-
-    /// <summary>
     /// Sets a typed column to a value of its type, written as the database stores it (e.g. an enumeration as its text); another type is a compile error
     /// </summary>
     /// <typeparam name="T">The .NET type of the column</typeparam>

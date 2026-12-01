@@ -11,10 +11,10 @@ namespace Zenze.Cli;
 /// The arguments of the <c>zenze scaffold</c> command
 /// </summary>
 /// <param name="ConnectionString">The connection string of the database to read</param>
-/// <param name="OutputDirectory">The directory of the generated code, one for each schema</param>
+/// <param name="OutputDirectory">The directory of the generated code, one for each generated model set</param>
 /// <param name="Namespace">The root namespace of the generated code</param>
 /// <param name="Provider">The database: <c>mysql</c> (also for MariaDB), <c>postgresql</c> or <c>sqlite</c></param>
-/// <param name="GuidColumns">The columns read as GUIDs, as <c>table.column</c>, with <see cref="GuidPolicy.Manual"/></param>
+/// <param name="GuidColumns">The columns read as GUIDs, as <c>[schema.]table.column</c>, with <see cref="GuidPolicy.Manual"/></param>
 /// <param name="GuidPolicy">Which columns that can hold a GUID are read as GUIDs</param>
 /// <param name="Singularize">Whether the entity names are the English singular of the table names</param>
 /// <param name="EntitySuffix">The suffix of the entity names</param>
@@ -22,7 +22,9 @@ namespace Zenze.Cli;
 /// <param name="EntityNames">Entity names chosen by hand, by table name</param>
 /// <param name="Mode">What is generated: everything the ORM needs, or only the table maps and the enumerations for the query builder</param>
 /// <param name="ExcludedTables">The tables left out of the generated code, by name, or null for none</param>
-public sealed record ScaffoldArguments(string ConnectionString, string OutputDirectory, string Namespace, string Provider, IReadOnlyList<string> GuidColumns, GuidPolicy GuidPolicy, bool Singularize, string EntitySuffix, EntitySuffixPolicy EntitySuffixPolicy, IReadOnlyDictionary<string, string> EntityNames, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<string>? ExcludedTables = null)
+/// <param name="CustomRelationsFile">The optional JSON file containing ordered relation paths</param>
+/// <param name="SchemaAliases">The exact physical-to-generated schema mappings, or null for none</param>
+public sealed record ScaffoldArguments(string ConnectionString, string OutputDirectory, string Namespace, string Provider, IReadOnlyList<string> GuidColumns, GuidPolicy GuidPolicy, bool Singularize, string EntitySuffix, EntitySuffixPolicy EntitySuffixPolicy, IReadOnlyDictionary<string, string> EntityNames, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<string>? ExcludedTables = null, string? CustomRelationsFile = null, IReadOnlyDictionary<string, string>? SchemaAliases = null)
 {
     /// <summary>
     /// The usage of the command, shown when the arguments are wrong
@@ -35,8 +37,8 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
 
         Options:
           --connection <string>       The connection string; by default the ZENZE_CONNECTION environment variable, which keeps the password out of the shell history
-          --output <directory>        The directory of the generated code, one for each schema
-          --namespace <namespace>     The root namespace: the code goes in its Entities, TableMaps, Crudders and Enums namespaces
+          --output <directory>        The directory of the generated code, one for each generated model set
+          --namespace <namespace>     The root namespace: the code goes in its Entities, TableMapFactory, Crudders and Enums namespaces
           --mode <mode>               What is generated: orm (default: entities, table maps, crudders and enumerations, for Zenze.Orm)
                                       or query (only table maps and enumerations, for the query builder of Zenze.Queries)
           --provider <name>           The database, required: mysql, mariadb, postgresql or sqlite
@@ -47,13 +49,15 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                                       on PostgreSQL uuid is always Guid, so auto and manual are the same and never is refused.
                                       binary(16) as Guid needs the GuidFormat of the connection that matches the stored bytes
                                       (e.g. GuidFormat=Binary16); char(36) holding text other than GUIDs needs GuidFormat=None
-          --guid <table.column>       A char(36) or binary(16) column read as Guid, with --guid-policy manual; repeatable
+          --guid <[schema.]table.column>       A char(36) or binary(16) column read as Guid, with --guid-policy manual; repeatable
           --singularize               Entity names in the English singular (users gives User)
           --entity-suffix <suffix>    The suffix of the entity names (default Entity)
           --entity-suffix-policy <p>  Which entity names get the suffix: auto (default, only the names that clash with
                                       a .NET type or the namespace, e.g. Task) or all
           --entity-name <table=Name>  The entity name of a table, chosen by hand; repeatable
           --exclude-table <table>     A table left out of the generated code (e.g. the table of a migration tool); repeatable
+          --custom-relations <file>   A JSON array of ordered TableRelation paths, added to the database foreign keys
+          --schema-alias <from=to>    Replaces a physical schema name in generated metadata; repeatable, e.g. tenant_123=tenant_#
           --help                      Shows this usage
 
         An option given more times keeps its last value, except the repeatable ones.
@@ -83,6 +87,8 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         Dictionary<string, string> entityNames = [];
         List<string> excludedTables = [];
         ScaffoldMode mode = ScaffoldMode.Orm;
+        string? customRelationsFile = null;
+        Dictionary<string, string> schemaAliases = [];
         for (int i = 1; i < args.Count; i++)
         {
             string option = args[i];
@@ -114,7 +120,12 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     };
                     break;
                 case "--guid":
-                    guidColumns.Add(value.Contains('.') ? value : throw new ArgumentException($"The GUID column {value} must be written as table.column"));
+                    string[] guidParts = value.Split('.');
+                    if (guidParts.Length is not (2 or 3) || guidParts.Any(string.IsNullOrWhiteSpace))
+                    {
+                        throw new ArgumentException($"The GUID column {value} must be written as [schema.]table.column");
+                    }
+                    guidColumns.Add(value);
                     break;
                 case "--guid-policy":
                     guidPolicy = value.ToLowerInvariant() switch
@@ -149,6 +160,17 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     if (parts.Length != 2 || parts[0].Length == 0 || !SyntaxFacts.IsValidIdentifier(parts[1])) throw new ArgumentException($"The entity name {value} must be written as table=Name, with a valid C# name");
                     entityNames[parts[0]] = parts[1];
                     break;
+                case "--custom-relations":
+                    customRelationsFile = string.IsNullOrWhiteSpace(value) ? throw new ArgumentException("The custom relations file path is empty") : value;
+                    break;
+                case "--schema-alias":
+                    string[] schemaParts = value.Split('=', 2);
+                    if (schemaParts.Length != 2 || string.IsNullOrWhiteSpace(schemaParts[0]) || string.IsNullOrWhiteSpace(schemaParts[1]))
+                    {
+                        throw new ArgumentException("A schema alias must be written as physical=generated");
+                    }
+                    schemaAliases[SchemaAliasMapping.Validate(schemaParts[0])] = SchemaAliasMapping.Validate(schemaParts[1]);
+                    break;
                 case "--exclude-table":
                     excludedTables.Add(value);
                     break;
@@ -167,6 +189,6 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         //verifico che la policy dei GUID sia compatibile con il database e con le colonne indicate
         if (guidColumns.Count > 0 && guidPolicy != GuidPolicy.Manual) throw new ArgumentException("The --guid columns are used only with --guid-policy manual: auto reads every char(36), binary(16) and uuid column as Guid (on SQLite not binary(16)), never reads none");
         if (provider == "postgresql" && guidPolicy == GuidPolicy.Never) throw new ArgumentException("On PostgreSQL uuid columns are always Guid: Npgsql cannot read nor compare them as text");
-        return new ScaffoldArguments(connectionString, outputDirectory, namespaceName, provider, guidColumns, guidPolicy, singularize, entitySuffix, entitySuffixPolicy, entityNames, mode, excludedTables);
+        return new ScaffoldArguments(connectionString, outputDirectory, namespaceName, provider, guidColumns, guidPolicy, singularize, entitySuffix, entitySuffixPolicy, entityNames, mode, excludedTables, customRelationsFile, schemaAliases);
     }
 }

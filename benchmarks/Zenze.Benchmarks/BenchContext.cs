@@ -1,6 +1,6 @@
 using System;
 using Microsoft.EntityFrameworkCore;
-using Zenze.Scaffolding.Templates;
+using Zenze.TestFixtures;
 
 namespace Zenze.Benchmarks;
 
@@ -26,7 +26,7 @@ public sealed class BenchContext(DbContextOptions<BenchContext> options) : DbCon
             row.Property(r => r.Name).HasColumnName("name");
             row.Property(r => r.Notes).HasColumnName("notes");
             row.Property(r => r.CreatedAt).HasColumnName("created_at");
-            row.Property(r => r.Status).HasColumnName("status").HasConversion(v => v.ToString().ToLowerInvariant(), v => Enum.Parse<TemplateEnums.Status>(v, true)).HasDefaultValue(TemplateEnums.Status.Draft);
+            row.Property(r => r.Status).HasColumnName("status").HasConversion(v => v.ToString().ToLowerInvariant(), v => Enum.Parse<FixtureEnums.Status>(v, true)).HasDefaultValue(FixtureEnums.Status.Draft);
             row.Property(r => r.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql(provider == "postgres" ? "now()" : "CURRENT_TIMESTAMP");
             row.Property(r => r.NameLength).HasColumnName("name_length").HasComputedColumnSql(provider == "sqlite" ? "length(name)" : "char_length(name)", true);
             if (provider == "postgres")

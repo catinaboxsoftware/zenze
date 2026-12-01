@@ -1,6 +1,6 @@
 # Zenze
 
-**English** · [Italiano](https://github.com/catinaboxsoftware/zenze/blob/main/README.it.md)
+**English** · [Italiano](README.it.md)
 
 Zenze is a fast, database-first, type-safe micro-ORM for .NET. It lets you write the queries you would write by hand, with a familiar SQL-shaped syntax, without the limits of ORM abstractions, and with the safety of compile-time errors on tables, columns and the types of their values.
 
@@ -21,6 +21,8 @@ It supports **MySQL**, **MariaDB**, **PostgreSQL** and **SQLite**, on .NET 10.
 - [From EF Core to Zenze](#from-ef-core-to-zenze)
 - [From Dapper to Zenze](#from-dapper-to-zenze)
 - [Deep dive: the scaffold command](#deep-dive-the-scaffold-command)
+- [Custom relations](#custom-relations)
+- [Schema aliases](#schema-aliases)
 - [Deep dive: the query API](#deep-dive-the-query-api)
 
 ---
@@ -188,11 +190,11 @@ WHERE `o`.`status` = @p0 ORDER BY `o`.`created_at` DESC LIMIT 20
 
 Zenze is three packages stacked on each other: use only the part you need.
 
-| Package | What it gives | Use it when |
-|---|---|---|
-| **Zenze.Ado** | `IDbSession` / `DbSession`: one connection and an optional transaction for a unit of work, on any ADO.NET driver. SQL text with parameters, rows read with a function, scalars, readers, data tables and views, batches of commands, transactions (`RunInTransactionAsync` joins an outer one). | You write SQL by hand and want a clean session. |
-| **Zenze.Queries** | The query builder (`SelectQuery`, `InsertQuery`, `UpdateQuery`, `DeleteQuery`), the dialects, `QuerySession`, a session that also runs queries built with its dialect, the base of the generated table maps (`TableMapBase`, `ColumnMap`), and the registration of the sessions in dependency injection. | You want SQL without string concatenation, for more databases. |
-| **Zenze.Orm** | The base of the generated entities and crudders: `CrudderBase`, `CrudderFactory`, hooks, and `AddZenzeOrm()` for dependency injection. | You want typed CRUD for every table, generated from the schema. |
+| Package | What it gives |
+|---|---|
+| **Zenze.Ado** | `IDbSession` / `DbSession`: one connection and an optional transaction for a unit of work, on any ADO.NET driver. SQL text with parameters, rows read with a function, scalars, readers, data tables and views, batches of commands, transactions (`RunInTransactionAsync` joins an outer one). |
+| **Zenze.Queries** | The query builder (`SelectQuery`, `InsertQuery`, `UpdateQuery`, `DeleteQuery`), the dialects, `QuerySession`, a session that also runs queries built with its dialect, the base of the generated table maps (`TableMapBase`, `ColumnMap<T>`), and the registration of the sessions in dependency injection. |
+| **Zenze.Orm** | The base of the generated entities and crudders: `EntityBase<TSelf>`, `CrudderBase`, `CrudderFactory`, hooks, and `AddZenzeOrm()` for dependency injection. |
 
 ### Why use each part
 
@@ -277,7 +279,9 @@ The generated parts (`.g.cs`) are overwritten at every generation; the parts wri
 
 ### The Entity
 
-A plain class with one property per column, in the `Entities` namespace. It is **partial**: add your own members in the file written by hand.
+A class with one property per column, in the `Entities` namespace. It derives from `EntityBase<TEntity>`, which implements `IEntity<TEntity>` and centralizes copying, cloning, hydration and bitmap change tracking: `Hydrate(source)` copies stored values and resets change tracking; `Hydrate(this)` accepts the current values without copying them. The generated class retains only column metadata, properties and typed copy assignments; the crudder calls the entity contract directly. It is **partial**: add your own members in the file written by hand.
+
+`IEntity<TEntity>` exposes `CopyTo`, `Clone`, `Hydrate`, `ClearChangedColumns`, `MarkAllColumnsChanged`, `SetColumnChange`, `IsColumnChanged` and `GetOriginalValue`. `ClearChangedColumns()` accepts current values as stored without copying them; `Hydrate(source)` copies values, including every primary key component, and then calls it. `CopyTo(destination, includePrimaryKey: false)` preserves the destination keys by default; `Clone(includePrimaryKey: false)` keeps the new instance keys. Pass `true` to copy all primary key components as well. Non-key generated values are copied in either case. `SetColumnChange(column, true)` marks one column without changing its value or inventing an original value; `false` clears only that flag and its recorded original value.
 
 ```csharp
 // Entities/User.cs: the part written by hand, never overwritten by the scaffold
@@ -289,7 +293,7 @@ public partial class User
 }
 ```
 
-- **Change tracking.** Every setter marks its column. An insert writes only the columns you set, so the others take the **default of the database**; an update writes only the changed columns. `MarkAllColumnsChanged()` marks every column (e.g. to insert a copy of an entity read from the database).
+- **Change tracking.** Every setter marks its column. An insert writes only the columns you set, so the others take the **default of the database**; an update writes only the changed columns. `MarkAllColumnsChanged()` marks every column (e.g. to insert a copy of an entity read from the database). The crudder identifies tracked columns through their maps; the entity owns the name-to-bit mapping, independently of column order in the crudder or map.
 - **Original values.** After a read or a write, the setter keeps the value before the first change; the hooks receive old and new values.
 - **Generated columns** (`AS (...)`) have an internal setter: only the crudder sets them, with the value read from the database.
 - **ENUM columns** become an enumeration in `UserEnums`, in the `Enums` namespace (e.g. `UserEnums.Status.Active`), with the conversion from and to the text stored in the database.
@@ -299,9 +303,24 @@ public partial class User
 
 The map of the table, used to write queries: the table name, an optional alias, an optional schema and one typed `ColumnMap<T>` per column, named like the entity properties. `T` is the .NET type of the column (`ColumnMap<decimal>`, `ColumnMap<string?>` for a nullable column, `ColumnMap<UserEnums.Status>` for an ENUM column): the conditions, `Set` and `Value` on it accept only values of that type, and write them as the database stores them (an enumeration as its text, a GUID as text where the column stores it so, a cast to a PostgreSQL enumeration).
 
+
+Column maps also carry the database behavior used by `CrudderBase`:
+
+| Flag | Meaning |
+|---|---|
+| `IsPrimaryKey` | The column belongs to the primary key; `ITableMap.PrimaryKey` retains its declared component order. |
+| `IsGenerated` | The column is calculated by the database and is omitted from INSERT and UPDATE. |
+| `IsAutoIncrement` | The database assigns an incremental number when the column is omitted on insert. |
+| `IsSetOnInsert` | The database can supply an insert value: a default, implicit NULL, auto-increment or calculated value. |
+| `IsUpdatedOnUpdate` | The database can update the value automatically through a calculation or `ON UPDATE`. |
+
+A column with `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` has `IsGenerated = false`, `IsSetOnInsert = true` and `IsUpdatedOnUpdate = true`; it remains explicitly writable. Calculated columns imply both value-effect flags, and auto-increment implies `IsSetOnInsert`. Default values are read from the database catalog, including PostgreSQL domain defaults. Trigger effects require explicit column metadata in the schema supplied to the generator.
+
+The common crudder filters columns before converting values, keeps CLR values for hooks, and decides row rereads from these flags. Fully specified regular inserts without automatic values and regular updates without automatic changes accept the written values without rereading; Ignore operations retain their readback behavior. Bulk inserts continue to omit readback and hooks explicitly. Generated crudders provide typed column access rather than repeating these rules.
+
 ```csharp
 // a map with an alias: its columns are written with the alias
-UserTableMap u = new("u");   // or TableMapFactory.Create<UserTableMap>("u")
+UserTableMap u = new("u");   // or new TableMapFactory().Create<UserTableMap>("u")
 SelectQuery emailsQuery = Query
     .Select(u.Email)
     .From(u);                // SELECT `u`.`email` FROM `users` AS `u`
@@ -318,6 +337,8 @@ A map is immutable, so it can be shared by more queries and crudders; to use the
 ### The Crudder
 
 The class that reads and writes the rows of one table, built on `CrudderBase`. Create it from the `CrudderFactory`, use it, drop it: it keeps the joins you add, so it is not meant to be shared. Its constructor is private: a crudder is created only by a factory, which gives it the session, the hooks and the default schema (`crudders.Create<UserCrudder>()`, or `crudders.Create<UserCrudder, UserTableMap>(map)` on a map created before).
+
+Foreign keys also generate `GetRelated[Table]By[Column]Async(entity)` on the referencing crudder and `GetRelated[Table]ListBy[Column]Async(entity)` on the referenced crudder. `[Table]` is the generated entity name; for composite keys, `[Column]` concatenates the generated property names in foreign key order. These methods return one entity or a list, create their maps internally through the caller's table map factory and use its session and transaction, and return null or an empty list without querying when a direct foreign key value is NULL. Only relationships between tables included in the scaffold are generated; joins remain explicit.
 
 | Method | SQL |
 |---|---|
@@ -469,7 +490,7 @@ public sealed class TenantOrders(CrudderFactory crudders)
         // a map in a schema: `tenant_foo_0042`.`orders` AS `o`
         OrderTableMap o = new("o", "tenant_foo_0042");
         // the same with the static factory, without alias
-        OrderTableMap archive = TableMapFactory.Create<OrderTableMap>(null, "archive_2024");
+        OrderTableMap archive = new TableMapFactory().Create<OrderTableMap>(null, "archive_2024");
         // a crudder on a table of that schema
         OrderCrudder orders = crudders.Create<OrderCrudder>("o", "tenant_foo_0042");
         return await orders.SelectWhereAsync(orders.Table.Status.EqualTo("paid"));
@@ -759,7 +780,7 @@ An honest comparison: what each one does best and what Zenze does not do. The pe
 | Table and column names checked by the compiler | yes, from the model | no, they are strings | yes, from the generated maps (strings still allowed) |
 | Rows to objects | automatic: entities and projections | automatic by column name, with code generated at runtime | generated entities; DTOs and records by column name, or read with a function you write |
 | Change tracking | the whole graph, in the context | none | each entity tracks its changed columns; no graph, no context |
-| Relationships | navigations, `Include`, lazy loading | multi-mapping by hand | none: joins are written explicitly (foreign keys are read by the scaffold but not used yet) |
+| Relationships | navigations, `Include`, lazy loading | multi-mapping by hand | generated methods to read related rows through foreign keys; explicit joins |
 | Insert reading back key and defaults | yes | by hand | yes, also generated and `ON UPDATE` columns |
 | Many rows | `AddRange` and `SaveChanges`, batched | `Execute` with a list: one command per row, not batched | `InsertManyAsync` (batched, keys read back) and `BulkInsertAsync` (multi-row `INSERT`) |
 | Database features | through the provider, partly | anything, as raw SQL | in the dialect: upsert, `RETURNING`, window functions, `GROUPING SETS`, locks, optimizer hints, MySQL named locks |
@@ -929,7 +950,7 @@ zenze scaffold --provider <name> --output <directory> --namespace <namespace> [o
 
 | Option | Meaning |
 |---|---|
-| `--output <directory>` | The directory of the generated code. One directory per schema: the files of tables that no longer exist are deleted from its generated folders (`Entities/Generated`, `Enums`, `TableMaps`, `Crudders/Generated`; with `--mode query` only `Enums` and `TableMaps`). |
+| `--output <directory>` | The directory of the generated code. One directory per generated model set (root schema and referenced dependencies): the files of tables that no longer exist are deleted from its generated folders (`Entities/Generated`, `Enums`, `TableMaps`, `Crudders/Generated`; with `--mode query` only `Enums` and `TableMaps`). |
 | `--namespace <namespace>` | The root namespace: the code goes in its `Entities`, `TableMaps`, `Crudders` and `Enums` namespaces. |
 | `--mode <mode>` | What is generated: `orm` (default) the entities, the table maps, the crudders and the enumerations, for `Zenze.Orm`; `query` only the table maps and the enumerations, for the query builder of `Zenze.Queries` (see [Only the query builder](#only-the-query-builder)). |
 | `--connection <string>` | The connection string; by default the `ZENZE_CONNECTION` environment variable. The database read is the one of the connection (for PostgreSQL, the current schema: the first of the `search_path`; for SQLite, the `main` database of the file, e.g. `Data Source=app.db`). |
@@ -937,21 +958,113 @@ zenze scaffold --provider <name> --output <directory> --namespace <namespace> [o
 | `--singularize` | Entity names in the English singular: `users` gives `User`, `order_items` gives `OrderItem`. By default an entity is named like its table, in PascalCase (`Users`). |
 | `--entity-suffix <suffix>` | The suffix of the entity names, `Entity` by default, added as `--entity-suffix-policy` says. |
 | `--entity-suffix-policy <policy>` | `auto` (default): the suffix only on the names that clash with a .NET type used by the generated code or with a part of the namespace (`Task` gives `TaskEntity`); `all`: on every name computed from a table (`users` gives `UsersEntity`). The names chosen with `--entity-name` stay as they are. |
-| `--entity-name <table=Name>` | The entity name of a table, chosen by hand; repeatable (e.g. `--entity-name utenti=Utente` for tables named in another language). |
+| `--entity-name <[schema.]table=Name>` | The entity name of a table, chosen by hand; repeatable (e.g. `--entity-name utenti=Utente` for tables named in another language). |
 | `--exclude-table <table>` | A table left out of the generated code, e.g. the table of a migration tool; repeatable. A name that is not a table of the database is refused. |
 | `--guid-policy <policy>` | Which MySQL, MariaDB and SQLite columns are `Guid`: `manual` (default) the `uuid` columns and the ones listed with `--guid`; `auto` every `uuid`, `char(36)` and `binary(16)` column; `never` none (`uuid` and `char(36)` are `string`, `binary(16)` is `byte[]`). On PostgreSQL `uuid` is always `Guid`, since Npgsql cannot read nor compare it as text, so `never` is refused. On SQLite the declared types `UUID`, `GUID` and `UNIQUEIDENTIFIER` count as `uuid`, while `binary(16)` and `BLOB(16)` stay `byte[]`, since Microsoft.Data.Sqlite writes GUIDs as text. The generated code writes `char(36)` and `uuid` GUIDs as text and reads them in either form, so they work with any `GuidFormat` of MySqlConnector; `binary(16)` as `Guid` needs the `GuidFormat` that matches the stored bytes (e.g. `GuidFormat=Binary16`), and with such a format every `binary(16)` column must be read as `Guid`. A `char(36)` column holding text other than GUIDs needs `GuidFormat=None`, since by default MySqlConnector reads every `char(36)` as a GUID. |
-| `--guid <table.column>` | A `char(36)` or `binary(16)` column read as `Guid`, with `--guid-policy manual`; repeatable. |
+| `--guid <[schema.]table.column>` | A `char(36)` or `binary(16)` column read as `Guid`, with `--guid-policy manual`; repeatable. |
+| `--custom-relations <file>` | Adds the ordered relation paths from a JSON file (see [Custom relations](#custom-relations)). |
+| `--schema-alias <physical=generated>` | Replaces an exact schema name in generated metadata; repeatable (see [Schema aliases](#schema-aliases)). |
 | `--help` | Shows the usage. |
 
 The exit code is 0 on success, 1 for database, schema or file errors, 2 for wrong arguments.
 
-**What is generated.** Base tables only (no views); columns with comments as documentation; primary keys; auto-increment and identity keys, and the SQLite rowid (read back on insert); generated columns (read-only, read back after writes); columns with `ON UPDATE` (read back after updates); ENUM columns and PostgreSQL enumeration types (an enumeration with conversions; on PostgreSQL the values are cast, since it does not convert a text parameter). Foreign keys are read but not used yet.
+**What is generated.** Base tables only (no views); columns with comments as documentation; primary keys; auto-increment and identity keys, and the SQLite rowid (read back on insert); generated columns (read-only, read back after writes); columns with `ON UPDATE` (read back after updates); ENUM columns and PostgreSQL enumeration types (an enumeration with conversions; on PostgreSQL the values are cast, since it does not convert a text parameter). Foreign keys generate methods to read the referenced row and the referencing rows when both tables are included in the scaffold.
 
 **Primary keys.** Every table needs a primary key: the crudder reads and writes the rows by key, and the scaffold refuses a schema with tables that have none, naming them all. Add the key, or leave the table out with `--exclude-table` (e.g. a log or a table of a tool).
 
 **Names.** Table and column names become PascalCase (`created_at` and `createdAt` give `CreatedAt`, `CREATED_AT` gives `CreatedAt`). A name that would not compile gets a suffix: an entity named like a .NET type the generated code uses (`Task`, `Type`, `File`...) or like a part of the namespace gets the entity suffix (`Entity` by default); a column named like a member of the generated classes gets `Column`. Two tables that give the same class name are refused: choose one name with `--entity-name`.
 
-**Run it again** whenever the schema changes: the generated files follow the schema, your partial files stay as they are. The generated code does not contain the name of the database it was read from: the schema of each table is chosen at runtime (see [More databases, schemas and tenants](#more-databases-schemas-and-tenants)).
+**Run it again** whenever the schema changes: the generated files follow the schema, your partial files stay as they are. Internal models without an explicit alias remain independent of the source database name; cross-schema models and explicit schema aliases retain a generated schema reference that can be resolved at runtime (see [More databases, schemas and tenants](#more-databases-schemas-and-tenants)).
+
+### Custom relations
+
+`--custom-relations customRelations.json` reads a JSON file containing an array of paths. Each path is an ordered array of `TableRelation` objects. It adds explicit paths to the direct foreign keys read from the database; the generator does not infer arbitrary paths from matching column names. Extra columns on an association table do not prevent a custom many-to-many path.
+
+For tables `user(userId)`, `userProfile(userId, profileId, role)` and `profile(profileId)`, save this as `customRelations.json`:
+
+```json
+[
+  [
+    {
+      "sourceTable": "user",
+      "targetTable": "userProfile",
+      "cardinality": "OneToMany",
+      "columns": [["userId", "userId"]]
+    },
+    {
+      "sourceTable": "userProfile",
+      "targetTable": "profile",
+      "cardinality": "ManyToOne",
+      "columns": [["profileId", "profileId"]]
+    }
+  ]
+]
+```
+
+Each `columns` item contains exactly two existing column names: `[sourceColumn, targetColumn]`. Multiple pairs are combined with `AND`; their order is preserved, including when the path is reversed. The next step must start at the table and schema reached by the previous step. A step may repeat a table: supply a distinct map occurrence and SQL alias for each use. Custom column equalities are explicit SQL declarations: type compatibility follows the database, not equality of the CLR types used to read the columns.
+
+| Field | Contract |
+|---|---|
+| `sourceTable`, `targetTable` | Physical table names, before C# naming transformations. |
+| `cardinality` | Required: `OneToOne`, `OneToMany`, `ManyToOne` or `ManyToMany`. |
+| `columns` | A nonempty array of two-element string arrays. |
+| `sourceSchema`, `targetSchema` | Optional generated schema names, after `--schema-alias`. Without them the first step is internal to the root schema and later steps continue in the preceding schema. For a cross-schema step specify both ends. |
+
+```bash
+zenze scaffold --provider mysql --output Data --namespace App.Data \
+  --custom-relations customRelations.json \
+  --schema-alias 'tenant_123=tenant_#'
+```
+
+The generator produces the forward method and the reversed path on the final table. Here they are `GetRelatedProfileListByUserIdAsync` and `GetRelatedUserListByProfileIdAsync`. Direct FK methods remain available, including the list of `userProfile` associations with their `role` values.
+
+Automatic foreign keys are `ManyToOne`, with a `OneToMany` inverse; `UNIQUE` constraints do not change the inverse list contract. A custom path returns a list when any step is `OneToMany` or `ManyToMany`. A single-valued path returns null when absent and throws if multiple rows match. A direct foreign key filters the related table by the values of the entity, and a NULL value returns null or an empty list without querying. Multi-step paths start from the source row, identified by its primary key, and join the related tables with `DISTINCT`, returning each destination row once even when several association rows lead to it. These methods read data: they do not synchronize relationship writes or apply undeclared filters to association columns.
+
+```csharp
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using App.Data.Crudders;
+using App.Data.Entities;
+using App.Data.TableMaps;
+using Zenze.Orm;
+
+// Reads profiles through the association, creating all path maps internally.
+public sealed class UserProfiles(CrudderFactory crudders)
+{
+    public Task<List<Profile>> ReadAsync(User user)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        return users.GetRelatedProfileListByUserIdAsync(user);
+    }
+}
+```
+
+Relationship methods accept the source entity and an optional cancellation token. They create one map per path occurrence with distinct SQL aliases through the shared `TableMapFactory`. Internal steps inherit the previous map's already resolved schema; cross-schema steps resolve their generated destination reference with that previous map as context. All steps execute on the source crudder session and transaction. Composite key names concatenate columns in declared pair order; direct FK method names use the referencing columns. Different paths producing the same method name are rejected rather than silently renamed. Unknown JSON properties, missing cardinality, invalid column pairs, disconnected steps and missing table models are errors before generated files are written.
+
+The CLI also reads the table models required by cross-schema foreign keys and custom paths, recursively following their declared foreign keys, and generates those dependencies in the same output and namespace. It does not generate every table of an external schema. If model class names collide, use qualified names such as `--entity-name shared.user=SharedUser`. Root `--exclude-table` exclusions are respected; an explicit custom path cannot reference an excluded model. SQLite CLI scaffolding reads `main` only: external attached-schema models must be supplied programmatically to the generator. With `--mode query`, the table maps are generated but ORM relation methods are not.
+
+For imported models, use a physical-schema-qualified GUID override such as `--guid shared.profile.public_id`. Unqualified `--guid profile.public_id` applies to the root schema only. Qualified overrides are passed to the matching model reader and are rejected if the referenced model is not generated, except for explicitly excluded root tables whose overrides were already validated during the catalog read. These names are read before applying schema aliases; a qualified schema name must match its physical casing exactly.
+
+### Schema aliases
+
+`--schema-alias 'tenant_123=tenant_#'` is repeatable and translates an exact physical schema name into a generated reference. It does not select the database to read, rename database objects, change CLR namespaces or perform wildcard replacement. Each physical name is translated once; if the same key is repeated, the last value wins. Custom relation schemas use the generated names, so the file is reusable across representative tenant databases. Ambiguous reverse mappings to several physical schemas are rejected when discovering custom dependencies.
+
+Internal relations need no explicit schema. Cross-schema models retain their generated schema reference as `DefaultSchema`; an explicitly mapped root schema does too. The factory uses the model default before its own default; an explicit schema argument overrides it, and an explicit null still means the connection default. The mapping also covers fixed owners of PostgreSQL enum/domain cast types.
+
+```csharp
+using Microsoft.Extensions.Hosting;
+using Zenze.Orm;
+using Zenze.Providers.MySql;
+
+// Resolves the generated schema reference when creating maps in the current scope.
+HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;User ID=app;Password=example";
+builder
+    .AddZenzeMySql()
+    .AddZenzeOrm((services, context) => context.SchemaReference == "tenant_#" ? "tenant_456" : context.SchemaReference);
+```
+
+The callback receives the current scope's `IServiceProvider` and a `SchemaResolutionContext` containing `SchemaReference`, optional `CallerTable` with its already resolved schema, and optional `Session`. `TableMapFactory` resolves table and fixed type schemas before constructing maps; constructors receive only resolved names and do not call the resolver. `CrudderFactory` uses the same scoped factory. Without a callback, references are literal, including `tenant_#`; `#` has no built-in substitution meaning. Existing maps supplied to a crudder are kept unchanged. Without the ORM, register `services.AddZenzeTableMaps(...)` or create a `TableMapFactory` instance with its resolver. An alias changes a schema name only: every table in a path must still be accessible on the same connection.
 
 ### Only the query builder
 
@@ -967,7 +1080,7 @@ Data/Shop/
   TableMaps/   UserTableMap.g.cs, OrderTableMap.g.cs...
 ```
 
-The maps and the enumerations depend on `Zenze.Queries` only, as the database packages do. Each scope gets its `QuerySession`, which runs the queries built with the maps. Without the ORM the schema given at registration is not applied by itself: inject the `DatabaseTarget` of the registration (keyed, if the database has a key) and create the maps with its schema, `new OrderTableMap("o", target.Schema)`.
+The maps and the enumerations depend on `Zenze.Queries` only, as the database packages do. Each scope gets its `QuerySession`, which runs the queries built with the maps. Register `services.AddZenzeTableMaps(...)` and inject `TableMapFactory` to apply the registered schema and its resolver without the ORM. When constructing maps directly, pass the schema explicitly, for example `new OrderTableMap("o", target.Schema)`, where `target` is the registration’s `DatabaseTarget` (keyed when applicable).
 
 ```csharp
 // a service that reads the paid orders of a user with the query builder only
@@ -1163,7 +1276,7 @@ A condition is a `PredicateCollection`: one or more conditions joined by `AND` a
 
 A condition is created in one of two ways, which build the same object:
 
-- **From a column.** A mapped column (`o.Status`) or an expression (`SqlExpression.Lower("u.email")`) has a method for each SQL operator, which returns a new condition: `o.Status.EqualTo("paid")`. Every call returns a new collection: to join two conditions, add one to the other (`a.AddAnd(b)`, which changes `a`) or add both to a parent collection (`new PredicateCollection().Add(a).AddAnd(b)`, which leaves `a` and `b` as they are). This is the form for the conditions you know when you write the code. On a column of a generated map the value must have the type of the column, so `o.Total.GreaterThan("abc")` does not compile, and an enumeration is written as its text: `u.Status.EqualTo(UserEnums.Status.Active)`, also in `SqlExpression.Case(u.Status).When(...)`. A nullable column is compared with values and columns of its type without nullability (an `int?` foreign key with an `int` key, an `int[]` in `In`). A column by name or an expression without a type (`SqlExpression.Column("o.total")`, a function, `SqlExpression.Value(x)`) accepts any value, without the type check and the conversion; `.As<T>()` gives an expression a type, e.g. `SqlExpression.Sum(o.Total).As<decimal>().GreaterThan(1000m)`. Code that works on any column of a map (`table.Columns`, the changes given to a hook) uses `column.AsUntyped()`, whose values are written as they are.
+- **From a column.** A mapped column (`o.Status`) or an expression (`SqlExpression.Lower("u.email")`) has a method for each SQL operator, which returns a new condition: `o.Status.EqualTo("paid")`. Every call returns a new collection: to join two conditions, add one to the other (`a.AddAnd(b)`, which changes `a`) or add both to a parent collection (`new PredicateCollection().Add(a).AddAnd(b)`, which leaves `a` and `b` as they are). This is the form for the conditions you know when you write the code. On a column of a generated map the value must have the type of the column, so `o.Total.GreaterThan("abc")` does not compile, and an enumeration is written as its text: `u.Status.EqualTo(UserEnums.Status.Active)`, also in `SqlExpression.Case(u.Status).When(...)`. A nullable column is compared with values and columns of its type without nullability (an `int?` foreign key with an `int` key, an `int[]` in `In`). A column by name or an expression without a type (`SqlExpression.Column("o.total")`, a function, `SqlExpression.Value(x)`) accepts any value, without the type check and the conversion; `.As<T>()` gives an expression a type, e.g. `SqlExpression.Sum(o.Total).As<decimal>().GreaterThan(1000m)`.
 - **From an empty collection.** `new PredicateCollection()` is empty; each `Add...` method adds one condition to it, joined to the previous one with `AND`, or with `OR` in its `...Or` variant, and returns the same collection, so the calls can be chained. The column can be a name (`"o.status"`) or a map (`o.Status`). This is the form for the conditions built step by step, such as the filters of a request, and for what has no column method: a comparison between two columns (`AddRelation`), `EXISTS`, raw SQL.
 
 ```csharp

@@ -3,6 +3,7 @@ using System.Data.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Mapping;
 
 namespace Zenze.Queries;
 
@@ -15,6 +16,18 @@ public static class ZenzeServiceCollectionExtensions
 {
     extension(IServiceCollection services)
     {
+        /// <summary>
+        /// Registers scoped table map factories for the default database and keyed databases
+        /// </summary>
+        /// <param name="resolveSchema">Resolves schema requests with the current services, or null for identity</param>
+        /// <returns>The services</returns>
+        public IServiceCollection AddZenzeTableMaps(Func<IServiceProvider, SchemaResolutionContext, string>? resolveSchema = null)
+        {
+            services.TryAddScoped(provider => new TableMapFactory(provider.GetRequiredService<QuerySession>(), provider.GetRequiredService<DatabaseTarget>().Schema, resolveSchema == null ? null : context => resolveSchema(provider, context)));
+            services.TryAddKeyedScoped(KeyedService.AnyKey, (provider, key) => new TableMapFactory(provider.GetRequiredKeyedService<QuerySession>(key), provider.GetRequiredKeyedService<DatabaseTarget>(key).Schema, resolveSchema == null ? null : context => resolveSchema(provider, context)));
+            return services;
+        }
+
         /// <summary>
         /// Registers the <see cref="DatabaseTarget"/> resolved by the function and its <see cref="QuerySession"/> as scoped services: in a scope (e.g. a request)
         /// they are created the first time they are injected, and the same instances serve the rest of the scope. The function runs at most once for each scope when it succeeds,
