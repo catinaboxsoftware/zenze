@@ -68,9 +68,9 @@ public sealed class SqliteDialect : SqlDialectBase
     }
 
     /// <inheritdoc />
-    /// <remarks>SQLite writes <c>INSERT OR IGNORE</c> and <c>UPDATE OR IGNORE</c>: the rows that violate a UNIQUE, PRIMARY KEY, NOT NULL or CHECK constraint
+    /// <remarks>SQLite writes <c>INSERT OR IGNORE</c>: the rows that violate a UNIQUE, PRIMARY KEY, NOT NULL or CHECK constraint
     /// are skipped, a foreign key violation is still an error</remarks>
-    public override bool AppendIgnore(QueryBuildContext ctx, bool isInsert)
+    public override bool AppendInsertIgnore(QueryBuildContext ctx)
     {
         ctx.Sql.Append("OR IGNORE ");
         return true;

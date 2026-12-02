@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Zenze.Queries.Indexes;
+namespace Zenze.Providers.MySql;
 
 /// <summary>
 /// Index hints starting with FORCE INDEX: more FORCE clauses (e.g. with different scopes) and IGNORE clauses can be added

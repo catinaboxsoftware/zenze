@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 
@@ -67,15 +66,13 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     private List<List<GroupByColumn>> _groupingSets = [];
 
     /// <summary>
-    /// Adds a table to the FROM clause of the query, with an optional alias and index hints
-    /// (e.g. <c>From("users", "u", IndexHint.Force("idx_email").Ignore("idx_old"))</c>)
+    /// Adds a table to the FROM clause of the query, with an optional alias
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
     /// <param name="alias">The alias, or null for none</param>
-    /// <param name="indexHint">The index hints of the table, written right after it, or null for none</param>
-    public SelectQuery From(string tableName, string? alias = null, IndexHint? indexHint = null)
+    public SelectQuery From(string tableName, string? alias = null)
     {
-        AddSourceTable(WithHints(NamedTable((tableName, alias)), indexHint));
+        AddSourceTable(NamedTable((tableName, alias)));
         return Self;
     }
 
@@ -83,10 +80,9 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// Adds a mapped table to the FROM clause of the query; its alias is the one of the map instance
     /// </summary>
     /// <param name="table">The mapped table</param>
-    /// <param name="indexHint">The index hints of the table, written right after it, or null for none</param>
-    public SelectQuery From(ITableMap table, IndexHint? indexHint = null)
+    public SelectQuery From(ITableMap table)
     {
-        AddSourceTable(WithHints(MappedTable(table), indexHint));
+        AddSourceTable(MappedTable(table));
         return Self;
     }
 
@@ -97,7 +93,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
 
     /// <summary>
     /// Creates a new query counting the rows this query returns without paging (e.g. the total for a paged list).
-    /// ORDER BY, LIMIT / OFFSET and locks are dropped; CTEs, tags, explicit parameters, index hints and optimizer hints are kept.
+    /// ORDER BY, LIMIT / OFFSET and locks are dropped; CTEs, tags, explicit parameters, table hints and optimizer hints are kept.
     /// When only FROM, JOIN and WHERE determine the rows, the count is direct (<c>SELECT COUNT(*) FROM ... WHERE ...</c>);
     /// with DISTINCT, GROUP BY, HAVING, UNION or aggregates in the select list, the query is counted as a derived table
     /// (<c>SELECT COUNT(*) FROM (SELECT ...) AS count_source</c>), whose selected columns must have distinct names.

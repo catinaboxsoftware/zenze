@@ -13,6 +13,7 @@ using Xunit;
 using Zenze.Migrations.MariaDb;
 using Zenze.Orm;
 using Zenze.Providers.MariaDb;
+using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.MySql;
@@ -53,7 +54,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE ... RETURNING; UpdateIgnoreAsync is refused, as MariaDB does not tell the rows UPDATE IGNORE skips.
+    /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE ... RETURNING; an update with the modifier is refused, as MariaDB does not tell the rows UPDATE IGNORE skips.
     /// </summary>
     [Fact]
     public async Task IgnoreVariantsSkipTheDuplicates()
@@ -62,7 +63,23 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await using QuerySession session = new(dataSource, MariaDbDialect.Instance);
         await session.ExecuteAsync("DROP TABLE IF EXISTS template");
         await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        await IgnoreScenario.RunAsync(session, false, true);
+        await IgnoreScenario.RunAsync(session, MySqlIgnore.Instance, MySqlIgnore.Instance);
+        await session.ExecuteAsync("DELETE FROM template");
+        await OrmExtensionsScenario.RunMySqlAsync(session);
+    }
+
+    /// <summary>
+    /// Reads the rows of more selects with a batch, in one round trip.
+    /// </summary>
+    [Fact]
+    public async Task BatchReadsTheRowsOfMoreSelects()
+    {
+        await using MySqlDataSource dataSource = new(db.ConnectionString);
+        await using QuerySession session = new(dataSource, MariaDbDialect.Instance);
+        Assert.True(session.CanBatch);
+        await session.ExecuteAsync("DROP TABLE IF EXISTS template");
+        await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
+        await BatchScenario.RunAsync(session);
     }
 
     /// <summary>

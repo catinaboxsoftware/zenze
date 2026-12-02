@@ -1,17 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Zenze.Queries;
 
-namespace Zenze.Queries.Indexes;
+namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// Represents the index hints of a table, passed when the table is added to the query
-/// (e.g. <c>From("orders", "o", IndexHint.Use("idx_user_id").ForJoin().Ignore("idx_total").ForOrderBy())</c>).
+/// Represents the index hints of a table, added to the table of a query
+/// (e.g. <c>AddTableHint("o", IndexHint.Use("idx_user_id").ForJoin().Ignore("idx_total").ForOrderBy())</c>).
 /// Start with <see cref="Use"/>, <see cref="Force"/> or <see cref="Ignore"/>: USE and FORCE cannot be combined,
 /// while IGNORE can be added to either. Instances are immutable: every method returns a new hint.
-/// Its syntax depends on the SQL dialect, and not every dialect supports it.
+/// They exist on MySQL and MariaDB only: any other dialect refuses them with <see cref="NotSupportedException"/>.
 /// </summary>
-public class IndexHint
+public class IndexHint : ITableHint
 {
     /// <summary>
     /// Initializes the hint with its clauses; hints are created only by Use, Force and Ignore
@@ -22,6 +23,35 @@ public class IndexHint
     /// Gets the clauses of the hint, in order
     /// </summary>
     public IReadOnlyList<IndexHintClause> Clauses { get; }
+
+    /// <inheritdoc />
+    /// <remarks>MySQL syntax: <c>USE|FORCE|IGNORE INDEX [FOR JOIN|ORDER BY|GROUP BY] (...)</c></remarks>
+    public void Append(QueryBuildContext ctx)
+    {
+        if (ctx.Dialect is not MySqlDialect)
+        {
+            throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support index hints");
+        }
+        foreach (IndexHintClause clause in Clauses)
+        {
+            ctx.Sql.Append(clause.Type switch
+            {
+                IndexHintType.Use => " USE INDEX",
+                IndexHintType.Force => " FORCE INDEX",
+                IndexHintType.Ignore => " IGNORE INDEX",
+                _ => throw new ArgumentOutOfRangeException(nameof(clause), clause.Type, "Invalid index hint type")
+            });
+            ctx.Sql.Append(clause.Scope switch
+            {
+                IndexHintScope.All => "",
+                IndexHintScope.Join => " FOR JOIN",
+                IndexHintScope.OrderBy => " FOR ORDER BY",
+                IndexHintScope.GroupBy => " FOR GROUP BY",
+                _ => throw new ArgumentOutOfRangeException(nameof(clause), clause.Scope, "Invalid index hint scope")
+            });
+            ctx.Sql.Append(" (").Append(string.Join(", ", clause.IndexNames.Select(ctx.Dialect.WrapAlias))).Append(')');
+        }
+    }
 
     /// <summary>
     /// Suggests the indexes to use (MySQL: <c>USE INDEX (...)</c>); IGNORE clauses can be added with <c>.Ignore(...)</c>

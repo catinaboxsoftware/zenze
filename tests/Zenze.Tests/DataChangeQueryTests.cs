@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Xunit;
+using Zenze.Providers.MySql;
 using Zenze.Queries;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Predicates;
 using Zenze.Tests.Support;
 using static Zenze.Queries.Expressions.SqlExpression;
@@ -117,7 +117,7 @@ public sealed class DataChangeQueryTests
         DeleteQuery joinedQuery = new DeleteQuery().From("orders", "o").InnerJoin(("users", "u"), "id", "o.user_id");
         joinedQuery.GetWhere().AddComparison("u.country", "FR");
         Assert.Equal("DELETE `o` FROM `orders` AS `o` INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id` WHERE `u`.`country` = @p0", GetMySql(joinedQuery));
-        Assert.Throws<InvalidOperationException>(() => GetMySql(new DeleteQuery().From("sessions", null, IndexHint.Force("idx")).WithoutWhere()));
+        Assert.Throws<InvalidOperationException>(() => GetMySql(new DeleteQuery().From("sessions").AddTableHint("sessions", IndexHint.Force("idx")).WithoutWhere()));
     }
 
     /// <summary>

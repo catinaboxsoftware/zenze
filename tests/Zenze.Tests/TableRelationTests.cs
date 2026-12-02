@@ -30,7 +30,7 @@ public sealed class TableRelationTests
         var files = new CodeGenerator(new ScaffoldingOptions("App.Data", CustomRelations: paths, SchemaAliases: new Dictionary<string, string> { ["tenant_123"] = "tenant_#" })).CreateFiles(schema);
         string users = files.Single(file => file.RelativePath == "Crudders/Generated/UserCrudder.g.cs").Content;
         string profiles = files.Single(file => file.RelativePath == "Crudders/Generated/ProfileCrudder.g.cs").Content;
-        Assert.Contains("GetRelatedProfileListByUserIdAsync(User entity, CancellationToken cancellationToken", users);
+        Assert.Contains("GetRelatedProfileListByUserIdAsync(User entity, Func<ProfileTableMap, PredicateCollection>? where = null, Func<ProfileTableMap, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>>? orderBy = null, long? limit = null, CancellationToken cancellationToken", users);
         Assert.Contains("relatedQuery.InnerJoin(relatedTable2, join2);", users);
         Assert.DoesNotContain("AddExists", users);
         Assert.DoesNotContain("SelectDistinct", users);

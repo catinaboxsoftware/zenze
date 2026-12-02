@@ -7,7 +7,6 @@ using Xunit;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Predicates;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Queries.Expressions.SqlWindow;
@@ -180,8 +179,10 @@ public sealed class SelectQueryMySqlTests(MySqlFixture db)
     public async Task IndexAndOptimizerHintsAreAccepted()
     {
         var query = new SelectQuery().Select("o.id")
-            .From("orders", "o", IndexHint.Use("idx_user").ForJoin().Ignore("idx_status").ForOrderBy())
-            .InnerJoin(("users", "u"), "id", "o.user_id", IndexHint.Force("PRIMARY"))
+            .From("orders", "o")
+            .InnerJoin(("users", "u"), "id", "o.user_id")
+            .AddTableHint("o", IndexHint.Use("idx_user").ForJoin().Ignore("idx_status").ForOrderBy())
+            .AddTableHint("u", IndexHint.Force("PRIMARY"))
             .AddHint(OptimizerHint.MaxExecutionTime(5000), OptimizerHint.JoinOrder("u", "o"), OptimizerHint.NoIndex("u", "idx_email"),
                   OptimizerHint.SetVar("sort_buffer_size", 262144))
             .OrderBy("o.id");

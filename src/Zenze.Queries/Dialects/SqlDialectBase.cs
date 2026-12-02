@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 
 namespace Zenze.Queries.Dialects;
 
@@ -162,15 +161,6 @@ public abstract class SqlDialectBase
     }
 
     /// <summary>
-    /// Writes the index hints of a table, right after the table name and alias (e.g. <c>FORCE INDEX (idx_email)</c>)
-    /// </summary>
-    /// <param name="ctx">The build context</param>
-    /// <param name="hints">The index hint clauses, at least one, in order</param>
-    /// <exception cref="NotSupportedException">Thrown when the database does not support index hints</exception>
-    /// <remarks>Standard SQL has no index hints: dialects supporting them must override this method</remarks>
-    public virtual void AppendIndexHints(QueryBuildContext ctx, IReadOnlyList<IndexHintClause> hints) => throw new NotSupportedException($"{GetType().Name} does not support index hints");
-
-    /// <summary>
     /// Writes the GROUP BY list with super-aggregate (subtotal and grand total) rows, after the GROUP BY keyword
     /// (e.g. <c>ROLLUP (a, b)</c> in standard SQL, <c>a, b WITH ROLLUP</c> in MySQL)
     /// </summary>
@@ -243,30 +233,22 @@ public abstract class SqlDialectBase
     public virtual void AppendInsertSelect(QueryBuildContext ctx, IQuery source, bool hasConflict) => source.AppendQueryStub(ctx);
 
     /// <summary>
-    /// Writes the modifier that makes an INSERT or an UPDATE skip the rows the database would refuse, right after the statement keyword and its hints
+    /// Writes the modifier that makes an INSERT skip the rows the database would refuse, right after the statement keyword and its hints
     /// (e.g. <c>IGNORE</c> in MySQL, <c>OR IGNORE</c> in SQLite), with the meaning the database gives it
     /// </summary>
     /// <param name="ctx">The build context</param>
-    /// <param name="isInsert">Whether the statement is an INSERT, otherwise an UPDATE</param>
-    /// <returns>True if the modifier was written; false for an INSERT of a database without it, which then skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
-    /// <exception cref="NotSupportedException">Thrown for an UPDATE when the database has no way to skip the rows it would refuse</exception>
-    public virtual bool AppendIgnore(QueryBuildContext ctx, bool isInsert) => isInsert ? false : throw new NotSupportedException($"{GetType().Name} has no UPDATE that skips the rows it would refuse");
+    /// <returns>True if the modifier was written; false for a database without it, which then skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
+    public virtual bool AppendInsertIgnore(QueryBuildContext ctx) => false;
+
 
     /// <summary>
-    /// Writes the modifier that makes a DELETE skip the rows the database would refuse to delete (e.g. <c>IGNORE</c> in MySQL), right after the statement keyword and its hints
-    /// </summary>
-    /// <param name="ctx">The build context</param>
-    /// <exception cref="NotSupportedException">Thrown when the database has no DELETE that skips the rows it would refuse</exception>
-    public virtual void AppendDeleteIgnore(QueryBuildContext ctx) => throw new NotSupportedException($"{GetType().Name} has no DELETE that skips the rows it would refuse");
-
-    /// <summary>
-    /// Gets whether the rows written by an UPDATE with <see cref="AppendIgnore"/> can be counted, with <see cref="GetSkippedRowCountAsync"/> when the driver counts the skipped rows too;
-    /// the crudders refuse their UpdateIgnore methods where they cannot
+    /// Gets whether the rows written by an UPDATE with a modifier that skips rows (e.g. <c>UPDATE IGNORE</c>) can be counted, with <see cref="GetSkippedRowCountAsync"/> when the driver counts the skipped rows too;
+    /// the crudders refuse an UPDATE with such a modifier where they cannot count them
     /// </summary>
     public virtual bool CanCountIgnoredUpdates => true;
 
     /// <summary>
-    /// Gets how many rows the last UPDATE written with <see cref="AppendIgnore"/> skipped but counted among the rows written, as a driver that counts the rows found does (e.g. MySqlConnector);
+    /// Gets how many rows the last UPDATE written with a modifier that skips rows skipped but counted among the rows written, as a driver that counts the rows found does (e.g. MySqlConnector);
     /// by default none, since the other databases count only the rows they write
     /// </summary>
     /// <param name="session">The session that ran the UPDATE, on the same connection</param>

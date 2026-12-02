@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
+using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
 using Zenze.TestFixtures;
@@ -19,11 +20,13 @@ public static class IgnoreScenario
     /// Inserts, inserts more, bulk inserts, updates and deletes with the Ignore variants, and checks the rows written
     /// </summary>
     /// <param name="session">The session, on a database with an empty template table whose name column is unique</param>
-    /// <param name="canUpdateIgnore">Whether the crudder can update skipping the refused rows; otherwise UpdateIgnoreAsync must throw</param>
-    /// <param name="canDeleteIgnore">Whether the crudder can delete skipping the refused rows; otherwise the delete Ignore methods must throw</param>
+    /// <param name="updateModifier">The modifier of the database that skips the rows an UPDATE refuses, or null when the database has none</param>
+    /// <param name="deleteModifier">The modifier of the database that skips the rows a DELETE refuses, or null when the database has none</param>
     /// <returns>The task</returns>
-    public static async Task RunAsync(QuerySession session, bool canUpdateIgnore, bool canDeleteIgnore)
+    public static async Task RunAsync(QuerySession session, IStatementModifier? updateModifier, IStatementModifier? deleteModifier)
     {
+        bool canUpdateIgnore = updateModifier != null && session.Dialect.CanCountIgnoredUpdates;
+        bool canDeleteIgnore = deleteModifier != null;
         RecordingHook hook = new();
         FixtureCrudder crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
         DateTime createdAt = new(2026, 1, 1);
@@ -46,41 +49,38 @@ public static class IgnoreScenario
         //inserisco più righe con un INSERT solo, dove la riga duplicata viene saltata e l'altra scritta
         Assert.Equal(1, await crudder.BulkInsertIgnoreAsync([new FixtureEntity { Name = "c", CreatedAt = createdAt }, new FixtureEntity { Name = "d", CreatedAt = createdAt }]));
 
-        //aggiorno con un nome già usato: la riga viene saltata dove il database lo permette, altrimenti il metodo è rifiutato
+        //aggiorno con un nome già usato: la riga viene saltata dove il database lo permette, dove non sa contare le righe saltate il crudder rifiuta, altrimenti il modificatore non c'è
         FixtureEntity renamed = many[1];
         renamed.Name = "a";
         FixtureCrudder plain = new CrudderFactory(session).Create<FixtureCrudder>();
         if (canUpdateIgnore)
         {
             //senza hook l'update non apre una transazione: la riga saltata va riconosciuta anche così, e un crudder con hook non li esegue
-            Assert.Equal(0, await plain.UpdateIgnoreAsync(renamed));
-            Assert.Equal(0, await crudder.UpdateIgnoreAsync(renamed));
+            Assert.Equal(0, await plain.UpdateAsync(renamed, updateModifier));
+            Assert.Equal(0, await crudder.UpdateAsync(renamed, updateModifier));
             Assert.Equal(2, hook.Changes.Count);
         }
-        else
+        else if (updateModifier != null)
         {
-            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.UpdateIgnoreAsync(renamed));
-            await Assert.ThrowsAsync<NotSupportedException>(() => plain.UpdateManyIgnoreAsync([]));
+            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.UpdateAsync(renamed, updateModifier));
+            await Assert.ThrowsAsync<NotSupportedException>(() => plain.UpdateManyAsync([], updateModifier));
         }
         renamed.Name = "e";
-        Assert.Equal(1, canUpdateIgnore ? await crudder.UpdateManyIgnoreAsync([renamed]) : await crudder.UpdateManyAsync([renamed]));
+        Assert.Equal(1, await crudder.UpdateManyAsync([renamed], canUpdateIgnore ? updateModifier : null));
 
         //restano le righe a, d ed e
         Assert.Equal(3L, await crudder.CountWhereAsync());
         Assert.Equal(1L, await crudder.CountWhereAsync(crudder.Table.Name.EqualTo("e")));
 
-        //cancello con le varianti Ignore dove il database le ha, e cancello tutto con DeleteAll, altrimenti le varianti Ignore sono rifiutate
+        //cancello con il modificatore Ignore dove il database lo ha, e cancello tutto con DeleteAll
         if (canDeleteIgnore)
         {
-            Assert.Equal(1, await plain.DeleteIgnoreAsync(renamed));
-            Assert.Equal(1, await crudder.DeleteWhereIgnoreAsync(crudder.Table.Name.EqualTo("d")));
-            Assert.Equal(1, await crudder.DeleteAllIgnoreAsync());
+            Assert.Equal(1, await plain.DeleteAsync(renamed, deleteModifier));
+            Assert.Equal(1, await crudder.DeleteWhereAsync(crudder.Table.Name.EqualTo("d"), deleteModifier));
+            Assert.Equal(1, await crudder.DeleteAllAsync(deleteModifier));
         }
         else
         {
-            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.DeleteIgnoreAsync(renamed));
-            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.DeleteWhereIgnoreAsync(crudder.Table.Name.EqualTo("d")));
-            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.DeleteAllIgnoreAsync());
             Assert.Equal(1, await plain.DeleteAsync(renamed));
         }
         long left = canDeleteIgnore ? 0 : 2;
@@ -95,11 +95,10 @@ public static class IgnoreScenario
         Assert.Equal(2, await crudder.DeleteManyAsync(more.GetRange(0, 2)));
         if (canDeleteIgnore)
         {
-            Assert.Equal(1, await crudder.DeleteManyIgnoreAsync(more.GetRange(2, 1)));
+            Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1), deleteModifier));
         }
         else
         {
-            await Assert.ThrowsAsync<NotSupportedException>(() => crudder.DeleteManyIgnoreAsync(more.GetRange(2, 1)));
             Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1)));
         }
         Assert.Equal(0L, await crudder.CountWhereAsync());

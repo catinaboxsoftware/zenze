@@ -152,7 +152,22 @@ public sealed class SqliteTests : IDisposable
         await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
         await using QuerySession session = new(dataSource, SqliteDialect.Instance);
         await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
-        await IgnoreScenario.RunAsync(session, true, false);
+        await IgnoreScenario.RunAsync(session, SqliteIgnore.Instance, null);
+        await session.ExecuteAsync("DELETE FROM template");
+        await SqliteOrmExtensionsScenario.RunAsync(session);
+    }
+
+    /// <summary>
+    /// Reads the rows of more selects with a batch, one after the other, as the driver cannot batch.
+    /// </summary>
+    [Fact]
+    public async Task BatchReadsTheRowsOfMoreSelects()
+    {
+        await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(dataSource, SqliteDialect.Instance);
+        Assert.False(session.CanBatch);
+        await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+        await BatchScenario.RunAsync(session);
     }
 
     /// <summary>

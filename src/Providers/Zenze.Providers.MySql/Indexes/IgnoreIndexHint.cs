@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Zenze.Queries.Indexes;
+namespace Zenze.Providers.MySql;
 
 /// <summary>
 /// Index hints made only of IGNORE INDEX clauses

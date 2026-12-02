@@ -1,8 +1,8 @@
 using System;
 using Xunit;
+using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 using Zenze.TestFixtures;
@@ -90,8 +90,8 @@ public sealed class QueryGapTests
     [Fact]
     public void IndexHintsCanBeChained()
     {
-        Assert.Equal("SELECT * FROM `t` FORCE INDEX (`a`) FORCE INDEX (`b`) IGNORE INDEX (`c`)", GetMySql(new SelectQuery().From("t", null, IndexHint.Force("a").Force("b").Ignore("c"))));
-        Assert.Equal("SELECT * FROM `t` IGNORE INDEX (`a`) IGNORE INDEX (`b`)", GetMySql(new SelectQuery().From("t", null, IndexHint.Ignore("a").Ignore("b"))));
+        Assert.Equal("SELECT * FROM `t` FORCE INDEX (`a`) FORCE INDEX (`b`) IGNORE INDEX (`c`)", GetMySql(new SelectQuery().From("t").AddTableHint("t", IndexHint.Force("a").Force("b").Ignore("c"))));
+        Assert.Equal("SELECT * FROM `t` IGNORE INDEX (`a`) IGNORE INDEX (`b`)", GetMySql(new SelectQuery().From("t").AddTableHint("t", IndexHint.Ignore("a").Ignore("b"))));
     }
 
     /// <summary>

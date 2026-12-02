@@ -1,8 +1,9 @@
 using System;
 using Xunit;
+using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
+using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 using Zenze.Tests.Support;
 using static Zenze.Queries.Expressions.SqlExpression;
@@ -106,11 +107,38 @@ public sealed class JoinTests
     public void IndexHintsOnFromAndJoinTables()
     {
         var query = new SelectQuery()
-            .From("orders", "o", IndexHint.Use("idx_user").ForJoin().Use("idx_date").ForOrderBy().Ignore("idx_total"))
-            .InnerJoin(("users", "u"), "id", "o.user_id", IndexHint.Force("PRIMARY").Ignore("idx_email").ForGroupBy());
+            .From("orders", "o")
+            .InnerJoin(("users", "u"), "id", "o.user_id")
+            .AddTableHint("o", IndexHint.Use("idx_user").ForJoin().Use("idx_date").ForOrderBy().Ignore("idx_total"))
+            .AddTableHint("u", IndexHint.Force("PRIMARY").Ignore("idx_email").ForGroupBy());
         Assert.Equal("SELECT * FROM `orders` AS `o` USE INDEX FOR JOIN (`idx_user`) USE INDEX FOR ORDER BY (`idx_date`) IGNORE INDEX (`idx_total`) INNER JOIN `users` AS `u` FORCE INDEX (`PRIMARY`) IGNORE INDEX FOR GROUP BY (`idx_email`) ON `u`.`id` = `o`.`user_id`",
             GetMySql(query));
-        Assert.Throws<NotSupportedException>(() => GetAnsiSql(query));
+    }
+
+    /// <summary>
+    /// A hint is added to a table by its alias, its name or its map, in the FROM clause or in a join, and a missing, ambiguous or null table or hint is refused.
+    /// </summary>
+    [Fact]
+    public void TableHintsFindTheTableInTheQuery()
+    {
+        TestTableMap users = new("users", "u", "id");
+        TestTableMap orders = new("orders", null, "user_id");
+        SelectQuery selectQuery = new SelectQuery().From(users).InnerJoin(orders, "user_id", "u.id")
+            .AddTableHint(users, IndexHint.Use("a"))
+            .AddTableHint("orders", IndexHint.Force("b"));
+        Assert.Equal("SELECT * FROM `users` AS `u` USE INDEX (`a`) INNER JOIN `orders` FORCE INDEX (`b`) ON `orders`.`user_id` = `u`.`id`", GetMySql(selectQuery));
+        Assert.Throws<NotSupportedException>(() => GetAnsiSql(new SelectQuery().From("t").AddTableHint("t", IndexHint.Use("a"))));
+        Assert.Throws<InvalidOperationException>(() => new SelectQuery().From("t").AddTableHint("x", IndexHint.Use("a")));
+        Assert.Throws<InvalidOperationException>(() => new SelectQuery().From("t", "x").InnerJoin(("u", "x"), "id", "x.id").AddTableHint("x", IndexHint.Use("a")));
+        Assert.Throws<InvalidOperationException>(() => new SelectQuery().From("t").AddTableHint(users, IndexHint.Use("a")));
+        Assert.Throws<ArgumentException>(() => new SelectQuery().From("t").AddTableHint(" ", IndexHint.Use("a")));
+        ITableHint? noHint = null;
+        ITableMap? noTable = null;
+#pragma warning disable CS8604
+        Assert.Throws<ArgumentNullException>(() => new SelectQuery().From("t").AddTableHint("t", noHint));
+        Assert.Throws<ArgumentNullException>(() => new SelectQuery().From(users).AddTableHint(users, noHint));
+        Assert.Throws<ArgumentNullException>(() => new SelectQuery().From(users).AddTableHint(noTable, IndexHint.Use("a")));
+#pragma warning restore CS8604
     }
 
     /// <summary>

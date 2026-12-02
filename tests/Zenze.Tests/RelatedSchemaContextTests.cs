@@ -67,7 +67,7 @@ public sealed class RelatedSchemaContextTests
                     });
                     CrudderFactory factory = new(session, tableMapFactory, []);
                     UserCrudder users = factory.Create<UserCrudder>();
-                    var profiles = await users.GetRelatedProfileListByUserIdAsync(new User { UserId = 1 }, CancellationToken.None);
+                    var profiles = await users.GetRelatedProfileListByUserIdAsync(new User { UserId = 1 }, cancellationToken: CancellationToken.None);
                     Assert.Equal(10, Assert.Single(profiles).ProfileId);
                     Assert.Equal(2, requests.Count);
                     Assert.Null(requests[0].CallerTable);

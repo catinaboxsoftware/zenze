@@ -283,7 +283,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         AppendHints(ctx);
 
         //scrivo la forma nativa di Ignore; dove il database non l'ha, salto le righe in conflitto con ON CONFLICT DO NOTHING
-        InsertConflict? conflict = _isIgnore && !ctx.Dialect.AppendIgnore(ctx, isInsert: true) ? new InsertConflict([], []) : _conflict;
+        InsertConflict? conflict = _isIgnore && !ctx.Dialect.AppendInsertIgnore(ctx) ? new InsertConflict([], []) : _conflict;
         ctx.Sql.Append("INTO ").Append(ctx.Dialect.WrapTableName(tableName))
             .Append(" (").Append(string.Join(", ", columns.Select(ctx.Dialect.WrapColumnName))).Append(')');
 

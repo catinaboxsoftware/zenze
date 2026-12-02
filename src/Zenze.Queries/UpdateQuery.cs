@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Queries;
@@ -18,20 +17,19 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     private readonly List<(IQueryStub Column, IColumnMap? MappedColumn, ISqlExpression Value)> _assignments = [];
 
     /// <summary>
-    /// Whether the rows the database would refuse are skipped, as the database does it (<see cref="Ignore"/>)
+    /// The modifier written after the statement keyword, or null for none (<see cref="SetModifier"/>)
     /// </summary>
-    private bool _isIgnore;
+    private IStatementModifier? _modifier;
 
     /// <summary>
     /// Adds a table to update; more tables, like joins, are supported only by some databases (e.g. MySQL)
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
     /// <param name="alias">The alias, or null for none</param>
-    /// <param name="indexHint">The index hints of the table, or null for none</param>
     /// <returns>The updated query</returns>
-    public UpdateQuery Update(string tableName, string? alias = null, IndexHint? indexHint = null)
+    public UpdateQuery Update(string tableName, string? alias = null)
     {
-        AddSourceTable(WithHints(NamedTable((tableName, alias)), indexHint));
+        AddSourceTable(NamedTable((tableName, alias)));
         return Self;
     }
 
@@ -39,11 +37,10 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     /// Adds a mapped table to update; its alias is the one of the map instance
     /// </summary>
     /// <param name="table">The mapped table</param>
-    /// <param name="indexHint">The index hints of the table, or null for none</param>
     /// <returns>The updated query</returns>
-    public UpdateQuery Update(ITableMap table, IndexHint? indexHint = null)
+    public UpdateQuery Update(ITableMap table)
     {
-        AddSourceTable(WithHints(MappedTable(table), indexHint));
+        AddSourceTable(MappedTable(table));
         return Self;
     }
 
@@ -114,13 +111,13 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     }
 
     /// <summary>
-    /// Skips the rows the database would refuse, with the native form of the database: <c>UPDATE IGNORE</c> on MySQL and MariaDB, which also turns other errors
-    /// into warnings, <c>UPDATE OR IGNORE</c> on SQLite; PostgreSQL has no such UPDATE, and the query is refused when it is built
+    /// Sets the modifier written after the UPDATE keyword, such as the one that skips the rows the database would refuse (<c>Ignore()</c> with Zenze.Providers.MySql or Zenze.Providers.Sqlite)
     /// </summary>
+    /// <param name="modifier">The modifier, or null for none</param>
     /// <returns>The updated query</returns>
-    public UpdateQuery Ignore()
+    public UpdateQuery SetModifier(IStatementModifier? modifier)
     {
-        _isIgnore = true;
+        _modifier = modifier;
         return Self;
     }
 
@@ -134,7 +131,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
         AppendHeader(ctx);
         ctx.Sql.Append("UPDATE ");
         AppendHints(ctx);
-        if (_isIgnore) ctx.Dialect.AppendIgnore(ctx, isInsert: false);
+        _modifier?.Append(ctx);
         AppendTablesAndJoins(ctx);
         ctx.Sql.Append(" SET ");
         for (int i = 0; i < _assignments.Count; i++)

@@ -210,6 +210,8 @@ The database packages (`Zenze.Providers.MySql`, `Zenze.Providers.MariaDb`, `Zenz
 
 The migration packages (`Zenze.Migrations.MySql`, `Zenze.Migrations.MariaDb`, `Zenze.Migrations.PostgreSql`, `Zenze.Migrations.Sqlite`) apply your SQL scripts to the databases, at startup or with `zenze migrate`: see [Migrations](#migrations).
 
+The ORM packages of a database (`Zenze.Orm.MySql`, `Zenze.Orm.PostgreSql`, `Zenze.Orm.Sqlite`) add to the crudder what only that database has, as extension methods: `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync` and `DeleteAllIgnoreAsync` for MySQL and MariaDB (update with `NotSupportedException` on MariaDB), `UpdateIgnoreAsync` and `UpdateManyIgnoreAsync` for SQLite, `BulkCopyAsync` for PostgreSQL. Import the namespace of your database only: the Ignore ones of MySQL and SQLite have the same names.
+
 A session can be used without the ORM:
 
 ```csharp
@@ -340,6 +342,8 @@ The class that reads and writes the rows of one table, built on `CrudderBase`. C
 
 Foreign keys also generate `GetRelated[Table]By[Column]Async(entity)` on the referencing crudder and `GetRelated[Table]ListBy[Column]Async(entity)` on the referenced crudder. `[Table]` is the generated entity name; for composite keys, `[Column]` concatenates the generated property names in foreign key order. These methods return one entity or a list, create their maps internally through the caller's table map factory and use its session and transaction, and return null or an empty list without querying when a direct foreign key value is NULL. Only relationships between tables included in the scaffold are generated; joins remain explicit.
 
+The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderBy` are functions of the table map of the related rows (`table => new PredicateCollection().AddComparison(table.Status, "open")`, `table => [(table.CreatedAt, SortDirection.Descending)]`), because the generated code reads the related table under an alias. When the relation is one-to-many on a single column that is not an enumeration, the referenced crudder has a second method with the same name that takes `IEnumerable<TEntity>` and returns an `ILookup` of the related entities by the value of the column, with one query for each chunk of distinct values, sized on the parameters the dialect allows, instead of one for each entity; an entity without related rows gives an empty group.
+
 | Method | SQL |
 |---|---|
 | `SelectByPrimaryKeyAsync(id, lockMode, lockWait)` | `SELECT` of the mapped columns `WHERE` key, `LIMIT 1`, with the row lock if asked |
@@ -352,8 +356,10 @@ Foreign keys also generate `GetRelated[Table]By[Column]Async(entity)` on the ref
 | `InsertAsync(entity)` | `INSERT` of the columns set, then reads back the key, the defaults and the generated columns (with `RETURNING` where available, otherwise `LAST_INSERT_ID()` and a select by key, in a transaction) |
 | `InsertManyAsync(entities)` | `InsertAsync` for every entity, sent in batches of 500 entities, one round trip each, when the driver supports batches (otherwise one at a time) |
 | `BulkInsertAsync(entities)` | multi-row `INSERT`s, the fastest, without reading back and without hooks |
+| `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql`) | binary `COPY` of PostgreSQL, faster than `BulkInsertAsync` for thousands of rows; no skipping of refused rows, no read back, no hooks |
 | `UpdateAsync(entity)`, `UpdateManyAsync` | `UPDATE` of the changed columns by primary key; nothing runs when nothing changed |
-| `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync`, `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
+| `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
+| `UpdateAsync(entity, modifier)`, `UpdateManyAsync`, `DeleteAsync`, `DeleteManyAsync`, `DeleteWhereAsync`, `DeleteAllAsync`, each with a `modifier` | the same, with the modifier of a provider package that skips the rows the database refuses: `MySqlIgnore.Instance` (MySQL: update and delete; MariaDB: delete only) or `SqliteIgnore.Instance` (SQLite: update only); PostgreSQL has none |
 | `RefreshAsync(entity)` | reads the row again |
 | `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` by key (one statement per entity, in a transaction for more entities), or by conditions (never with empty conditions) |
 | `DeleteAllAsync()` | `DELETE` of every row, with no conditions: the explicit way to empty the table (a `DELETE`, not a `TRUNCATE`: it fires triggers and does not reset auto-increment values) |
@@ -364,8 +370,10 @@ The `Ignore` variants use the native form of each database, with its meaning:
 |---|---|---|---|
 | MySQL | `INSERT IGNORE`: skips the rows that conflict on a unique key or break a foreign key or a CHECK, and turns other errors (e.g. a value too long) into warnings, adjusting the value | `UPDATE IGNORE`, the same; the row is read back | `DELETE IGNORE`: skips the rows that break a foreign key, which are not counted |
 | MariaDB | `INSERT IGNORE`, as MySQL | refused: MariaDB does not tell the rows `UPDATE IGNORE` skips | `DELETE IGNORE`, as MySQL |
-| PostgreSQL | `ON CONFLICT DO NOTHING`: skips only the unique key and exclusion constraint conflicts | refused: PostgreSQL has no such `UPDATE` | refused: PostgreSQL has no such `DELETE` |
-| SQLite | `INSERT OR IGNORE`: skips UNIQUE, PRIMARY KEY, NOT NULL and CHECK violations, not the foreign keys | `UPDATE OR IGNORE`, the same | refused: SQLite has no such `DELETE` |
+| PostgreSQL | `ON CONFLICT DO NOTHING`: skips only the unique key and exclusion constraint conflicts | none: PostgreSQL has no such `UPDATE` | none: PostgreSQL has no such `DELETE` |
+| SQLite | `INSERT OR IGNORE`: skips UNIQUE, PRIMARY KEY, NOT NULL and CHECK violations, not the foreign keys | `UPDATE OR IGNORE`, the same | none: SQLite has no such `DELETE` |
+
+Update and delete skip the refused rows only where the database has a way to do it, so their modifier is in the package of that database and PostgreSQL does not offer it: `await users.UpdateAsync(user, MySqlIgnore.Instance)`, or `Ignore()` on an `UpdateQuery` or a `DeleteQuery`. MariaDB does not tell the rows `UPDATE IGNORE` skips, so the crudder refuses it there with `NotSupportedException` (an `UpdateQuery` with `Ignore()` still runs). The insert is available everywhere, as the table shows.
 
 To skip only the unique key conflicts on every database, write the insert with `OnConflictIgnore()`. `BulkInsertIgnoreAsync` does not read the rows back, so it cannot tell the skipped ones: it clears the changes of every entity, as `BulkInsertAsync` does.
 
@@ -473,6 +481,27 @@ In a transaction the action waits for its commit, also of an outer transaction j
 ### Batches
 
 `InsertManyAsync` sends its inserts in batches of commands (`DbBatch`), one round trip for each 500 entities, when the driver supports them (`session.CanBatch`); `session.GetBatchReaderAsync(queries)` sends your own commands the same way and reads their results in order.
+
+To read the rows of more crudders in one round trip, create the selects with `crudder.CreateSelectQuery(where, distinct, limit, offset, orderBy)` (the select `SelectWhereAsync` runs), add them to `crudders.CreateBatch()` with `batch.Add(crudder, select)` and call `await batch.ExecuteAsync()`: each `Add` returns a `BatchRows<TEntity>` whose `Rows` are the entities of that select. Where the driver cannot batch, the selects run one after the other. A batch is used once.
+
+A batch needs no `ILookup` or loops, only the selects:
+
+```csharp
+public sealed class DashboardQueries(CrudderFactory crudders)
+{
+    // reads the users and the sessions in one round trip: each select is created by its crudder and added to the batch
+    public async Task<(IReadOnlyList<User> Users, IReadOnlyList<Session> Sessions)> GetAsync()
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        SessionCrudder sessions = crudders.Create<SessionCrudder>();
+        CrudderBatch batch = crudders.CreateBatch();
+        BatchRows<User> userRows = batch.Add(users, users.CreateSelectQuery(limit: 50));
+        BatchRows<Session> sessionRows = batch.Add(sessions, sessions.CreateSelectQuery(limit: 50));
+        await batch.ExecuteAsync();
+        return (userRows.Rows, sessionRows.Rows);
+    }
+}
+```
 
 ---
 
@@ -657,7 +686,7 @@ public sealed class ActivityLogHook : ICrudderHook
 - **What it receives.** `change.Action` (insert, update, delete), `change.Table`, `change.Entity` (with the values read back, e.g. the generated key), `change.PrimaryKey` and `change.Changes`: the columns written with their old and new value. An insert gives the columns set, an update the changed columns, a delete none. The old values come from the change tracking of the entity, so they are known only for an entity read from or already written to the database.
 - **When it runs.** After `InsertAsync`, `InsertManyAsync` (once for each entity), `UpdateAsync`, `UpdateManyAsync`, their `Ignore` variants, `DeleteAsync` and `DeleteManyAsync` (once for each entity) and their `Ignore` variants, only when a row was written. The session given to the hook is the one of the crudder, so what the hook writes is in the same transaction.
 - **Work outside the database.** A hook runs before the commit: what must happen only once the write is committed (a message, a cache) goes in `session.AfterCommitAsync(...)` from the hook.
-- **When it does not run.** Writes without entities: `BulkInsertAsync`, `BulkInsertIgnoreAsync`, `DeleteWhereAsync`, `DeleteAllAsync()`, queries written by hand; rows skipped by an `Ignore` variant.
+- **When it does not run.** Writes without entities: `BulkInsertAsync`, `BulkInsertIgnoreAsync`, `BulkCopyAsync`, `DeleteWhereAsync`, `DeleteAllAsync()`, queries written by hand; rows skipped by an `Ignore` variant or modifier.
 - **Registration.** Every `ICrudderHook` registered in dependency injection is given to the `CrudderFactory` of every registration, in registration order; outside dependency injection pass them to `new CrudderFactory(session, hooks)`. A crudder gets the hooks of its factory when it is created, and they cannot be changed later (`crudder.Hooks` is read-only).
 
 ---
@@ -1116,7 +1145,6 @@ The types are in these namespaces:
 ```csharp
 using Zenze.Queries;               // the queries, Query, QuerySession, JoinType, SortDirection, LockWait, OptimizerHint
 using Zenze.Queries.Expressions;   // SqlExpression (functions, CASE...) and SqlWindow (window functions)
-using Zenze.Queries.Indexes;       // IndexHint
 using Zenze.Queries.Predicates;    // PredicateCollection, Operator, LikePattern
 using Zenze.Providers.MySql;       // MySqlDialect, and the MySQL and MariaDB functions and hints (JsonExtract, GroupConcat, OptimizerHint.MaxExecutionTime...)
 ```
@@ -1412,9 +1440,9 @@ SelectQuery query = Query
 | `Join(JoinType.Left, ("payments", "p"), new PredicateCollection().AddRelation("p.order_id", "o.id").AddComparison("p.amount", 0, Operator.GreaterThan))` | `LEFT JOIN payments AS p ON p.order_id = o.id AND p.amount > @p0` |
 | `CrossJoin(("calendar", "d"))` | `CROSS JOIN calendar AS d` |
 | `InnerJoin((totalsQuery, "t"), "user_id", "o.user_id")` | `INNER JOIN (SELECT user_id FROM orders) AS t ON t.user_id = o.user_id` |
-| `InnerJoin(("users", "u"), "id", "o.user_id", IndexHint.Force("idx_users").ForJoin())` | `INNER JOIN users AS u FORCE INDEX FOR JOIN (idx_users) ON u.id = o.user_id` |
+| `InnerJoin(("users", "u"), "id", "o.user_id").AddTableHint("u", IndexHint.Force("idx_users").ForJoin())` | `INNER JOIN users AS u FORCE INDEX FOR JOIN (idx_users) ON u.id = o.user_id` |
 
-`FullJoin` writes `FULL JOIN` on PostgreSQL and SQLite (MySQL and MariaDB do not have it). `totalsQuery` is any `SelectQuery`, used as a derived table. Index hints (`IndexHint.Use`, `Force`, `Ignore`) go with the table, also in `From`, on MySQL and MariaDB.
+`FullJoin` writes `FULL JOIN` on PostgreSQL and SQLite (MySQL and MariaDB do not have it). `totalsQuery` is any `SelectQuery`, used as a derived table. Index hints (`IndexHint.Use`, `Force`, `Ignore` of `Zenze.Providers.MySql`) are added to a table of the query, in `From` or in a join, with `AddTableHint("o", IndexHint.Force("idx_users"))` (by alias, name or map); they exist on MySQL and MariaDB only.
 
 ### Expressions and functions
 

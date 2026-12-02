@@ -107,4 +107,10 @@ public sealed class CrudderFactory
         ArgumentNullException.ThrowIfNull(table);
         return TCrudder.Create(Session, table, _hooks, TableMapFactory);
     }
+
+    /// <summary>
+    /// Creates a batch on the session of the factory, to read the rows of more crudders in one round trip
+    /// </summary>
+    /// <returns>The empty batch</returns>
+    public CrudderBatch CreateBatch() => new(Session);
 }

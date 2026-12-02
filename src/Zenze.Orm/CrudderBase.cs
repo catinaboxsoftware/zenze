@@ -59,7 +59,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     protected TableMapFactory TableMapFactory { get; } = tableMapFactory;
 
     /// <summary>
-    /// Gets the map of the table, to build the conditions of <see cref="SelectWhereAsync"/>, <see cref="CountWhereAsync"/> and <see cref="DeleteWhereAsync"/>
+    /// Gets the map of the table, to build the conditions of <see cref="SelectWhereAsync"/>, <see cref="CountWhereAsync"/> and <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/>
     /// </summary>
     public TTableMap Table { get; } = table is null ? throw new ArgumentNullException(nameof(table)) : table.PrimaryKey.Count == 0 ? throw new ArgumentException($"The table {table.Name} has no primary key, which the crudder needs to read and write the rows", nameof(table)) : table;
 
@@ -84,7 +84,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// </summary>
     /// <param name="reader">The reader of the result, positioned on the first row</param>
     /// <returns>The function that reads the current row</returns>
-    protected abstract Func<DbDataReader, TEntity> CreateRowReader(DbDataReader reader);
+    protected internal abstract Func<DbDataReader, TEntity> CreateRowReader(DbDataReader reader);
 
     /// <summary>
     /// Gets one concrete entity value, converting it for SQL only when requested
@@ -284,6 +284,31 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<List<TEntity>> SelectQueryAsync(SelectQuery query, CancellationToken cancellationToken = default) => ReadRowsAsync(AddCallerTag(query), cancellationToken);
 
     /// <summary>
+    /// Creates the select that <see cref="SelectWhereAsync"/> runs, with the mapped columns, the joins of the crudder, the sorting and the primary key as the last sorting, without running it:
+    /// to add it to a <see cref="CrudderBatch"/> or to change it before <see cref="SelectQueryAsync"/>
+    /// </summary>
+    /// <param name="where">The conditions, on the columns of the table map and of the joined tables, or null for all the rows</param>
+    /// <param name="distinct">Whether to read each entity once, as <see cref="SelectDistinctWhereAsync"/> does</param>
+    /// <param name="limit">The maximum number of rows, or null for all</param>
+    /// <param name="offset">The number of rows to skip, or null for none</param>
+    /// <param name="orderBy">The columns to order by, each with its direction, before the primary key, which stays as the last sorting</param>
+    /// <param name="caller">The method that uses the query, filled in by the compiler, used for the tag</param>
+    /// <returns>The select</returns>
+    public SelectQuery CreateSelectQuery(PredicateCollection? where = null, bool distinct = false, long? limit = null, long? offset = null, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? orderBy = null, [CallerMemberName] string caller = "")
+    {
+        SelectQuery selectQuery = CreateJoinedSelect(where ?? new PredicateCollection()).Select([.. Table.Columns.Cast<ISqlExpression>()]).Distinct(distinct).Limit(limit).Offset(offset);
+        foreach ((ISqlExpression column, SortDirection direction) in orderBy ?? [])
+        {
+            selectQuery.OrderBy(column, direction);
+        }
+        foreach (IColumnMap column in Table.PrimaryKey)
+        {
+            selectQuery.OrderBy(column);
+        }
+        return AddCallerTag(selectQuery, caller);
+    }
+
+    /// <summary>
     /// Counts the rows matching the conditions: with joins towards children an entity is counted once for each related row
     /// </summary>
     /// <param name="where">The conditions, or null to count every row</param>
@@ -334,7 +359,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// Inserts an entity and reads its row back, for <see cref="InsertAsync"/>, <see cref="InsertIgnoreAsync"/> and the insert of more entities one at a time
     /// </summary>
     /// <param name="entity">The entity</param>
-    /// <param name="isIgnore">Whether the row is skipped when the database refuses it</param>
+    /// <param name="isIgnore">Whether the rows the database refuses are skipped</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tag</param>
     /// <returns>The number of rows inserted</returns>
@@ -582,32 +607,53 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows inserted</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity</exception>
-    private async Task<int> BulkInsertEntitiesAsync(IEnumerable<TEntity> entities, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private Task<int> BulkInsertEntitiesAsync(IEnumerable<TEntity> entities, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "") =>
+        BulkWriteAsync(entities, async (session, columns, rows, ct) =>
+        {
+            //divido ogni gruppo nei limiti dei parametri di un comando
+            int inserted = 0;
+            foreach (object?[][] chunk in rows.Chunk(Math.Max(1, session.Dialect.MaxParameterCount / columns.Count)))
+            {
+                InsertQuery insertQuery = new InsertQuery().Into(Table).Rows(chunk, row => [.. columns.Select((column, index) => (column.Name, row[index]))]);
+                if (isIgnore) insertQuery.Ignore();
+                inserted += await session.ExecuteAsync(AddCallerTag(insertQuery, caller), ct);
+            }
+            return inserted;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Writes more entities with a writer of the caller, for the bulk loads that depend on the database, such as the provider packages: the written columns of each entity are taken as <see cref="BulkInsertAsync"/> takes them
+    /// (an auto-increment key set to 0 is left to the database), the rows are grouped by the same columns because a writer works on one set of columns at a time, and all the groups are written in one transaction.
+    /// No hook runs and the rows are not read back; when it ends the changes of every entity are cleared
+    /// </summary>
+    /// <param name="entities">The entities</param>
+    /// <param name="writer">Writes the rows of a group, given the session, the columns and the converted values of each row in the order of the columns, and returns the number of rows written</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <returns>The sum of the numbers returned by the writer</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity</exception>
+    public async Task<int> BulkWriteAsync(IEnumerable<TEntity> entities, Func<QuerySession, IReadOnlyList<IColumnMap>, IReadOnlyList<object?[]>, CancellationToken, Task<int>> writer, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(entities);
+        ArgumentNullException.ThrowIfNull(writer);
         List<(TEntity Entity, IReadOnlyList<(IColumnMap Column, object? Value)> Values)> rows = [.. entities.Select(entity => (entity, (IReadOnlyList<(IColumnMap Column, object? Value)>)[.. GetInsertValues(entity).Where(IsWritten)]))];
         if (rows.Count == 0) return 0;
         if (rows.Any(row => row.Values.Count == 0)) throw new InvalidOperationException("No column is set on an entity: set at least one before inserting it");
 
-        //raggruppo le righe per posizioni delle colonne impostate, perché un INSERT di più righe ha le stesse colonne per tutte, e divido ogni gruppo nei limiti dei parametri di un comando
+        //raggruppo le righe per posizioni delle colonne impostate
         List<IColumnMap> tableColumns = [.. Table.Columns];
-        int inserted = 0;
+        int written = 0;
         await Session.RunInTransactionAsync(async ct =>
         {
             foreach (IGrouping<string, (TEntity Entity, IReadOnlyList<(IColumnMap Column, object? Value)> Values)> group in rows.GroupBy(row => string.Join(",", row.Values.Select(value => tableColumns.IndexOf(value.Column)))))
             {
-                foreach ((TEntity Entity, IReadOnlyList<(IColumnMap Column, object? Value)> Values)[] chunk in group.Chunk(Math.Max(1, Session.Dialect.MaxParameterCount / group.First().Values.Count)))
-                {
-                    InsertQuery insertQuery = new InsertQuery().Into(Table).Rows(chunk, row => [.. row.Values.Select(value => (value.Column.Name, value.Value))]);
-                    if (isIgnore) insertQuery.Ignore();
-                    inserted += await Session.ExecuteAsync(AddCallerTag(insertQuery, caller), ct);
-                }
+                written += await writer(Session, [.. group.First().Values.Select(value => value.Column)], [.. group.Select(row => row.Values.Select(value => value.Value).ToArray())], ct);
             }
         }, cancellationToken: cancellationToken);
         foreach ((TEntity entity, _) in rows)
         {
             entity.ClearChangedColumns();
         }
-        return inserted;
+        return written;
     }
 
     /// <summary>
@@ -618,38 +664,37 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entity">The entity</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows updated: 0 if the row does not exist or no column is changed, in which case no query runs</returns>
-    public Task<int> UpdateAsync(TEntity entity, CancellationToken cancellationToken = default) => UpdateEntityAsync(entity, false, cancellationToken);
+    public Task<int> UpdateAsync(TEntity entity, CancellationToken cancellationToken = default) => UpdateEntityAsync(entity, null, cancellationToken);
 
     /// <summary>
-    /// Updates the row of an entity as <see cref="UpdateAsync"/> does, skipping it when the database refuses the new values, with the native form of the database:
-    /// <c>UPDATE IGNORE</c> on MySQL, which skips the rows that conflict on a unique key or break a foreign key or a CHECK, and turns other errors into warnings, adjusting the value, then reads the row back;
-    /// <c>UPDATE OR IGNORE</c> on SQLite, which also skips NOT NULL and CHECK violations. PostgreSQL has no such UPDATE, and MariaDB does not tell the rows it skips:
-    /// the method throws there (an <c>UpdateQuery</c> with <c>Ignore()</c> still runs on MariaDB, without knowing them).
-    /// When the row is skipped the changes of the entity stay marked and the hooks do not run.
+    /// Updates the row of an entity as <see cref="UpdateAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entity">The entity</param>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <returns>The number of rows updated: 0 if the row does not exist, is skipped or no column is changed</returns>
-    /// <exception cref="NotSupportedException">Thrown when the database has no UPDATE that skips the rows it refuses (PostgreSQL), or does not tell them (MariaDB)</exception>
-    public Task<int> UpdateIgnoreAsync(TEntity entity, CancellationToken cancellationToken = default) => UpdateEntityAsync(entity, true, cancellationToken);
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <returns>The number of rows updated, without the skipped ones</returns>
+    public Task<int> UpdateAsync(TEntity entity, IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => UpdateEntityAsync(entity, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Updates the row of an entity and reads it back when needed, for <see cref="UpdateAsync"/>, <see cref="UpdateIgnoreAsync"/> and the update of more entities
+    /// Updates the row of an entity and reads it back when needed, for <see cref="UpdateAsync(TEntity, CancellationToken)"/> and the update of more entities
     /// </summary>
     /// <param name="entity">The entity</param>
-    /// <param name="isIgnore">Whether the row is skipped when the database refuses it</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows updated</returns>
     /// <exception cref="NotSupportedException">Thrown with Ignore when the database cannot skip the refused rows (PostgreSQL) or count them (MariaDB)</exception>
-    private Task<int> UpdateEntityAsync(TEntity entity, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private Task<int> UpdateEntityAsync(TEntity entity, IStatementModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
-        if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: PostgreSQL has no such UPDATE, MariaDB does not tell the rows it skips");
+        bool isIgnore = modifier != null;
+        if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: the database does not tell the rows it skips");
         //preparo la query e per gli hook le colonne cambiate, prima che la rilettura azzeri le modifiche
         IReadOnlyList<(IColumnMap Column, object? Value)> values = [.. Table.Columns.Where(column => !column.IsGenerated && !column.IsPrimaryKey && entity.IsColumnChanged(column)).Select(column => (column, GetColumnValue(entity, column, true)))];
         if (values.Count == 0) return Task.FromResult(0);
         UpdateQuery updateQuery = AddCallerTag(new UpdateQuery().Update(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
-        if (isIgnore) updateQuery.Ignore();
+        updateQuery.SetModifier(modifier);
         foreach ((IColumnMap column, object? value) in values)
         {
             updateQuery.Set(column.Name, value);
@@ -728,35 +773,38 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entities">The entities</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows updated</returns>
-    public Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => UpdateEntitiesAsync(entities, false, cancellationToken);
+    public Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => UpdateEntitiesAsync(entities, null, cancellationToken);
 
     /// <summary>
-    /// Updates the rows of more entities as <see cref="UpdateManyAsync"/> does, skipping the rows the database refuses as <see cref="UpdateIgnoreAsync"/> does
+    /// Updates the rows of more entities as <see cref="UpdateManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entities">The entities</param>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows updated, without the skipped ones</returns>
-    /// <exception cref="NotSupportedException">Thrown when the database has no UPDATE that skips the rows it refuses (PostgreSQL), or does not tell them (MariaDB)</exception>
-    public Task<int> UpdateManyIgnoreAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => UpdateEntitiesAsync(entities, true, cancellationToken);
+    public Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => UpdateEntitiesAsync(entities, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Updates the rows of more entities, one UPDATE each, in a transaction, for <see cref="UpdateManyAsync"/> and <see cref="UpdateManyIgnoreAsync"/>
+    /// Updates the rows of more entities, one UPDATE each, in a transaction, for the update of more entities
     /// </summary>
     /// <param name="entities">The entities</param>
-    /// <param name="isIgnore">Whether the rows the database refuses are skipped</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows updated</returns>
     /// <exception cref="NotSupportedException">Thrown with Ignore when the database cannot skip the refused rows (PostgreSQL) or count them (MariaDB)</exception>
-    private async Task<int> UpdateEntitiesAsync(IEnumerable<TEntity> entities, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private async Task<int> UpdateEntitiesAsync(IEnumerable<TEntity> entities, IStatementModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
-        if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: PostgreSQL has no such UPDATE, MariaDB does not tell the rows it skips");
+        bool isIgnore = modifier != null;
+        if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: the database does not tell the rows it skips");
         int updated = 0;
         await Session.RunInTransactionAsync(async ct =>
         {
             foreach (TEntity entity in entities)
             {
-                updated += await UpdateEntityAsync(entity, isIgnore, ct, caller);
+                updated += await UpdateEntityAsync(entity, modifier, ct, caller);
             }
         }, cancellationToken: cancellationToken);
         return updated;
@@ -768,32 +816,32 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entity">The entity</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows deleted: 0 if the row does not exist</returns>
-    public Task<int> DeleteAsync(TEntity entity, CancellationToken cancellationToken = default) => DeleteEntityAsync(entity, false, cancellationToken);
+    public Task<int> DeleteAsync(TEntity entity, CancellationToken cancellationToken = default) => DeleteEntityAsync(entity, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the row of an entity as <see cref="DeleteAsync"/> does, skipping it when the database refuses to delete it, with the native form of the database:
-    /// <c>DELETE IGNORE</c> on MySQL and MariaDB, which skips the row that breaks a foreign key and turns other errors into warnings. SQLite and PostgreSQL have no such DELETE:
-    /// the method throws there. When the row is skipped the hooks do not run.
+    /// Deletes the row of an entity as <see cref="DeleteAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entity">The entity</param>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <returns>The number of rows deleted: 0 if the row does not exist or is skipped</returns>
-    /// <exception cref="NotSupportedException">Thrown when the database has no DELETE that skips the rows it refuses (SQLite, PostgreSQL)</exception>
-    public Task<int> DeleteIgnoreAsync(TEntity entity, CancellationToken cancellationToken = default) => DeleteEntityAsync(entity, true, cancellationToken);
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <returns>The number of rows deleted, without the skipped ones</returns>
+    public Task<int> DeleteAsync(TEntity entity, IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteEntityAsync(entity, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Deletes the row of an entity, found by primary key, for <see cref="DeleteAsync"/> and <see cref="DeleteIgnoreAsync"/>
+    /// Deletes the row of an entity, found by primary key, for the delete of an entity
     /// </summary>
     /// <param name="entity">The entity</param>
-    /// <param name="isIgnore">Whether the row is skipped when the database refuses to delete it</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted</returns>
     /// <exception cref="NotSupportedException">Thrown with Ignore when the database has no DELETE that skips the rows it refuses</exception>
-    private Task<int> DeleteEntityAsync(TEntity entity, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private Task<int> DeleteEntityAsync(TEntity entity, IStatementModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         DeleteQuery deleteQuery = AddCallerTag(new DeleteQuery().From(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
-        if (isIgnore) deleteQuery.Ignore();
+        deleteQuery.SetModifier(modifier);
         return RunWriteAsync(ct => Session.ExecuteAsync(deleteQuery, ct), ct => RunHooksAsync(CrudderAction.Delete, entity, [], ct), cancellationToken);
     }
 
@@ -803,94 +851,98 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entities">The entities</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows deleted</returns>
-    public Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => DeleteEntitiesAsync(entities, false, cancellationToken);
+    public Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => DeleteEntitiesAsync(entities, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the rows of more entities as <see cref="DeleteManyAsync"/> does, skipping the rows the database refuses to delete as <see cref="DeleteIgnoreAsync"/> does
+    /// Deletes the rows of more entities as <see cref="DeleteManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entities">The entities</param>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    /// <exception cref="NotSupportedException">Thrown when the database has no DELETE that skips the rows it refuses (SQLite, PostgreSQL)</exception>
-    public Task<int> DeleteManyIgnoreAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => DeleteEntitiesAsync(entities, true, cancellationToken);
+    public Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteEntitiesAsync(entities, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Deletes the rows of more entities, one DELETE each, in a transaction, for <see cref="DeleteManyAsync"/> and <see cref="DeleteManyIgnoreAsync"/>
+    /// Deletes the rows of more entities, one DELETE each, in a transaction, for the delete of more entities
     /// </summary>
     /// <param name="entities">The entities</param>
-    /// <param name="isIgnore">Whether the rows the database refuses to delete are skipped</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted</returns>
     /// <exception cref="NotSupportedException">Thrown with Ignore when the database has no DELETE that skips the rows it refuses</exception>
-    private async Task<int> DeleteEntitiesAsync(IEnumerable<TEntity> entities, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private async Task<int> DeleteEntitiesAsync(IEnumerable<TEntity> entities, IStatementModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         int deleted = 0;
         await Session.RunInTransactionAsync(async ct =>
         {
             foreach (TEntity entity in entities)
             {
-                deleted += await DeleteEntityAsync(entity, isIgnore, ct, caller);
+                deleted += await DeleteEntityAsync(entity, modifier, ct, caller);
             }
         }, cancellationToken: cancellationToken);
         return deleted;
     }
 
     /// <summary>
-    /// Deletes the rows matching the conditions; empty conditions are refused, to protect from deleting the whole table by mistake: <see cref="DeleteAllAsync"/> deletes every row.
+    /// Deletes the rows matching the conditions; empty conditions are refused, to protect from deleting the whole table by mistake: <see cref="DeleteAllAsync(CancellationToken)"/> deletes every row.
     /// The joins are not used: a crudder with joins refuses it, rather than deleting rows they would not select.
     /// </summary>
     /// <param name="where">The conditions on the table, at least one</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows deleted</returns>
     /// <exception cref="InvalidOperationException">Thrown when the conditions are empty, or the crudder has joins</exception>
-    public Task<int> DeleteWhereAsync(PredicateCollection where, CancellationToken cancellationToken = default) => DeleteRowsAsync(where, false, false, cancellationToken);
+    public Task<int> DeleteWhereAsync(PredicateCollection where, CancellationToken cancellationToken = default) => DeleteRowsAsync(where, false, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the rows matching the conditions as <see cref="DeleteWhereAsync"/> does, skipping the rows the database refuses to delete as <see cref="DeleteIgnoreAsync"/> does
+    /// Deletes the rows matching the conditions as <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="where">The conditions on the table, at least one</param>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the conditions are empty, or the crudder has joins</exception>
-    /// <exception cref="NotSupportedException">Thrown when the database has no DELETE that skips the rows it refuses (SQLite, PostgreSQL)</exception>
-    public Task<int> DeleteWhereIgnoreAsync(PredicateCollection where, CancellationToken cancellationToken = default) => DeleteRowsAsync(where, false, true, cancellationToken);
+    public Task<int> DeleteWhereAsync(PredicateCollection where, IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteRowsAsync(where, false, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Deletes every row of the table, with no conditions: unlike <see cref="DeleteWhereAsync"/>, which refuses empty conditions, this is the explicit way to empty the table.
+    /// Deletes every row of the table, with no conditions: unlike <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/>, which refuses empty conditions, this is the explicit way to empty the table.
     /// It is a DELETE, not a TRUNCATE: it fires the triggers and does not reset the auto-increment values. The joins are not used: a crudder with joins refuses it.
     /// </summary>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows deleted</returns>
     /// <exception cref="InvalidOperationException">Thrown when the crudder has joins</exception>
-    public Task<int> DeleteAllAsync(CancellationToken cancellationToken = default) => DeleteRowsAsync(new PredicateCollection(), true, false, cancellationToken);
+    public Task<int> DeleteAllAsync(CancellationToken cancellationToken = default) => DeleteRowsAsync(new PredicateCollection(), true, null, cancellationToken);
 
     /// <summary>
-    /// Deletes every row of the table as <see cref="DeleteAllAsync"/> does, skipping the rows the database refuses to delete as <see cref="DeleteIgnoreAsync"/> does
+    /// Deletes every row of the table as <see cref="DeleteAllAsync(CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
+    /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the crudder has joins</exception>
-    /// <exception cref="NotSupportedException">Thrown when the database has no DELETE that skips the rows it refuses (SQLite, PostgreSQL)</exception>
-    public Task<int> DeleteAllIgnoreAsync(CancellationToken cancellationToken = default) => DeleteRowsAsync(new PredicateCollection(), true, true, cancellationToken);
+    public Task<int> DeleteAllAsync(IStatementModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteRowsAsync(new PredicateCollection(), true, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the rows matching the conditions, or every row, for the delete methods without an entity
     /// </summary>
     /// <param name="where">The conditions on the table</param>
     /// <param name="isAllRows">Whether empty conditions mean every row</param>
-    /// <param name="isIgnore">Whether the rows the database refuses to delete are skipped</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tags</param>
     /// <returns>The number of rows deleted</returns>
     /// <exception cref="InvalidOperationException">Thrown when the crudder has joins, or the conditions are empty and every row is not meant</exception>
     /// <exception cref="NotSupportedException">Thrown with Ignore when the database has no DELETE that skips the rows it refuses</exception>
-    private Task<int> DeleteRowsAsync(PredicateCollection where, bool isAllRows, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private Task<int> DeleteRowsAsync(PredicateCollection where, bool isAllRows, IStatementModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         if (_joins.Count > 0) throw new InvalidOperationException($"{caller} does not use the joins: use a crudder without them");
         DeleteQuery deleteQuery = AddCallerTag(new DeleteQuery().From(Table).Where(where), caller);
         if (isAllRows) deleteQuery.WithoutWhere();
-        if (isIgnore) deleteQuery.Ignore();
+        deleteQuery.SetModifier(modifier);
         return Session.ExecuteAsync(deleteQuery, cancellationToken);
     }
 
@@ -929,15 +981,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <returns>The entities</returns>
     private Task<List<TEntity>> SelectRowsAsync(PredicateCollection where, bool distinct, long? limit, long? offset, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? orderBy, LockMode? lockMode, LockWait lockWait, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
-        SelectQuery selectQuery = CreateJoinedSelect(where).Select([.. Table.Columns.Cast<ISqlExpression>()]).Distinct(distinct).Limit(limit).Offset(offset);
-        foreach ((ISqlExpression column, SortDirection direction) in orderBy ?? [])
-        {
-            selectQuery.OrderBy(column, direction);
-        }
-        foreach (IColumnMap column in Table.PrimaryKey)
-        {
-            selectQuery.OrderBy(column);
-        }
+        SelectQuery selectQuery = CreateSelectQuery(where, distinct, limit, offset, orderBy, caller);
         if (lockMode != null)
         {
             //un lock di riga fuori da una transazione si rilascia subito: non protegge nulla, quindi lo rifiuto
@@ -945,7 +989,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             if (lockMode == LockMode.Update) selectQuery.ForUpdate(lockWait);
             else selectQuery.ForShare(lockWait);
         }
-        return ReadRowsAsync(AddCallerTag(selectQuery, caller), cancellationToken);
+        return ReadRowsAsync(selectQuery, cancellationToken);
     }
 
     /// <summary>
@@ -1031,10 +1075,29 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="query">The query</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The entities</returns>
-    private Task<List<TEntity>> ReadRowsAsync(IQuery query, CancellationToken cancellationToken)
+    internal Task<List<TEntity>> ReadRowsAsync(IQuery query, CancellationToken cancellationToken)
     {
         Func<DbDataReader, TEntity>? read = null;
         return Session.GetRowsAsync(query, reader => (read ??= CreateRowReader(reader))(reader), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the remaining rows of the current result of a reader as entities, with the function created by <see cref="CreateRowReader"/> on the first row
+    /// </summary>
+    /// <param name="reader">The reader, positioned before the first row of the result</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <returns>The entities</returns>
+    internal async Task<List<TEntity>> ReadRowsAsync(DbDataReader reader, CancellationToken cancellationToken)
+    {
+        List<TEntity> entities = [];
+        Func<DbDataReader, TEntity>? read = null;
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            //creo la funzione sulla prima riga, quando il lettore conosce le colonne del risultato
+            read ??= CreateRowReader(reader);
+            entities.Add(read(reader));
+        }
+        return entities;
     }
 
     /// <summary>

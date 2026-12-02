@@ -59,6 +59,12 @@ internal static class RelationMethods
             code.Append("    /// </summary>\n");
             code.Append("    /// <param name=\"entity\">The source entity containing the relationship values</param>\n");
             string returnsText = isMany ? "The distinct related entities" : "The related entity, or null when no row matches";
+            if (isMany)
+            {
+                code.Append("    /// <param name=\"where\">Narrows the related rows, with the conditions built on the table map of the related rows, or null for all of them</param>\n");
+                code.Append("    /// <param name=\"orderBy\">Sorts the related rows, with the columns of the table map of the related rows, before their primary key, or null for the primary key only</param>\n");
+                code.Append("    /// <param name=\"limit\">The maximum number of related rows, or null for all of them</param>\n");
+            }
             code.Append("    /// <param name=\"cancellationToken\">Cancels the operation</param>\n");
             code.Append($"    /// <returns>{returnsText}</returns>\n");
             if (!isMany)
@@ -66,7 +72,8 @@ internal static class RelationMethods
                 code.Append("    /// <exception cref=\"InvalidOperationException\">Thrown when a single-valued relation returns multiple rows</exception>\n");
             }
             string asyncPart = isMany ? "" : "async ";
-            code.Append($"    public {asyncPart}Task<{returnType}> {methodName}({names.Entity} entity, CancellationToken cancellationToken = default)\n");
+            string manyParameters = isMany ? $"Func<{nodeNames[^1].TableMap}, PredicateCollection>? where = null, Func<{nodeNames[^1].TableMap}, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>>? orderBy = null, long? limit = null, " : "";
+            code.Append($"    public {asyncPart}Task<{returnType}> {methodName}({names.Entity} entity, {manyParameters}CancellationToken cancellationToken = default)\n");
             code.Append("    {\n");
             code.Append("        ArgumentNullException.ThrowIfNull(entity);\n");
             string nullable = string.Join(" || ", path[0].Columns.Where(pair => table.Columns.Single(column => column.Name == pair[0]).IsNullable).Select(pair => $"entity.{names.Properties[pair[0]]} is null"));
@@ -92,10 +99,10 @@ internal static class RelationMethods
             if (path.Count == 1)
             {
                 //una chiave esterna diretta si legge con un filtro sulla sola tabella correlata, usando i valori dell'entità in memoria
-                code.Append("        PredicateCollection where = new();\n");
+                code.Append("        PredicateCollection relation = new();\n");
                 foreach (string[] pair in path[0].Columns)
                 {
-                    code.Append($"        where.AddComparison({parameters[0]}.{nodeNames[0].Properties[pair[1]]}.As<object?>(), Table.{names.Properties[pair[0]]}.GetDbValue(entity.{names.Properties[pair[0]]}));\n");
+                    code.Append($"        relation.AddComparison({parameters[0]}.{nodeNames[0].Properties[pair[1]]}.As<object?>(), Table.{names.Properties[pair[0]]}.GetDbValue(entity.{names.Properties[pair[0]]}));\n");
                 }
             }
             else
@@ -112,25 +119,37 @@ internal static class RelationMethods
                     }
                     code.Append($"        relatedQuery.InnerJoin({parameters[index]}, join{index + 1});\n");
                 }
-                code.Append("        PredicateCollection where = new();\n");
+                code.Append("        PredicateCollection relation = new();\n");
                 foreach (string key in table.PrimaryKey)
                 {
-                    code.Append($"        where.AddComparison(Table.{names.Properties[key]}.As<object?>(), Table.{names.Properties[key]}.GetDbValue(entity.{names.Properties[key]}));\n");
+                    code.Append($"        relation.AddComparison(Table.{names.Properties[key]}.As<object?>(), Table.{names.Properties[key]}.GetDbValue(entity.{names.Properties[key]}));\n");
                 }
-                code.Append("        relatedQuery.Where(where);\n");
+                if (isMany)
+                {
+                    code.Append($"        if (where != null)\n        {{\n            relation.AddNested(where({parameters[^1]}));\n        }}\n");
+                }
+                code.Append("        relatedQuery.Where(relation);\n");
+                if (isMany)
+                {
+                    code.Append($"        foreach ((ISqlExpression column, SortDirection direction) in orderBy?.Invoke({parameters[^1]}) ?? [])\n        {{\n            relatedQuery.OrderBy(column, direction);\n        }}\n");
+                }
                 foreach (string key in target.PrimaryKey)
                 {
                     code.Append($"        relatedQuery.OrderBy({parameters[^1]}.{targetNames.Properties[key]});\n");
                 }
             }
+            if (isMany && path.Count == 1)
+            {
+                code.Append("        if (where != null)\n        {\n            relation.AddNested(where(relatedTable));\n        }\n");
+            }
             //verifico che una relazione dichiarata singola non nasconda risultati multipli
             if (isMany)
             {
-                code.Append(path.Count == 1 ? "        return related.SelectWhereAsync(where, cancellationToken: cancellationToken);\n" : "        return related.SelectQueryAsync(relatedQuery, cancellationToken);\n");
+                code.Append(path.Count == 1 ? "        return related.SelectWhereAsync(relation, limit: limit, orderBy: orderBy?.Invoke(relatedTable), cancellationToken: cancellationToken);\n" : "        return related.SelectQueryAsync(relatedQuery.Limit(limit), cancellationToken);\n");
             }
             else
             {
-                code.Append(path.Count == 1 ? $"        List<{targetNames.Entity}> rows = await related.SelectWhereAsync(where, limit: 2, cancellationToken: cancellationToken);\n" : $"        List<{targetNames.Entity}> rows = await related.SelectQueryAsync(relatedQuery.Limit(2), cancellationToken);\n");
+                code.Append(path.Count == 1 ? $"        List<{targetNames.Entity}> rows = await related.SelectWhereAsync(relation, limit: 2, cancellationToken: cancellationToken);\n" : $"        List<{targetNames.Entity}> rows = await related.SelectQueryAsync(relatedQuery.Limit(2), cancellationToken);\n");
                 code.Append("        if (rows.Count > 1)\n");
                 code.Append("        {\n");
                 code.Append("            throw new InvalidOperationException(\"A single-valued relation returned multiple rows\");\n");
@@ -139,6 +158,49 @@ internal static class RelationMethods
             }
             code.Append("    }\n");
             methods.Add(code.ToString());
+            //con una relazione uno-a-molti su una colonna sola, non enumerazione, genero anche la lettura per più entità, con una query ogni 1000 valori
+            if (path.Count == 1 && path[0].Cardinality == RelationCardinality.OneToMany && path[0].Columns.Count == 1)
+            {
+                string[] linkPair = path[0].Columns[0];
+                ColumnSchema sourceColumn = table.Columns.Single(column => column.Name == linkPair[0]);
+                ColumnSchema relatedColumn = target.Columns.Single(column => column.Name == linkPair[1]);
+                if (sourceColumn.EnumValues.Count == 0 && relatedColumn.EnumValues.Count == 0)
+                {
+                    string relatedProperty = targetNames.Properties[linkPair[1]];
+                    string keyType = CSharpTypes.GetName(relatedColumn.ClrType) + (relatedColumn.IsNullable ? "?" : "");
+                    string sourceFilter = sourceColumn.IsNullable ? $".Where(entity => entity.{names.Properties[linkPair[0]]} is not null)" : "";
+                    StringBuilder pluralCode = new("\n");
+                    pluralCode.Append("    /// <summary>\n");
+                    pluralCode.Append($"    /// Reads the related rows of <c>{SecurityElement.Escape(target.Name).ReplaceLineEndings(" ")}</c> of many entities, with one query for each chunk of distinct values that fits half of the parameters a command can take\n");
+                    pluralCode.Append("    /// </summary>\n");
+                    pluralCode.Append("    /// <param name=\"entities\">The source entities containing the relationship values</param>\n");
+                    pluralCode.Append("    /// <param name=\"where\">Narrows the related rows, with the conditions built on the table map of the related rows, or null for all of them</param>\n");
+                    pluralCode.Append("    /// <param name=\"orderBy\">Sorts the related rows of each entity, with the columns of the table map of the related rows, before their primary key, or null for the primary key only</param>\n");
+                    pluralCode.Append("    /// <param name=\"cancellationToken\">Cancels the operation</param>\n");
+                    pluralCode.Append("    /// <returns>The related entities grouped by the value of the relationship column; an entity without related rows has an empty group</returns>\n");
+                    pluralCode.Append($"    public async Task<ILookup<{keyType}, {targetNames.Entity}>> {methodName}(IEnumerable<{names.Entity}> entities, Func<{targetNames.TableMap}, PredicateCollection>? where = null, Func<{targetNames.TableMap}, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>>? orderBy = null, CancellationToken cancellationToken = default)\n");
+                    pluralCode.Append("    {\n");
+                    pluralCode.Append("        ArgumentNullException.ThrowIfNull(entities);\n");
+                    pluralCode.Append($"        List<{names.Entity}> sources = [.. entities];\n");
+                    pluralCode.Append("        if (sources.Exists(entity => entity is null))\n        {\n            throw new ArgumentException(\"The entities contain a null element\", nameof(entities));\n        }\n");
+                    pluralCode.Append($"        {targetNames.TableMap} relatedTable = TableMapFactory.CreateRelated<{targetNames.TableMap}>(Table, \"related1\");\n");
+                    pluralCode.Append($"        {targetNames.Crudder} related = new CrudderFactory(Session, TableMapFactory, Hooks).Create<{targetNames.Crudder}, {targetNames.TableMap}>(relatedTable);\n");
+                    pluralCode.Append($"        List<object?> values = [.. sources{sourceFilter}.Select(entity => Table.{names.Properties[linkPair[0]]}.GetDbValue(entity.{names.Properties[linkPair[0]]})).Distinct()];\n");
+                    pluralCode.Append("        IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? sorting = orderBy?.Invoke(relatedTable);\n");
+                    pluralCode.Append($"        List<{targetNames.Entity}> rows = [];\n");
+                    pluralCode.Append("        int chunkSize = Math.Max(1, Session.Dialect.MaxParameterCount / 2);\n");
+                    pluralCode.Append("        for (int start = 0; start < values.Count; start += chunkSize)\n");
+                    pluralCode.Append("        {\n");
+                    pluralCode.Append("            PredicateCollection relation = new();\n");
+                    pluralCode.Append($"            relation.AddComparison(relatedTable.{relatedProperty}.As<object?>(), values.GetRange(start, Math.Min(chunkSize, values.Count - start)), Operator.In);\n");
+                    pluralCode.Append("            if (where != null)\n            {\n                relation.AddNested(where(relatedTable));\n            }\n");
+                    pluralCode.Append("            rows.AddRange(await related.SelectWhereAsync(relation, orderBy: sorting, cancellationToken: cancellationToken));\n");
+                    pluralCode.Append("        }\n");
+                    pluralCode.Append($"        return rows.ToLookup(row => row.{relatedProperty});\n");
+                    pluralCode.Append("    }\n");
+                    methods.Add(pluralCode.ToString());
+                }
+            }
         }
         return methods;
     }

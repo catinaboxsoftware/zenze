@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>The crudder extensions of Zenze for MySQL and MariaDB: update and delete that skip the refused rows (IGNORE)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Zenze.Orm\Zenze.Orm.csproj" />
+    <ProjectReference Include="..\..\Providers\Zenze.Providers.MySql\Zenze.Providers.MySql.csproj" />
+  </ItemGroup>
+
+</Project>

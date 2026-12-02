@@ -43,7 +43,9 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using QuerySession session = new(dataSource, MySqlDialect.Instance);
         await session.ExecuteAsync("DROP TABLE IF EXISTS template");
         await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        await IgnoreScenario.RunAsync(session, true, true);
+        await IgnoreScenario.RunAsync(session, MySqlIgnore.Instance, MySqlIgnore.Instance);
+        await session.ExecuteAsync("DELETE FROM template");
+        await OrmExtensionsScenario.RunMySqlAsync(session);
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 using Zenze.Queries.Tables;
@@ -138,12 +138,11 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="joinType">The type of join</param>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, PredicateCollection joinPredicate, IndexHint? indexHint = null)
+    public TQuery Join(JoinType joinType, ITableMap table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
-        Joins.Add(new Join { JoinType = joinType, Table = WithHints(MappedTable(table2), indexHint), Condition = joinPredicate });
+        Joins.Add(new Join { JoinType = joinType, Table = MappedTable(table2), Condition = joinPredicate });
         return Self;
     }
 
@@ -154,9 +153,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, string column1, string column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2), indexHint);
+    public TQuery Join(JoinType joinType, ITableMap table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -165,9 +163,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2), indexHint);
+    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -176,9 +173,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2), indexHint);
+    public TQuery Join(JoinType joinType, ITableMap table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -187,9 +183,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2), indexHint);
+    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on the given condition
@@ -197,12 +192,11 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="joinType">The type of join</param>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, PredicateCollection joinPredicate, IndexHint? indexHint = null)
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
-        Joins.Add(new Join { JoinType = joinType, Table = WithHints(NamedTable(table2), indexHint), Condition = joinPredicate });
+        Joins.Add(new Join { JoinType = joinType, Table = NamedTable(table2), Condition = joinPredicate });
         return Self;
     }
 
@@ -213,9 +207,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, string column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2), indexHint);
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -224,9 +217,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2), indexHint);
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, ISqlExpression column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -235,9 +227,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2), indexHint);
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -246,18 +237,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2), indexHint);
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a INNER JOIN on the given condition
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, joinPredicate, indexHint);
+    public TQuery InnerJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Inner, table2, joinPredicate);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -265,9 +254,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -275,9 +263,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -285,9 +272,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -295,18 +281,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on the given condition
     /// </summary>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, joinPredicate, indexHint);
+    public TQuery InnerJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate) => Join(JoinType.Inner, table2, joinPredicate);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -314,9 +298,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin((string TableName, string? TableAlias) table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin((string TableName, string? TableAlias) table2, string column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -324,9 +307,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -334,9 +316,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -344,18 +325,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Inner, table2, column1, column2, indexHint);
+    public TQuery InnerJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on the given condition
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Left, table2, joinPredicate, indexHint);
+    public TQuery LeftJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Left, table2, joinPredicate);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -363,9 +342,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -373,9 +351,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -383,9 +360,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -393,18 +369,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on the given condition
     /// </summary>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Left, table2, joinPredicate, indexHint);
+    public TQuery LeftJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate) => Join(JoinType.Left, table2, joinPredicate);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -412,9 +386,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin((string TableName, string? TableAlias) table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin((string TableName, string? TableAlias) table2, string column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -422,9 +395,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -432,9 +404,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -442,18 +413,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Left, table2, column1, column2, indexHint);
+    public TQuery LeftJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on the given condition
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Right, table2, joinPredicate, indexHint);
+    public TQuery RightJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Right, table2, joinPredicate);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -461,9 +430,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -471,9 +439,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -481,9 +448,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -491,18 +457,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on the given condition
     /// </summary>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Right, table2, joinPredicate, indexHint);
+    public TQuery RightJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate) => Join(JoinType.Right, table2, joinPredicate);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -510,9 +474,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin((string TableName, string? TableAlias) table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin((string TableName, string? TableAlias) table2, string column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -520,9 +483,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -530,9 +492,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -540,18 +501,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Right, table2, column1, column2, indexHint);
+    public TQuery RightJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on the given condition
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Full, table2, joinPredicate, indexHint);
+    public TQuery FullJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Full, table2, joinPredicate);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -559,9 +518,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -569,9 +527,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -579,9 +536,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -589,18 +545,16 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on the given condition
     /// </summary>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate, IndexHint? indexHint = null) => Join(JoinType.Full, table2, joinPredicate, indexHint);
+    public TQuery FullJoin((string TableName, string? TableAlias) table2, PredicateCollection joinPredicate) => Join(JoinType.Full, table2, joinPredicate);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -608,9 +562,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin((string TableName, string? TableAlias) table2, string column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin((string TableName, string? TableAlias) table2, string column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -618,9 +571,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -628,9 +580,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin((string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -638,9 +589,8 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The table to join, with its optional alias</param>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
-    /// <param name="indexHint">The index hints of the joined table (e.g. <c>IndexHint.Force("idx_user_id")</c>), or null for none, written right after it</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2, IndexHint? indexHint = null) => Join(JoinType.Full, table2, column1, column2, indexHint);
+    public TQuery FullJoin((string TableName, string? TableAlias) table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a JOIN of the given type with a subquery on the given condition
@@ -873,15 +823,39 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     public TQuery FullJoin((IQuery Query, string Alias) table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
-    /// Sets the index hints of a table
+    /// Adds a hint to a mapped table of the query, written right after the table (e.g. <c>AddTableHint(users, IndexHint.Force("idx_email"))</c> with Zenze.Providers.MySql)
     /// </summary>
-    /// <param name="table">The table</param>
-    /// <param name="indexHint">The index hints, or null for none</param>
-    /// <returns>The same table</returns>
-    private protected static Table WithHints(Table table, IndexHint? indexHint)
+    /// <param name="table">The mapped table, in the FROM clause or in a JOIN of the query</param>
+    /// <param name="hint">The hint, which the database of the query must support</param>
+    /// <returns>The updated query</returns>
+    /// <exception cref="ArgumentNullException">Thrown when the table or the hint is null</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the table is not in the query</exception>
+    public TQuery AddTableHint(ITableMap table, ITableHint hint)
     {
-        table.IndexHint = indexHint;
-        return table;
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(hint);
+        Table target = Tables.Concat(Joins.Select(join => join.Table)).FirstOrDefault(candidate => ReferenceEquals(candidate?.TableMap, table)) ?? throw new InvalidOperationException("The table is not in the query: add it with From or a JOIN before its hint");
+        target.Hint = hint;
+        return Self;
+    }
+
+    /// <summary>
+    /// Adds a hint to a table of the query given by its alias, or by its name when it has no alias, written right after the table
+    /// </summary>
+    /// <param name="tableAlias">The alias of the table, or its name when it has none, in the FROM clause or in a JOIN of the query</param>
+    /// <param name="hint">The hint, which the database of the query must support</param>
+    /// <returns>The updated query</returns>
+    /// <exception cref="ArgumentException">Thrown when the alias is empty</exception>
+    /// <exception cref="ArgumentNullException">Thrown when the hint is null</exception>
+    /// <exception cref="InvalidOperationException">Thrown when no table or more than one has that alias</exception>
+    public TQuery AddTableHint(string tableAlias, ITableHint hint)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tableAlias);
+        ArgumentNullException.ThrowIfNull(hint);
+        Table[] matches = [.. Tables.Concat(Joins.Select(join => join.Table)).Where(candidate => candidate != null && (candidate.TableMap?.Alias ?? candidate.Alias ?? candidate.TableName ?? candidate.TableMap?.Name) == tableAlias)];
+        Table target = matches.Length == 1 ? matches[0] : throw new InvalidOperationException($"{(matches.Length == 0 ? "No table" : "More than one table")} with alias or name '{tableAlias}' in the query");
+        target.Hint = hint;
+        return Self;
     }
 
     /// <summary>
@@ -922,11 +896,10 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// (e.g. orders by every day of a calendar)
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
-    /// <param name="indexHint">The index hints of the joined table, or null for none</param>
     /// <returns>The updated query</returns>
-    public TQuery CrossJoin(ITableMap table2, IndexHint? indexHint = null)
+    public TQuery CrossJoin(ITableMap table2)
     {
-        Joins.Add(new Join { JoinType = JoinType.Cross, Table = WithHints(MappedTable(table2), indexHint) });
+        Joins.Add(new Join { JoinType = JoinType.Cross, Table = MappedTable(table2) });
         return Self;
     }
 
@@ -934,11 +907,10 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// Adds a CROSS JOIN: every row of the previous tables combined with every row of the joined table, without a condition
     /// </summary>
     /// <param name="table2">The table to join and its optional alias</param>
-    /// <param name="indexHint">The index hints of the joined table, or null for none</param>
     /// <returns>The updated query</returns>
-    public TQuery CrossJoin((string TableName, string? TableAlias) table2, IndexHint? indexHint = null)
+    public TQuery CrossJoin((string TableName, string? TableAlias) table2)
     {
-        Joins.Add(new Join { JoinType = JoinType.Cross, Table = WithHints(NamedTable(table2), indexHint) });
+        Joins.Add(new Join { JoinType = JoinType.Cross, Table = NamedTable(table2) });
         return Self;
     }
 

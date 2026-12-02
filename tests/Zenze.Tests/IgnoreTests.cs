@@ -33,23 +33,23 @@ public sealed class IgnoreTests
     }
 
     /// <summary>
-    /// The UPDATE that skips the refused rows is written on MySQL, MariaDB and SQLite, and refused on PostgreSQL.
+    /// The UPDATE that skips the refused rows is written with the modifier of the provider: IGNORE on MySQL and MariaDB, OR IGNORE on SQLite.
     /// </summary>
     [Fact]
-    public void WritesTheUpdateOrRefusesIt()
+    public void WritesTheUpdateWithTheModifierOfTheProvider()
     {
-        UpdateQuery Create() => new UpdateQuery().Update("users").Set("email", "b").Where(w => w.AddComparison("id", 1)).Ignore();
-        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().GetQuery(MySqlDialect.Instance).query);
-        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().GetQuery(MariaDbDialect.Instance).query);
-        Assert.Equal("UPDATE OR IGNORE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", Create().GetQuery(SqliteDialect.Instance).query);
-        Assert.Throws<NotSupportedException>(() => Create().GetQuery(PostgreSqlDialect.Instance));
+        UpdateQuery Create() => new UpdateQuery().Update("users").Set("email", "b").Where(w => w.AddComparison("id", 1));
+        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", MySqlIgnoreExtensions.Ignore(Create()).GetQuery(MySqlDialect.Instance).query);
+        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().SetModifier(MySqlIgnore.Instance).GetQuery(MariaDbDialect.Instance).query);
+        Assert.Equal("UPDATE OR IGNORE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", SqliteIgnoreExtensions.Ignore(Create()).GetQuery(SqliteDialect.Instance).query);
+        Assert.Equal("UPDATE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", Create().GetQuery(PostgreSqlDialect.Instance).query);
     }
 
     /// <summary>
-    /// The DELETE that skips the refused rows is written on MySQL and MariaDB, after the optimizer hints and before the target of a DELETE with joins, and refused on SQLite and PostgreSQL.
+    /// The DELETE that skips the refused rows is written with the modifier of MySQL and MariaDB, after the optimizer hints and before the target of a DELETE with joins.
     /// </summary>
     [Fact]
-    public void WritesTheDeleteOrRefusesIt()
+    public void WritesTheDeleteWithTheModifierOfMySql()
     {
         DeleteQuery Create() => new DeleteQuery().From("users").Where(w => w.AddComparison("id", 1)).Ignore();
         Assert.Equal("DELETE IGNORE FROM `users` WHERE `id` = @p0", Create().GetQuery(MySqlDialect.Instance).query);
@@ -57,7 +57,5 @@ public sealed class IgnoreTests
         Assert.Equal("DELETE /*+ MAX_EXECUTION_TIME(1000) */ IGNORE FROM `users` WHERE `id` = @p0", Create().AddHint(OptimizerHint.MaxExecutionTime(1000)).GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("DELETE IGNORE FROM `users`", new DeleteQuery().From("users").WithoutWhere().Ignore().GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("DELETE IGNORE `o` FROM `orders` AS `o` INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id` WHERE `u`.`country` = @p0", new DeleteQuery().From("orders", "o").InnerJoin(("users", "u"), "id", "o.user_id").Where(w => w.AddComparison("u.country", "FR")).Ignore().GetQuery(MySqlDialect.Instance).query);
-        Assert.Throws<NotSupportedException>(() => Create().GetQuery(SqliteDialect.Instance));
-        Assert.Throws<NotSupportedException>(() => Create().GetQuery(PostgreSqlDialect.Instance));
     }
 }

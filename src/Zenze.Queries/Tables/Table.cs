@@ -1,5 +1,4 @@
 using System;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Queries.Tables;
@@ -30,9 +29,9 @@ internal class Table : IQueryStub
     /// </summary>
     public IQuery? NestedQuery { get; set; }
     /// <summary>
-    /// Gets or sets the index hints of the table, written by the SQL dialect after the table name and alias, or null for none
+    /// Gets or sets the hint of the table, written after the table name and alias, or null for none
     /// </summary>
-    public IndexHint? IndexHint { get; set; }
+    public ITableHint? Hint { get; set; }
     /// <inheritdoc/>
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)
     {
@@ -62,6 +61,6 @@ internal class Table : IQueryStub
 
         if (!String.IsNullOrEmpty(Alias)) ctx.Sql.Append(" AS ").Append(ctx.Dialect.WrapAlias(Alias));
 
-        if (IndexHint != null) ctx.Dialect.AppendIndexHints(ctx, IndexHint.Clauses);
+        Hint?.Append(ctx);
     }
 }

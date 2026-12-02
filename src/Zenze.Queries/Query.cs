@@ -1,5 +1,4 @@
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Queries;
@@ -51,32 +50,28 @@ public static class Query
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
     /// <param name="alias">The alias, or null for none</param>
-    /// <param name="indexHint">The index hint of the table, or null for none</param>
     /// <returns>The new query</returns>
-    public static UpdateQuery Update(string tableName, string? alias = null, IndexHint? indexHint = null) => new UpdateQuery().Update(tableName, alias, indexHint);
+    public static UpdateQuery Update(string tableName, string? alias = null) => new UpdateQuery().Update(tableName, alias);
 
     /// <summary>
     /// Starts an UPDATE of a mapped table, with its alias and schema
     /// </summary>
     /// <param name="table">The mapped table</param>
-    /// <param name="indexHint">The index hint of the table, or null for none</param>
     /// <returns>The new query</returns>
-    public static UpdateQuery Update(ITableMap table, IndexHint? indexHint = null) => new UpdateQuery().Update(table, indexHint);
+    public static UpdateQuery Update(ITableMap table) => new UpdateQuery().Update(table);
 
     /// <summary>
     /// Starts a DELETE from a table
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
     /// <param name="alias">The alias, or null for none</param>
-    /// <param name="indexHint">The index hint of the table, or null for none; allowed only in a DELETE with joins</param>
     /// <returns>The new query</returns>
-    public static DeleteQuery DeleteFrom(string tableName, string? alias = null, IndexHint? indexHint = null) => new DeleteQuery().From(tableName, alias, indexHint);
+    public static DeleteQuery DeleteFrom(string tableName, string? alias = null) => new DeleteQuery().From(tableName, alias);
 
     /// <summary>
     /// Starts a DELETE from a mapped table, with its alias and schema
     /// </summary>
     /// <param name="table">The mapped table</param>
-    /// <param name="indexHint">The index hint of the table, or null for none; allowed only in a DELETE with joins</param>
     /// <returns>The new query</returns>
-    public static DeleteQuery DeleteFrom(ITableMap table, IndexHint? indexHint = null) => new DeleteQuery().From(table, indexHint);
+    public static DeleteQuery DeleteFrom(ITableMap table) => new DeleteQuery().From(table);
 }

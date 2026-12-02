@@ -4,7 +4,6 @@ using Xunit;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Queries.Expressions.SqlWindow;
 using static Zenze.Tests.Support.Sql;
@@ -24,8 +23,9 @@ public sealed class CountCloneHintTests
     {
         var query = new SelectQuery().AddTag("list")
             .Select("o.id").Select(Upper("u.name").As("n"), RowNumberOver(OrderBy("o.id")).As("rn"))
-            .From("orders", "o", IndexHint.Force("idx_status"))
+            .From("orders", "o")
             .InnerJoin(("users", "u"), "id", "o.user_id")
+            .AddTableHint("o", IndexHint.Force("idx_status"))
             .OrderBy("o.created_at", SortDirection.Descending).Limit(20).Offset(40).ForUpdate();
         query.GetWhere().AddComparison("o.status", "paid");
         Assert.Equal("/* list */ SELECT COUNT(*) AS `total` FROM `orders` AS `o` FORCE INDEX (`idx_status`) INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id` WHERE `o`.`status` = @p0",

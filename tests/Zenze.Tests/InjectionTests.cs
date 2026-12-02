@@ -8,7 +8,6 @@ using Zenze.Providers.Sqlite;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
-using Zenze.Queries.Indexes;
 using Zenze.Queries.Predicates;
 using Zenze.Tests.Support;
 
@@ -144,7 +143,7 @@ public sealed class InjectionTests
     {
         TestTableMap users = new("users", "u");
         Assert.Equal("/*+ INDEX(`u` `i``; DROP TABLE users; --`) */", Sql.GetMySql(new SelectQuery().Select("a").From("t").AddHint(OptimizerHint.Index(users, "i`; DROP TABLE users; --")))["SELECT ".Length..].Split(" `a`")[0]);
-        Assert.Equal("SELECT * FROM `t` FORCE INDEX (`i``; DROP TABLE users; --`)", Sql.GetMySql(new SelectQuery().From("t", null, IndexHint.Force("i`; DROP TABLE users; --"))));
+        Assert.Equal("SELECT * FROM `t` FORCE INDEX (`i``; DROP TABLE users; --`)", Sql.GetMySql(new SelectQuery().From("t").AddTableHint("t", IndexHint.Force("i`; DROP TABLE users; --"))));
     }
 
     /// <summary>
