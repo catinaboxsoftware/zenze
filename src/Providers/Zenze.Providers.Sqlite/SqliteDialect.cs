@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Zenze.Ado;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
@@ -25,6 +26,9 @@ public sealed class SqliteDialect : SqlDialectBase
     /// Gets a shared instance of the dialect
     /// </summary>
     public static SqliteDialect Instance { get; } = new();
+
+    /// <inheritdoc />
+    public override DatabaseProvider Provider => DatabaseProvider.Sqlite;
 
     /// <inheritdoc />
     protected override string QuoteIdentifier(string identifier) => $"\"{identifier.Replace("\"", "\"\"")}\"";
@@ -107,7 +111,30 @@ public sealed class SqliteDialect : SqlDialectBase
     };
 
     /// <inheritdoc />
-    /// <remarks>SQLite writes the length as <c>LENGTH</c> and the substring as <c>SUBSTR(text, start, length)</c>; CONCAT is written with <c>||</c>; GROUPING() is refused, since SQLite has no ROLLUP</remarks>
+    protected override string GetCastTypeName(SqlDataType type) => type switch
+    {
+        SqlDataType.Text => "TEXT",
+        SqlDataType.Integer => "INTEGER",
+        SqlDataType.Decimal => "NUMERIC",
+        _ => base.GetCastTypeName(type)
+    };
+
+    /// <inheritdoc />
+    /// <remarks>SQLite has no date types: dates and timestamps are written with <c>date(x)</c> and <c>datetime(x)</c>, which give the text format of the database</remarks>
+    public override void AppendCast(QueryBuildContext ctx, ISqlExpression expression, SqlDataType type)
+    {
+        if (type is SqlDataType.Date or SqlDataType.DateTime)
+        {
+            ctx.Sql.Append(type == SqlDataType.Date ? "date(" : "datetime(");
+            expression.AppendQueryStub(ctx);
+            ctx.Sql.Append(')');
+            return;
+        }
+        base.AppendCast(ctx, expression, type);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>SQLite writes the parts of a date as <c>CAST(strftime('%Y', x) AS INTEGER)</c>; it writes the length as <c>LENGTH</c> and the substring as <c>SUBSTR(text, start, length)</c>; CONCAT is written with <c>||</c>; GROUPING() is refused, since SQLite has no ROLLUP</remarks>
     public override bool AppendFunction(QueryBuildContext ctx, FunctionExpression function)
     {
         IReadOnlyList<ISqlExpression> args = function.Arguments;
@@ -118,6 +145,21 @@ public sealed class SqliteDialect : SqlDialectBase
                 return true;
             case SqlFunctionNames.SUBSTRING:
                 FunctionExpression.AppendCall(ctx, "SUBSTR", args);
+                return true;
+            case SqlFunctionNames.YEAR or SqlFunctionNames.MONTH or SqlFunctionNames.DAY or SqlFunctionNames.HOUR or SqlFunctionNames.MINUTE or SqlFunctionNames.SECOND when args.Count == 1:
+                //leggo la parte con strftime, che restituisce testo, e la converto in intero
+                string format = function.Name.ToUpperInvariant() switch
+                {
+                    SqlFunctionNames.YEAR => "%Y",
+                    SqlFunctionNames.MONTH => "%m",
+                    SqlFunctionNames.DAY => "%d",
+                    SqlFunctionNames.HOUR => "%H",
+                    SqlFunctionNames.MINUTE => "%M",
+                    _ => "%S"
+                };
+                ctx.Sql.Append("CAST(strftime('").Append(format).Append("', ");
+                args[0].AppendQueryStub(ctx);
+                ctx.Sql.Append(") AS INTEGER)");
                 return true;
             case SqlFunctionNames.GROUPING:
                 throw new NotSupportedException("SQLite does not support GROUPING()");

@@ -30,6 +30,17 @@ namespace Zenze.IntegrationTests;
 public sealed class MariaDbTests(MariaDbFixture db)
 {
     /// <summary>
+    /// Gives the same results as the other databases for the parts of a date, the casts to portable types and the LIKE ignoring case
+    /// </summary>
+    [Fact]
+    public async Task RunsPortableFunctions()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await using QuerySession session = new(source, MariaDbDialect.Instance);
+        await PortableFunctionsScenario.RunAsync(session, "DATETIME");
+    }
+
+    /// <summary>
     /// Writes generated entities with assigned composite keys and no database value effects
     /// </summary>
     [Fact]

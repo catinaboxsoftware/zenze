@@ -46,6 +46,11 @@ public sealed class QuerySession : IDbSession
     /// </summary>
     public SqlDialectBase Dialect { get; }
 
+    /// <summary>
+    /// Gets the database of the session, as the dialect says it
+    /// </summary>
+    public DatabaseProvider Provider => Dialect.Provider;
+
     /// <inheritdoc />
     public DbTransaction? CurrentTransaction => Session.CurrentTransaction;
 

@@ -35,6 +35,17 @@ namespace Zenze.IntegrationTests;
 public sealed class SqliteTests : IDisposable
 {
     /// <summary>
+    /// Gives the same results as the other databases for the parts of a date, the casts to portable types and the LIKE ignoring case
+    /// </summary>
+    [Fact]
+    public async Task RunsPortableFunctions()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await PortableFunctionsScenario.RunAsync(session, "DATETIME");
+    }
+
+    /// <summary>
     /// Writes generated entities with assigned composite keys and no database value effects
     /// </summary>
     [Fact]

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Zenze.Ado;
 using Zenze.Queries.Expressions;
 
 namespace Zenze.Queries.Dialects;
@@ -16,6 +17,11 @@ namespace Zenze.Queries.Dialects;
 /// </summary>
 public abstract class SqlDialectBase
 {
+    /// <summary>
+    /// Gets the database the dialect writes SQL for; <see cref="DatabaseProvider.Other"/> for the standard dialect and for those of other packages that do not override it
+    /// </summary>
+    public virtual DatabaseProvider Provider => DatabaseProvider.Other;
+
     /// <summary>
     /// Quotes a single, unqualified identifier (e.g. "name" becomes "\"name\"" in ANSI SQL)
     /// </summary>
@@ -372,6 +378,34 @@ public abstract class SqlDialectBase
     }) + (all ? " ALL" : "");
 
     /// <summary>
+    /// Gets the name the database gives to a portable type in <c>CAST(x AS type)</c>: the standard names are those of PostgreSQL
+    /// </summary>
+    /// <param name="type">The portable type</param>
+    /// <returns>The type name</returns>
+    protected virtual string GetCastTypeName(SqlDataType type) => type switch
+    {
+        SqlDataType.Text => "text",
+        SqlDataType.Integer => "bigint",
+        SqlDataType.Decimal => "numeric",
+        SqlDataType.Date => "date",
+        SqlDataType.DateTime => "timestamp",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Invalid type")
+    };
+
+    /// <summary>
+    /// Writes the conversion of an expression to a portable type, as <c>CAST(x AS type)</c> with the name of <see cref="GetCastTypeName"/>
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <param name="expression">The expression to convert</param>
+    /// <param name="type">The portable target type</param>
+    public virtual void AppendCast(QueryBuildContext ctx, ISqlExpression expression, SqlDataType type)
+    {
+        ctx.Sql.Append("CAST(");
+        expression.AppendQueryStub(ctx);
+        ctx.Sql.Append(" AS ").Append(GetCastTypeName(type)).Append(')');
+    }
+
+    /// <summary>
     /// Writes a function in the syntax of the database, when it differs from the standard form <c>NAME(arg1, arg2, ...)</c>
     /// (e.g. <see cref="SqlFunctionNames.CONCAT"/> as <c>a || b</c> or <c>CONCAT(a, b)</c>).
     /// The function name is compared ignoring case.
@@ -381,6 +415,7 @@ public abstract class SqlDialectBase
     /// <returns>True if the dialect wrote the function, false to write it in the standard form</returns>
     /// <remarks>Standard SQL syntax:
     /// <list type="bullet">
+    /// <item><see cref="SqlFunctionNames.YEAR"/>, <see cref="SqlFunctionNames.MONTH"/>, <see cref="SqlFunctionNames.DAY"/>, <see cref="SqlFunctionNames.HOUR"/>, <see cref="SqlFunctionNames.MINUTE"/>, <see cref="SqlFunctionNames.SECOND"/>: <c>CAST(EXTRACT(YEAR FROM x) AS integer)</c></item>
     /// <item><see cref="SqlFunctionNames.CONCAT"/>: <c>(a || b || ...)</c></item>
     /// <item><see cref="SqlFunctionNames.LENGTH"/>: <c>CHAR_LENGTH(x)</c></item>
     /// <item><see cref="SqlFunctionNames.SUBSTRING"/>: <c>SUBSTRING(x FROM start [FOR length])</c></item>
@@ -415,6 +450,13 @@ public abstract class SqlDialectBase
                     args[2].AppendQueryStub(ctx);
                 }
                 ctx.Sql.Append(')');
+                return true;
+            case SqlFunctionNames.YEAR or SqlFunctionNames.MONTH or SqlFunctionNames.DAY or SqlFunctionNames.HOUR or SqlFunctionNames.MINUTE or SqlFunctionNames.SECOND when args.Count == 1:
+                //scrivo la parte con EXTRACT, che restituisce un numerico: per i secondi tolgo la frazione prima di convertire
+                string part = function.Name.ToUpperInvariant();
+                ctx.Sql.Append(part == SqlFunctionNames.SECOND ? "CAST(FLOOR(EXTRACT(" : "CAST(EXTRACT(").Append(part).Append(" FROM ");
+                args[0].AppendQueryStub(ctx);
+                ctx.Sql.Append(part == SqlFunctionNames.SECOND ? ")) AS integer)" : ") AS integer)");
                 return true;
             case SqlFunctionNames.CURRENT_TIMESTAMP or SqlFunctionNames.CURRENT_DATE when args.Count == 0:
                 ctx.Sql.Append(function.Name.ToUpperInvariant());

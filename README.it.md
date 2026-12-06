@@ -299,7 +299,7 @@ public partial class User
 - **Valori originali.** Dopo una lettura o una scrittura, il setter conserva il valore precedente alla prima modifica; gli hook ricevono il valore vecchio e quello nuovo.
 - **Colonne generate** (`AS (...)`): hanno un setter internal; solo il crudder le imposta, con il valore letto dal database.
 - **Colonne ENUM**: diventano un'enumerazione in `UserEnums`, nel namespace `Enums` (ad esempio `UserEnums.Status.Active`), con la conversione da e verso il testo salvato nel database.
-- **Tipi**: `tinyint(1)` è `bool`, gli interi unsigned sono tipi unsigned, `date` è `DateOnly`, `uuid` è `Guid`; un `char(36)` o `binary(16)` di MySQL o MariaDB è un `Guid` come dice `--guid-policy` (per default solo se indicato con `--guid`).
+- **Tipi**: `tinyint(1)` è `bool`, gli interi unsigned sono tipi unsigned (PostgreSQL non li ha: dopo una migrazione una colonna `INT UNSIGNED` diventa `integer` o `bigint`, e lo scaffold del nuovo database genera `int` o `long`), `date` è `DateOnly`, `uuid` è `Guid`; un `char(36)` o `binary(16)` di MySQL o MariaDB è un `Guid` come dice `--guid-policy` (per default solo se indicato con `--guid`).
 
 ### La TableMap
 
@@ -1261,7 +1261,7 @@ UpdateQuery closeQuery = Query
 int closed = await session.ExecuteAsync(closeQuery);
 ```
 
-La sessione legge una query anche con `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` e `GetDataRowViewAsync`, e `session.Dialect` è il dialetto con cui scrive.
+La sessione legge una query anche con `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` e `GetDataRowViewAsync`, e `session.Dialect` è il dialetto con cui scrive. Per ramificare sul database, `session.Provider` è `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql` o `Sqlite` (`Other` per i dialetti di altri pacchetti): `if (session.Provider == DatabaseProvider.PostgreSql)`.
 
 ### SELECT
 
@@ -1478,6 +1478,8 @@ SelectQuery query = Query
 | `SqlExpression.Mod("o.id", 2)` | `MOD(o.id, @p0)` |
 | `SqlExpression.CurrentDate(), SqlExpression.CurrentTimestamp()` | `CURRENT_DATE, CURRENT_TIMESTAMP` |
 | `SqlExpression.Cast("o.total", "DECIMAL(10, 2)")` | `CAST(o.total AS DECIMAL(10, 2))` |
+| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL e MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite |
+| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL e MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite |
 | `SqlExpression.Multiply("i.price", "i.qty")` | `i.price * i.qty` |
 | `SqlExpression.Add("o.total", 10)` | `o.total + @p0` |
 | `SqlExpression.Subtract("o.total", "o.paid")` | `o.total - o.paid` |
@@ -1490,6 +1492,10 @@ SelectQuery query = Query
 | `SqlExpression.Value(3)` | `@p0` |
 | `SqlExpression.Raw("NOW()")` | `NOW()` |
 | `SqlExpression.Subquery(query)` | `(SELECT ...)`, una select usata come valore |
+
+Le parti di una data restituiscono un intero su ogni database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) converte a un tipo che hanno tutti i database, scritto con il suo nome: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` e `DATETIME` in MySQL e MariaDB; `text`, `bigint`, `numeric`, `date` e `timestamp` in PostgreSQL; `TEXT`, `INTEGER` e `NUMERIC` in SQLite, che scrive date e timestamp con `date(x)` e `datetime(x)`. Il cast con un nome di tipo scritto a mano, `Cast("o.total", "DECIMAL(10, 2)")`, resta per i tipi che ha un solo database.
+
+Una sottoquery in SELECT o in WHERE può riferirsi all'alias della query esterna nominando le sue colonne con esso (`AddRelation("r.task_id", "t.task_id")` dentro una sottoquery di una query su `task AS t`).
 
 Gli argomenti di funzioni, operazioni, `CASE` e finestre sono espressioni: una colonna, una funzione, un valore, un'operazione. Una select è un'espressione solo attraverso `SqlExpression.Subquery(query)`, che la scrive tra parentesi: `SqlExpression.Func("COALESCE", SqlExpression.Subquery(latestQuery), SqlExpression.Value(0))`. La query deve restituire una colonna, e al più una riga dove il database lo richiede.
 

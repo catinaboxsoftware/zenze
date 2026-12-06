@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Zenze.Ado;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
@@ -20,6 +21,9 @@ public sealed class MariaDbDialect : MySqlDialect
     /// Gets a shared instance of the dialect
     /// </summary>
     public static new MariaDbDialect Instance { get; } = new();
+
+    /// <inheritdoc />
+    public override DatabaseProvider Provider => DatabaseProvider.MariaDb;
 
     /// <inheritdoc />
     /// <remarks>MariaDB syntax: <c>ON DUPLICATE KEY UPDATE c = VALUES(c)</c>, which MariaDB accepts also after INSERT ... SELECT.

@@ -299,7 +299,7 @@ public partial class User
 - **Original values.** After a read or a write, the setter keeps the value before the first change; the hooks receive old and new values.
 - **Generated columns** (`AS (...)`) have an internal setter: only the crudder sets them, with the value read from the database.
 - **ENUM columns** become an enumeration in `UserEnums`, in the `Enums` namespace (e.g. `UserEnums.Status.Active`), with the conversion from and to the text stored in the database.
-- **Types**: `tinyint(1)` is `bool`, unsigned integers are unsigned types, `date` is `DateOnly`, `uuid` is `Guid`; a MySQL or MariaDB `char(36)` or `binary(16)` is a `Guid` as `--guid-policy` says (by default only when listed with `--guid`).
+- **Types**: `tinyint(1)` is `bool`, unsigned integers are unsigned types (PostgreSQL has none: after a migration an `INT UNSIGNED` column becomes `integer` or `bigint`, and the scaffold of the new database generates `int` or `long`), `date` is `DateOnly`, `uuid` is `Guid`; a MySQL or MariaDB `char(36)` or `binary(16)` is a `Guid` as `--guid-policy` says (by default only when listed with `--guid`).
 
 ### The TableMap
 
@@ -1261,7 +1261,7 @@ UpdateQuery closeQuery = Query
 int closed = await session.ExecuteAsync(closeQuery);
 ```
 
-The session also reads a query with `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` and `GetDataRowViewAsync`, and `session.Dialect` is the dialect it writes with.
+The session also reads a query with `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` and `GetDataRowViewAsync`, and `session.Dialect` is the dialect it writes with. To branch on the database, `session.Provider` is `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql` or `Sqlite` (`Other` for the dialects of other packages): `if (session.Provider == DatabaseProvider.PostgreSql)`.
 
 ### SELECT
 
@@ -1478,6 +1478,8 @@ SelectQuery query = Query
 | `SqlExpression.Mod("o.id", 2)` | `MOD(o.id, @p0)` |
 | `SqlExpression.CurrentDate(), SqlExpression.CurrentTimestamp()` | `CURRENT_DATE, CURRENT_TIMESTAMP` |
 | `SqlExpression.Cast("o.total", "DECIMAL(10, 2)")` | `CAST(o.total AS DECIMAL(10, 2))` |
+| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL and MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite |
+| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL and MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite |
 | `SqlExpression.Multiply("i.price", "i.qty")` | `i.price * i.qty` |
 | `SqlExpression.Add("o.total", 10)` | `o.total + @p0` |
 | `SqlExpression.Subtract("o.total", "o.paid")` | `o.total - o.paid` |
@@ -1490,6 +1492,10 @@ SelectQuery query = Query
 | `SqlExpression.Value(3)` | `@p0` |
 | `SqlExpression.Raw("NOW()")` | `NOW()` |
 | `SqlExpression.Subquery(query)` | `(SELECT ...)`, a select query as a value |
+
+The parts of a date return an integer on every database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) casts to a type every database has, written with its own name: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` and `DATETIME` in MySQL and MariaDB; `text`, `bigint`, `numeric`, `date` and `timestamp` in PostgreSQL; `TEXT`, `INTEGER` and `NUMERIC` in SQLite, which writes dates and timestamps with `date(x)` and `datetime(x)`. The cast with a type name written by hand, `Cast("o.total", "DECIMAL(10, 2)")`, stays for the types a database alone has.
+
+A subquery in SELECT or WHERE can refer to the alias of the outer query by naming its columns with it (`AddRelation("r.task_id", "t.task_id")` inside a subquery of a query on `task AS t`).
 
 The arguments of functions, operations, `CASE` and windows are expressions: a column, a function, a value, an operation. A select query is one of them only through `SqlExpression.Subquery(query)`, which writes it in parentheses: `SqlExpression.Func("COALESCE", SqlExpression.Subquery(latestQuery), SqlExpression.Value(0))`. The query must return one column, and at most one row where the database requires it.
 

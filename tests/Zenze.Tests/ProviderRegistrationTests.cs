@@ -1,14 +1,17 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
+using Zenze.Ado;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
 
@@ -18,6 +21,21 @@ namespace Zenze.Tests;
 /// </summary>
 public sealed class ProviderRegistrationTests
 {
+    /// <summary>
+    /// The four dialects name four different databases, none of them Other (MariaDB is not MySQL), and the session repeats the one of its dialect
+    /// </summary>
+    [Fact]
+    public void DialectsNameFourDifferentProviders()
+    {
+        SqlDialectBase[] dialects = [MySqlDialect.Instance, MariaDbDialect.Instance, PostgreSqlDialect.Instance, SqliteDialect.Instance];
+        DatabaseProvider[] providers = [.. dialects.Select(dialect => new QuerySession(new RecordingDbSession(), dialect).Provider)];
+        Assert.Equal(dialects.Select(dialect => dialect.Provider), providers);
+        Assert.Equal(4, providers.Distinct().Count());
+        Assert.DoesNotContain(DatabaseProvider.Other, providers);
+        Assert.Equal(DatabaseProvider.Other, AnsiSqlDialect.Instance.Provider);
+    }
+
+
     /// <summary>
     /// Registers a database, builds the application and checks the dialect of the session of a scope
     /// </summary>

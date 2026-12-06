@@ -84,6 +84,30 @@ public static class SqlFunctionNames
     /// </summary>
     public const string CURRENT_DATE = "CURRENT_DATE";
     /// <summary>
+    /// Year of a date or timestamp, as an integer: <c>YEAR(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(YEAR FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string YEAR = "YEAR";
+    /// <summary>
+    /// Month of a date or timestamp (1-12), as an integer: <c>MONTH(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(MONTH FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string MONTH = "MONTH";
+    /// <summary>
+    /// Day of the month of a date or timestamp (1-31), as an integer: <c>DAY(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(DAY FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string DAY = "DAY";
+    /// <summary>
+    /// Hour of a timestamp (0-23), as an integer: <c>HOUR(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(HOUR FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string HOUR = "HOUR";
+    /// <summary>
+    /// Minute of a timestamp (0-59), as an integer: <c>MINUTE(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(MINUTE FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string MINUTE = "MINUTE";
+    /// <summary>
+    /// Second of a timestamp (0-59, without fractions), as an integer: <c>SECOND(x)</c> in MySQL and MariaDB, <c>CAST(EXTRACT(SECOND FROM x) AS integer)</c> in PostgreSQL, <c>CAST(strftime(..., x) AS INTEGER)</c> in SQLite
+    /// </summary>
+    public const string SECOND = "SECOND";
+    /// <summary>
     /// ROW_NUMBER (window function)
     /// </summary>
     public const string ROW_NUMBER = "ROW_NUMBER";

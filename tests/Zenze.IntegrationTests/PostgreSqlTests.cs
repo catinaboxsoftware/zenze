@@ -33,6 +33,17 @@ namespace Zenze.IntegrationTests;
 public sealed class PostgreSqlTests(PostgreSqlFixture db)
 {
     /// <summary>
+    /// Gives the same results as the other databases for the parts of a date, the casts to portable types and the LIKE ignoring case
+    /// </summary>
+    [Fact]
+    public async Task RunsPortableFunctions()
+    {
+        await using NpgsqlDataSource source = NpgsqlDataSource.Create(db.ConnectionString);
+        await using QuerySession session = new(source, PostgreSqlDialect.Instance);
+        await PortableFunctionsScenario.RunAsync(session, "timestamp");
+    }
+
+    /// <summary>
     /// Writes generated entities with assigned composite keys and no database value effects
     /// </summary>
     [Fact]

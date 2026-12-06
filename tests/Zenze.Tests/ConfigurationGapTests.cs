@@ -43,11 +43,16 @@ public sealed class ConfigurationGapTests
         Assert.Throws<InvalidOperationException>(() => dataSources.GetSessionFactory(MySqlDialect.Instance, "Server=a", _ => throw new InvalidOperationException("no data source")));
         QuerySessionFactory factory = dataSources.GetSessionFactory(MySqlDialect.Instance, "Server=a", connectionString => new MySqlDataSource(connectionString));
         Assert.NotNull(factory.DataSource);
+        Assert.NotNull(factory.DataSource.CreateConnection());
         dataSources.Dispose();
 
+        //dopo la dispose la data source non crea più connessioni
+        Assert.Throws<ObjectDisposedException>(() => factory.DataSource.CreateConnection());
+
         ZenzeDataSources asyncDataSources = new();
-        asyncDataSources.GetSessionFactory(MySqlDialect.Instance, "Server=b", connectionString => new MySqlDataSource(connectionString));
+        QuerySessionFactory asyncFactory = asyncDataSources.GetSessionFactory(MySqlDialect.Instance, "Server=b", connectionString => new MySqlDataSource(connectionString));
         await asyncDataSources.DisposeAsync();
+        Assert.Throws<ObjectDisposedException>(() => asyncFactory.DataSource.CreateConnection());
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Zenze.Ado;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
@@ -19,6 +20,9 @@ public class MySqlDialect : SqlDialectBase
     /// Gets a shared instance of the dialect
     /// </summary>
     public static MySqlDialect Instance { get; } = new();
+
+    /// <inheritdoc />
+    public override DatabaseProvider Provider => DatabaseProvider.MySql;
 
     /// <inheritdoc />
     protected override string QuoteIdentifier(string identifier) => $"`{identifier.Replace("`", "``")}`";
@@ -142,12 +146,24 @@ public class MySqlDialect : SqlDialectBase
     public override void AppendOptimizerHints(QueryBuildContext ctx, IReadOnlyList<OptimizerHint> hints) => ctx.Sql.Append("/*+ ").Append(string.Join(' ', hints)).Append(" */ ");
 
     /// <inheritdoc />
+    protected override string GetCastTypeName(SqlDataType type) => type switch
+    {
+        SqlDataType.Text => "CHAR",
+        SqlDataType.Integer => "SIGNED",
+        SqlDataType.Decimal => "DECIMAL(65, 30)",
+        SqlDataType.Date => "DATE",
+        SqlDataType.DateTime => "DATETIME",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Invalid type")
+    };
+
+    /// <inheritdoc />
     /// <remarks>MySQL writes <see cref="SqlFunctionNames.CONCAT"/> and <see cref="SqlFunctionNames.SUBSTRING"/> as plain function calls
-    /// (<c>CONCAT(a, b)</c>, <c>SUBSTRING(x, start, length)</c>): with the default sql_mode, <c>||</c> is a logical OR in MySQL</remarks>
+    /// (<c>CONCAT(a, b)</c>, <c>SUBSTRING(x, start, length)</c>): with the default sql_mode, <c>||</c> is a logical OR in MySQL;
+    /// the parts of a date are the functions <c>YEAR(x)</c>, <c>MONTH(x)</c>, <c>DAY(x)</c>, <c>HOUR(x)</c>, <c>MINUTE(x)</c> and <c>SECOND(x)</c></remarks>
     public override bool AppendFunction(QueryBuildContext ctx, FunctionExpression function)
         => function.Name.ToUpperInvariant() switch
         {
-            SqlFunctionNames.CONCAT or SqlFunctionNames.SUBSTRING => false,
+            SqlFunctionNames.CONCAT or SqlFunctionNames.SUBSTRING or SqlFunctionNames.YEAR or SqlFunctionNames.MONTH or SqlFunctionNames.DAY or SqlFunctionNames.HOUR or SqlFunctionNames.MINUTE or SqlFunctionNames.SECOND => false,
             _ => base.AppendFunction(ctx, function)
         };
 

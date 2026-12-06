@@ -368,6 +368,102 @@ public static class SqlExpression
     /// </summary>
     public static FunctionExpression CurrentDate() => new FunctionExpression(SqlFunctionNames.CURRENT_DATE, []);
 
+    /// <summary>
+    /// YEAR(column): the year of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Year(string columnName) => Function(SqlFunctionNames.YEAR, Col(columnName));
+    /// <summary>
+    /// YEAR(expression): the year of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Year(ISqlExpression argument) => Function(SqlFunctionNames.YEAR, argument);
+    /// <summary>
+    /// Creates a YEAR call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Year(IColumnMap column) => Year((ISqlExpression)column);
+
+    /// <summary>
+    /// MONTH(column): the month of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Month(string columnName) => Function(SqlFunctionNames.MONTH, Col(columnName));
+    /// <summary>
+    /// MONTH(expression): the month of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Month(ISqlExpression argument) => Function(SqlFunctionNames.MONTH, argument);
+    /// <summary>
+    /// Creates a MONTH call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Month(IColumnMap column) => Month((ISqlExpression)column);
+
+    /// <summary>
+    /// DAY(column): the day of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Day(string columnName) => Function(SqlFunctionNames.DAY, Col(columnName));
+    /// <summary>
+    /// DAY(expression): the day of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Day(ISqlExpression argument) => Function(SqlFunctionNames.DAY, argument);
+    /// <summary>
+    /// Creates a DAY call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Day(IColumnMap column) => Day((ISqlExpression)column);
+
+    /// <summary>
+    /// HOUR(column): the hour of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Hour(string columnName) => Function(SqlFunctionNames.HOUR, Col(columnName));
+    /// <summary>
+    /// HOUR(expression): the hour of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Hour(ISqlExpression argument) => Function(SqlFunctionNames.HOUR, argument);
+    /// <summary>
+    /// Creates a HOUR call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Hour(IColumnMap column) => Hour((ISqlExpression)column);
+
+    /// <summary>
+    /// MINUTE(column): the minute of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Minute(string columnName) => Function(SqlFunctionNames.MINUTE, Col(columnName));
+    /// <summary>
+    /// MINUTE(expression): the minute of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Minute(ISqlExpression argument) => Function(SqlFunctionNames.MINUTE, argument);
+    /// <summary>
+    /// Creates a MINUTE call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Minute(IColumnMap column) => Minute((ISqlExpression)column);
+
+    /// <summary>
+    /// SECOND(column): the second of a date or timestamp column, as an integer
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    public static FunctionExpression Second(string columnName) => Function(SqlFunctionNames.SECOND, Col(columnName));
+    /// <summary>
+    /// SECOND(expression): the second of a date or timestamp expression, as an integer
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    public static FunctionExpression Second(ISqlExpression argument) => Function(SqlFunctionNames.SECOND, argument);
+    /// <summary>
+    /// Creates a SECOND call on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    public static FunctionExpression Second(IColumnMap column) => Second((ISqlExpression)column);
+
     #endregion
 
     #region Window functions
@@ -1056,6 +1152,25 @@ public static class SqlExpression
     /// <param name="column">The mapped column</param>
     /// <param name="typeName">The SQL type to cast to</param>
     public static CastExpression Cast(IColumnMap column, string typeName) => Cast((ISqlExpression)column, typeName);
+
+    /// <summary>
+    /// CAST(column AS type) to a portable type, written with the name of the database (e.g. <see cref="SqlDataType.Text"/> is <c>CHAR</c> in MySQL and <c>text</c> in PostgreSQL)
+    /// </summary>
+    /// <param name="columnName">The column name, optionally qualified</param>
+    /// <param name="type">The portable target type</param>
+    public static PortableCastExpression Cast(string columnName, SqlDataType type) => new PortableCastExpression(Col(columnName), type);
+    /// <summary>
+    /// CAST(expression AS type) to a portable type, written with the name of the database (e.g. <see cref="SqlDataType.Text"/> is <c>CHAR</c> in MySQL and <c>text</c> in PostgreSQL)
+    /// </summary>
+    /// <param name="argument">A mapped column or an expression</param>
+    /// <param name="type">The portable target type</param>
+    public static PortableCastExpression Cast(ISqlExpression argument, SqlDataType type) => new PortableCastExpression(argument, type);
+    /// <summary>
+    /// Creates a CAST call to a portable type on a mapped column
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="type">The portable target type</param>
+    public static PortableCastExpression Cast(IColumnMap column, SqlDataType type) => Cast((ISqlExpression)column, type);
 
     #endregion
 
