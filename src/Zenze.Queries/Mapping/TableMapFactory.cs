@@ -11,6 +11,8 @@ namespace Zenze.Queries.Mapping;
 /// <param name="resolveSchema">Resolves a schema request, or null to use references literally</param>
 public sealed class TableMapFactory(QuerySession? session = null, string? schema = null, Func<SchemaResolutionContext, string>? resolveSchema = null)
 {
+    private readonly Func<SchemaResolutionContext, string>? _resolver = resolveSchema;
+
     /// <summary>
     /// Gets the session supplied as resolution context
     /// </summary>
@@ -30,26 +32,39 @@ public sealed class TableMapFactory(QuerySession? session = null, string? schema
     public TTableMap Create<TTableMap>(string? alias = null) where TTableMap : ITableMap<TTableMap> => Create<TTableMap>(alias, TTableMap.DefaultSchema ?? Schema, null, false);
 
     /// <summary>
-    /// Creates a map using an explicit schema reference and optional caller context
+    /// Creates a map using an explicit schema reference, where null means the connection default
     /// </summary>
     /// <typeparam name="TTableMap">The map type</typeparam>
     /// <param name="alias">The SQL alias, or null for none</param>
     /// <param name="schema">The schema reference, or null for the connection default</param>
-    /// <param name="callerTable">The calling table, or null for a root map</param>
     /// <returns>A new map with resolved schemas</returns>
-    public TTableMap Create<TTableMap>(string? alias, string? schema, ITableMap? callerTable = null) where TTableMap : ITableMap<TTableMap> => Create<TTableMap>(alias, schema, callerTable, false);
+    public TTableMap Create<TTableMap>(string? alias, string? schema) where TTableMap : ITableMap<TTableMap> => Create<TTableMap>(alias, schema, null, false);
 
     /// <summary>
-    /// Creates an internal relation map using the caller's already resolved schema without resolving it again
+    /// Creates a map using an explicit schema reference and the calling table as context of the resolver
     /// </summary>
     /// <typeparam name="TTableMap">The map type</typeparam>
-    /// <param name="callerTable">The calling table whose physical schema is inherited</param>
     /// <param name="alias">The SQL alias, or null for none</param>
-    /// <returns>A new internal relation map</returns>
-    public TTableMap CreateRelated<TTableMap>(ITableMap callerTable, string? alias = null) where TTableMap : ITableMap<TTableMap>
+    /// <param name="schema">The schema reference, or null for the connection default</param>
+    /// <param name="callerTable">The calling table given to the resolver</param>
+    /// <returns>A new map with resolved schemas</returns>
+    public TTableMap Create<TTableMap>(string? alias, string? schema, ITableMap callerTable) where TTableMap : ITableMap<TTableMap>
     {
         ArgumentNullException.ThrowIfNull(callerTable);
-        return Create<TTableMap>(alias, null, callerTable, true);
+        return Create<TTableMap>(alias, schema, callerTable, false);
+    }
+
+    /// <summary>
+    /// Creates a map in the same schema as another map, keeping its already resolved physical schema without resolving it again
+    /// </summary>
+    /// <typeparam name="TTableMap">The map type</typeparam>
+    /// <param name="alias">The SQL alias, or null for none</param>
+    /// <param name="relatedTable">The map whose physical schema is inherited</param>
+    /// <returns>A new map in the schema of <paramref name="relatedTable"/></returns>
+    public TTableMap Create<TTableMap>(string? alias, ITableMap relatedTable) where TTableMap : ITableMap<TTableMap>
+    {
+        ArgumentNullException.ThrowIfNull(relatedTable);
+        return Create<TTableMap>(alias, null, relatedTable, true);
     }
 
     /// <summary>
@@ -59,12 +74,12 @@ public sealed class TableMapFactory(QuerySession? session = null, string? schema
     /// <param name="alias">The SQL alias</param>
     /// <param name="schemaReference">The explicit table schema reference</param>
     /// <param name="callerTable">The optional calling table</param>
-    /// <param name="inheritsSchema">Whether to retain the caller's resolved schema</param>
+    /// <param name="inheritsSchema">Whether to keep the caller's resolved schema</param>
     /// <returns>A new map with resolved schemas</returns>
     private TTableMap Create<TTableMap>(string? alias, string? schemaReference, ITableMap? callerTable, bool inheritsSchema) where TTableMap : ITableMap<TTableMap>
     {
         //risolvo i riferimenti una volta sola e mantengo intatto lo schema già risolto del chiamante
-        Func<string, string>? resolve = resolveSchema == null ? null : reference => resolveSchema(new SchemaResolutionContext(reference, callerTable, Session));
+        Func<string, string>? resolve = _resolver == null ? null : reference => _resolver(new SchemaResolutionContext(reference, callerTable, Session));
         string? physicalSchema = inheritsSchema ? callerTable?.Schema : TableMapNames.ResolveSchema(schemaReference, resolve);
         Dictionary<string, string> typeSchemas = new(StringComparer.Ordinal);
         foreach (string reference in TTableMap.TypeSchemaReferences)

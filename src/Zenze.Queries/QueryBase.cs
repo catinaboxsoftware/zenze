@@ -30,6 +30,11 @@ public abstract class QueryBase<TQuery> : IQuery
     /// </summary>
     internal List<OptimizerHint> Hints { get; private protected set; } = [];
 
+    /// <summary>
+    /// Gets the modifiers that the dialect writes right after the statement keyword and its hints
+    /// </summary>
+    internal List<IQueryModifier> Modifiers { get; private protected set; } = [];
+
     /// <inheritdoc />
     public (string query, Dictionary<string, object?> parameters) GetQuery(SqlDialectBase dialect, QueryFormat format = QueryFormat.Compact)
     {
@@ -75,6 +80,20 @@ public abstract class QueryBase<TQuery> : IQuery
     }
 
     /// <summary>
+    /// Adds a modifier of the statement, such as <see cref="IgnoreModifier"/>, which the dialect writes when the query is built or refuses if the database has no such variant.
+    /// Can be called more than once; a modifier already present is not added again.
+    /// </summary>
+    /// <param name="modifier">The modifier</param>
+    /// <returns>The updated query</returns>
+    /// <exception cref="ArgumentNullException">Thrown when the modifier is null</exception>
+    public TQuery AddModifier(IQueryModifier modifier)
+    {
+        ArgumentNullException.ThrowIfNull(modifier);
+        if (!Modifiers.Contains(modifier)) Modifiers.Add(modifier);
+        return Self;
+    }
+
+    /// <summary>
     /// Registers the explicit parameters and writes the tags, at the start of the query
     /// </summary>
     /// <param name="ctx">The build context</param>
@@ -96,6 +115,33 @@ public abstract class QueryBase<TQuery> : IQuery
     private protected void AppendHints(QueryBuildContext ctx)
     {
         if (Hints.Count > 0) ctx.Dialect.AppendOptimizerHints(ctx, Hints);
+    }
+
+    /// <summary>
+    /// Writes the modifiers that the dialect has for the statement, right after the keyword and the hints
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <param name="kind">The statement of the query</param>
+    /// <returns>True when an <see cref="IgnoreModifier"/> of an INSERT was not written, because the database has no such form: the INSERT then skips the rows that conflict on a unique key with ON CONFLICT DO NOTHING</returns>
+    /// <exception cref="NotSupportedException">Thrown when the database has no such modifier for the statement</exception>
+    private protected bool AppendModifiers(QueryBuildContext ctx, QueryKind kind)
+    {
+        //scrivo i modificatori che il dialetto ha; un Ignore di Insert che non ha diventa ON CONFLICT DO NOTHING, ogni altro modificatore non scritto è un errore
+        bool skipsConflicts = false;
+        foreach (IQueryModifier modifier in Modifiers)
+        {
+            if (ctx.Dialect.AppendModifier(ctx, kind, modifier))
+            {
+                continue;
+            }
+            if (kind == QueryKind.Insert && modifier is IgnoreModifier)
+            {
+                skipsConflicts = true;
+                continue;
+            }
+            throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support the {modifier.GetType().Name} modifier on a {kind.ToString().ToUpperInvariant()}");
+        }
+        return skipsConflicts;
     }
 
     /// <summary>

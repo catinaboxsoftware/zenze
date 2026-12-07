@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Providers.MySql;
+using Zenze.Queries;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 
@@ -22,7 +22,7 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateAsync(entity, MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Updates more entities as <c>UpdateManyAsync</c> does, skipping the rows the database refuses (IGNORE)
@@ -32,7 +32,7 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateManyAsync(entities, MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the row of an entity as <c>DeleteAsync</c> does, skipping it if the database refuses (IGNORE)
@@ -42,7 +42,7 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.DeleteAsync(entity, MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.DeleteAsync(entity, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Deletes more entities as <c>DeleteManyAsync</c> does, skipping the rows the database refuses (IGNORE)
@@ -52,7 +52,7 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.DeleteManyAsync(entities, MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.DeleteManyAsync(entities, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the rows that match a condition as <c>DeleteWhereAsync</c> does, skipping the rows the database refuses (IGNORE)
@@ -62,7 +62,7 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.DeleteWhereAsync(where, MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.DeleteWhereAsync(where, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Deletes all the rows as <c>DeleteAllAsync</c> does, skipping the rows the database refuses (IGNORE)
@@ -72,5 +72,5 @@ public static class MySqlCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.DeleteAllAsync(MySqlIgnore.Instance, cancellationToken, caller);
+        => crudder.DeleteAllAsync(IgnoreModifier.Instance, cancellationToken, caller);
 }

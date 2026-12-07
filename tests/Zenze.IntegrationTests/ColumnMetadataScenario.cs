@@ -48,7 +48,7 @@ public static class ColumnMetadataScenario
                 {
                     public static async Task RunAsync(QuerySession session, ICrudderHook hook)
                     {
-                        EffectPlainCrudder crudder = new CrudderFactory(session, [hook]).Create<EffectPlainCrudder>();
+                        EffectPlainCrudder crudder = new CrudderFactory(session, hooks: [hook]).Create<EffectPlainCrudder>();
                         EffectPlain first = new() { Id = 1, Shard = 10, Name = "one" };
                         Assert.Equal(1, await crudder.InsertAsync(first));
                         Assert.False(first.IsColumnChanged(crudder.Table.Name));

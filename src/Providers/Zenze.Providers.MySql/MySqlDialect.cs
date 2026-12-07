@@ -32,12 +32,16 @@ public class MySqlDialect : SqlDialectBase
     protected override string QuoteString(string value) => $"'{value.Replace("\\", "\\\\").Replace("'", "''")}'";
 
     /// <inheritdoc />
-    /// <remarks>MySQL writes <c>INSERT IGNORE</c>: the rows that conflict on a unique key or break a foreign key or a CHECK are skipped, and other errors
-    /// (e.g. a value too long, a missing NOT NULL value) become warnings, with the value adjusted by MySQL; the rows written are counted</remarks>
-    public override bool AppendInsertIgnore(QueryBuildContext ctx)
+    /// <remarks>MySQL and MariaDB write <c>IGNORE</c> after INSERT, UPDATE and DELETE: the rows that conflict on a unique key or break a foreign key or a CHECK are skipped, and other errors
+    /// (e.g. a value too long, a missing NOT NULL value) become warnings, with the value adjusted by the database; the rows written are counted</remarks>
+    public override bool AppendModifier(QueryBuildContext ctx, QueryKind kind, IQueryModifier modifier)
     {
-        ctx.Sql.Append("IGNORE ");
-        return true;
+        if (modifier is IgnoreModifier && kind is QueryKind.Insert or QueryKind.Update or QueryKind.Delete)
+        {
+            ctx.Sql.Append("IGNORE ");
+            return true;
+        }
+        return base.AppendModifier(ctx, kind, modifier);
     }
 
     /// <summary>

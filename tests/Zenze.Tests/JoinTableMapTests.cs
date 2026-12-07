@@ -67,12 +67,12 @@ public sealed class JoinTableMapTests
         crudder.JoinTableMap(sessions, crudder.Table.Id, sessions["template_id"]);
 
         await crudder.SelectDistinctAllAsync(limit: 10);
-        await crudder.CountWhereAsync();
-        await crudder.CountDistinctWhereAsync();
+        await crudder.CountAsync();
+        await crudder.CountDistinctAsync();
 
         Assert.Equal($"/* FixtureCrudder.SelectDistinctAllAsync */ SELECT DISTINCT {TEMPLATE_COLUMNS} FROM `template` INNER JOIN `sessions` AS `s` ON `s`.`template_id` = `template`.`id` ORDER BY `template`.`id` ASC LIMIT 10", recording.Sql[0]);
-        Assert.Equal("/* FixtureCrudder.CountWhereAsync */ SELECT COUNT(*) FROM `template` INNER JOIN `sessions` AS `s` ON `s`.`template_id` = `template`.`id`", recording.Sql[1]);
-        Assert.Equal("/* FixtureCrudder.CountDistinctWhereAsync */ SELECT COUNT(DISTINCT `template`.`id`) FROM `template` INNER JOIN `sessions` AS `s` ON `s`.`template_id` = `template`.`id`", recording.Sql[2]);
+        Assert.Equal("/* FixtureCrudder.CountAsync */ SELECT COUNT(*) FROM `template` INNER JOIN `sessions` AS `s` ON `s`.`template_id` = `template`.`id`", recording.Sql[1]);
+        Assert.Equal("/* FixtureCrudder.CountDistinctAsync */ SELECT COUNT(DISTINCT `template`.`id`) FROM `template` INNER JOIN `sessions` AS `s` ON `s`.`template_id` = `template`.`id`", recording.Sql[2]);
     }
 
     /// <summary>
@@ -84,9 +84,9 @@ public sealed class JoinTableMapTests
         RecordingDbSession recording = new();
         PairCrudder crudder = new CrudderFactory(new QuerySession(recording, MySqlDialect.Instance)).Create<PairCrudder>("p");
         TestTableMap sessions = new("sessions", "s", "first");
-        await crudder.JoinTableMap(sessions, crudder.Table.First, sessions["first"]).CountDistinctWhereAsync();
+        await crudder.JoinTableMap(sessions, crudder.Table.First, sessions["first"]).CountDistinctAsync();
 
-        Assert.Equal("/* PairCrudder.CountDistinctWhereAsync */ SELECT COUNT(*) FROM (SELECT DISTINCT `p`.`first`, `p`.`second` FROM `pair` AS `p` INNER JOIN `sessions` AS `s` ON `s`.`first` = `p`.`first`) AS `count_source`", recording.Sql[0]);
+        Assert.Equal("/* PairCrudder.CountDistinctAsync */ SELECT COUNT(*) FROM (SELECT DISTINCT `p`.`first`, `p`.`second` FROM `pair` AS `p` INNER JOIN `sessions` AS `s` ON `s`.`first` = `p`.`first`) AS `count_source`", recording.Sql[0]);
     }
 
     /// <summary>

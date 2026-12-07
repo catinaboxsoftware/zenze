@@ -32,16 +32,30 @@ public sealed class TableMapFactoryTests
         Assert.Equal("tenant_#", first.SchemaReference);
         Assert.Null(first.CallerTable);
         Assert.Null(first.Session);
-        FixtureTableMap related = factory.CreateRelated<FixtureTableMap>(root, "related");
+        FixtureTableMap related = factory.Create<FixtureTableMap>("related", root);
         Assert.Equal("tenant_123", ((ITableMap)related).Schema);
         Assert.Single(requests);
-        Assert.NotSame(related, factory.CreateRelated<FixtureTableMap>(root, "related"));
-        Assert.Null(((ITableMap)factory.Create<FixtureTableMap>(null, null)).Schema);
+        Assert.NotSame(related, factory.Create<FixtureTableMap>("related", root));
+        Assert.Null(((ITableMap)factory.Create<FixtureTableMap>(null, (string?)null)).Schema);
         Assert.Single(requests);
         FixtureTableMap explicitMap = factory.Create<FixtureTableMap>("shared", "common", root);
         Assert.Same(root, requests[1].CallerTable);
         Assert.Equal("common", ((ITableMap)explicitMap).Schema);
         Assert.Throws<ArgumentException>(() => factory.Create<FixtureTableMap>(null, "invalid.schema"));
+    }
+
+    /// <summary>
+    /// Refuses a missing calling table instead of silently binding a null schema to the table overload
+    /// </summary>
+    [Fact]
+    public void RefusesAMissingCallingTable()
+    {
+        TableMapFactory factory = new();
+        ITableMap? missing = null;
+#pragma warning disable CS8604
+        Assert.Throws<ArgumentNullException>(() => factory.Create<FixtureTableMap>("x", missing));
+        Assert.Throws<ArgumentNullException>(() => factory.Create<FixtureTableMap>("x", "common", missing));
+#pragma warning restore CS8604
     }
 
     /// <summary>

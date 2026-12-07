@@ -63,14 +63,14 @@ public sealed class RelatedCrudderTests
                     parentRows.Rows.Add(3, 7, "ready", null, null);
                     TableDbSession parentSession = new(parentRows);
                     await using QuerySession parentQuerySession = new(parentSession, MySqlDialect.Instance);
-                    CrudderFactory parentFactory = new(parentQuerySession, schema: "tenant");
+                    CrudderFactory parentFactory = new(parentQuerySession, new TableMapFactory(parentQuerySession, "tenant"));
                     ChildrenCrudder children = parentFactory.Create<ChildrenCrudder>("c", "shared");
                     Assert.Equal("tenant_#", ParentsTableMap.DefaultSchema);
                     Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory().Create<ParentsTableMap>()).Schema);
                     Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory().Create<ParentsTableMap>("x")).Schema);
-                    Assert.Null(((ITableMap)new TableMapFactory().Create<ParentsTableMap>(null, null)).Schema);
-                    CrudderFactory resolvedFactory = new(parentQuerySession, resolveSchema: context => context.SchemaReference == "tenant_#" ? "tenant_777" : context.SchemaReference);
-                    Assert.Equal("tenant_777", ((ITableMap)resolvedFactory.CreateTableMap<ParentsTableMap>()).Schema);
+                    Assert.Null(((ITableMap)new TableMapFactory().Create<ParentsTableMap>(null, (string?)null)).Schema);
+                    CrudderFactory resolvedFactory = new(parentQuerySession, new TableMapFactory(parentQuerySession, null, context => context.SchemaReference == "tenant_#" ? "tenant_777" : context.SchemaReference));
+                    Assert.Equal("tenant_777", ((ITableMap)resolvedFactory.TableMapFactory.Create<ParentsTableMap>()).Schema);
                     Assert.Equal("tenant_777", ((ITableMap)resolvedFactory.Create<ParentsCrudder>().Table).Schema);
                     Children child = new() { Id = 1, TenantId = 3, ParentId = 7, Kind = ChildrenEnums.Kind.Ready };
                     Parents? parent = await children.GetRelatedParentsByTenantIdParentIdAsync(child);
@@ -96,7 +96,7 @@ public sealed class RelatedCrudderTests
                     childRows.Rows.Add(2, 3, 7, "ready", null);
                     TableDbSession childSession = new(childRows);
                     await using QuerySession childQuerySession = new(childSession, MySqlDialect.Instance);
-                    ParentsCrudder parents = new CrudderFactory(childQuerySession, schema: "tenant").Create<ParentsCrudder>("p", "children_schema");
+                    ParentsCrudder parents = new CrudderFactory(childQuerySession, new TableMapFactory(childQuerySession, "tenant")).Create<ParentsCrudder>("p", "children_schema");
                     var related = await parents.GetRelatedChildrenListByTenantIdParentIdAsync(parent);
                     Assert.Equal(2, related.Count);
                     Assert.Equal(ChildrenEnums.Kind.Ready, related[0].Kind);

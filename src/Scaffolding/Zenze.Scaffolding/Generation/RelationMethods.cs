@@ -91,7 +91,7 @@ internal static class RelationMethods
                 string caller = index == 0 ? "Table" : parameters[index - 1];
                 string alias = $"related{index + 1}";
                 string create = path[index].SourceSchema == path[index].TargetSchema
-                    ? $"TableMapFactory.CreateRelated<{nodeNames[index].TableMap}>({caller}, \"{alias}\")"
+                    ? $"TableMapFactory.Create<{nodeNames[index].TableMap}>(\"{alias}\", {caller})"
                     : $"TableMapFactory.Create<{nodeNames[index].TableMap}>(\"{alias}\", {JsonSerializer.Serialize(path[index].TargetSchema)}, {caller})";
                 code.Append($"        {nodeNames[index].TableMap} {parameters[index]} = {create};\n");
             }
@@ -183,7 +183,7 @@ internal static class RelationMethods
                     pluralCode.Append("        ArgumentNullException.ThrowIfNull(entities);\n");
                     pluralCode.Append($"        List<{names.Entity}> sources = [.. entities];\n");
                     pluralCode.Append("        if (sources.Exists(entity => entity is null))\n        {\n            throw new ArgumentException(\"The entities contain a null element\", nameof(entities));\n        }\n");
-                    pluralCode.Append($"        {targetNames.TableMap} relatedTable = TableMapFactory.CreateRelated<{targetNames.TableMap}>(Table, \"related1\");\n");
+                    pluralCode.Append($"        {targetNames.TableMap} relatedTable = TableMapFactory.Create<{targetNames.TableMap}>(\"related1\", Table);\n");
                     pluralCode.Append($"        {targetNames.Crudder} related = new CrudderFactory(Session, TableMapFactory, Hooks).Create<{targetNames.Crudder}, {targetNames.TableMap}>(relatedTable);\n");
                     pluralCode.Append($"        List<object?> values = [.. sources{sourceFilter}.Select(entity => Table.{names.Properties[linkPair[0]]}.GetDbValue(entity.{names.Properties[linkPair[0]]})).Distinct()];\n");
                     pluralCode.Append("        IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? sorting = orderBy?.Invoke(relatedTable);\n");

@@ -13,8 +13,8 @@ using Xunit;
 using Zenze.Migrations.MariaDb;
 using Zenze.Orm;
 using Zenze.Providers.MariaDb;
-using Zenze.Providers.MySql;
 using Zenze.Queries;
+using Zenze.Queries.Mapping;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.Schema;
@@ -74,7 +74,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await using QuerySession session = new(dataSource, MariaDbDialect.Instance);
         await session.ExecuteAsync("DROP TABLE IF EXISTS template");
         await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        await IgnoreScenario.RunAsync(session, MySqlIgnore.Instance, MySqlIgnore.Instance);
+        await IgnoreScenario.RunAsync(session, IgnoreModifier.Instance, IgnoreModifier.Instance);
         await session.ExecuteAsync("DELETE FROM template");
         await OrmExtensionsScenario.RunMySqlAsync(session);
     }
@@ -127,7 +127,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
 
         //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
         RecordingHook hook = new();
-        crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        crudder = new CrudderFactory(session, hooks: [hook]).Create<FixtureCrudder>();
         List<FixtureEntity> many = [.. new[] { "x", "yy" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(2, await crudder.InsertManyAsync(many));
         Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
@@ -150,7 +150,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await session.ExecuteAsync("DROP DATABASE IF EXISTS zenze_tenant_m");
         await session.ExecuteAsync("CREATE DATABASE zenze_tenant_m");
         await session.ExecuteAsync("CREATE TABLE zenze_tenant_m.template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        FixtureCrudder crudder = new CrudderFactory(session, null, "zenze_tenant_m").Create<FixtureCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session, new TableMapFactory(session, "zenze_tenant_m")).Create<FixtureCrudder>();
 
         FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
         Assert.Equal(1, await crudder.InsertAsync(entity));

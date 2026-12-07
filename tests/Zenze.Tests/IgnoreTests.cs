@@ -40,7 +40,7 @@ public sealed class IgnoreTests
     {
         UpdateQuery Create() => new UpdateQuery().Update("users").Set("email", "b").Where(w => w.AddComparison("id", 1));
         Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", MySqlIgnoreExtensions.Ignore(Create()).GetQuery(MySqlDialect.Instance).query);
-        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().SetModifier(MySqlIgnore.Instance).GetQuery(MariaDbDialect.Instance).query);
+        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().AddModifier(IgnoreModifier.Instance).GetQuery(MariaDbDialect.Instance).query);
         Assert.Equal("UPDATE OR IGNORE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", SqliteIgnoreExtensions.Ignore(Create()).GetQuery(SqliteDialect.Instance).query);
         Assert.Equal("UPDATE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", Create().GetQuery(PostgreSqlDialect.Instance).query);
     }
@@ -57,5 +57,34 @@ public sealed class IgnoreTests
         Assert.Equal("DELETE /*+ MAX_EXECUTION_TIME(1000) */ IGNORE FROM `users` WHERE `id` = @p0", Create().AddHint(OptimizerHint.MaxExecutionTime(1000)).GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("DELETE IGNORE FROM `users`", new DeleteQuery().From("users").WithoutWhere().Ignore().GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("DELETE IGNORE `o` FROM `orders` AS `o` INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id` WHERE `u`.`country` = @p0", new DeleteQuery().From("orders", "o").InnerJoin(("users", "u"), "id", "o.user_id").Where(w => w.AddComparison("u.country", "FR")).Ignore().GetQuery(MySqlDialect.Instance).query);
+    }
+
+    /// <summary>
+    /// A database without the modifier for a statement refuses it when the query is built: UPDATE and DELETE on PostgreSQL, DELETE on SQLite, SELECT everywhere.
+    /// </summary>
+    [Fact]
+    public void RefusesTheModifierWhereTheDatabaseHasNone()
+    {
+        UpdateQuery update = new UpdateQuery().Update("users").Set("email", "b").Where(w => w.AddComparison("id", 1)).AddModifier(IgnoreModifier.Instance);
+        DeleteQuery delete = new DeleteQuery().From("users").Where(w => w.AddComparison("id", 1)).AddModifier(IgnoreModifier.Instance);
+        SelectQuery select = new SelectQuery().From("users").AddModifier(IgnoreModifier.Instance);
+        Assert.Throws<NotSupportedException>(() => update.GetQuery(PostgreSqlDialect.Instance));
+        Assert.Throws<NotSupportedException>(() => delete.GetQuery(PostgreSqlDialect.Instance));
+        Assert.Throws<NotSupportedException>(() => delete.GetQuery(SqliteDialect.Instance));
+        Assert.Throws<NotSupportedException>(() => select.GetQuery(MySqlDialect.Instance));
+        Assert.Throws<NotSupportedException>(() => select.GetQuery(SqliteDialect.Instance));
+    }
+
+    /// <summary>
+    /// A modifier already present is not added again, so that Ignore called twice writes one IGNORE, and a null modifier is refused.
+    /// </summary>
+    [Fact]
+    public void AddsAModifierOnlyOnce()
+    {
+        Assert.Equal("INSERT IGNORE INTO `users` (`id`) VALUES (@p0)", new InsertQuery().Into("users").Values(("id", 1)).Ignore().Ignore().AddModifier(IgnoreModifier.Instance).GetQuery(MySqlDialect.Instance).query);
+        IQueryModifier? noModifier = null;
+#pragma warning disable CS8604
+        Assert.Throws<ArgumentNullException>(() => new InsertQuery().AddModifier(noModifier));
+#pragma warning restore CS8604
     }
 }

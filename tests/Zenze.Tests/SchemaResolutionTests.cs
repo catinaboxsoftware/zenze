@@ -31,18 +31,18 @@ public sealed class SchemaResolutionTests
         first.ServiceProvider.GetRequiredService<TenantChoice>().Server = "123";
         CrudderFactory firstFactory = first.ServiceProvider.GetRequiredService<CrudderFactory>();
         Assert.Same(first.ServiceProvider.GetRequiredService<TableMapFactory>(), firstFactory.TableMapFactory);
-        FixtureTableMap firstMap = firstFactory.CreateTableMap<FixtureTableMap>();
+        FixtureTableMap firstMap = firstFactory.TableMapFactory.Create<FixtureTableMap>();
         Assert.Equal("tenant_123", ((ITableMap)firstMap).Schema);
         Assert.Equal("tenant_123", ((ITableMap)firstFactory.Create<FixtureCrudder>().Table).Schema);
-        Assert.Null(((ITableMap)firstFactory.CreateTableMap<FixtureTableMap>(null, null)).Schema);
+        Assert.Null(((ITableMap)firstFactory.TableMapFactory.Create<FixtureTableMap>(null, (string?)null)).Schema);
         using IServiceScope second = provider.CreateScope();
         second.ServiceProvider.GetRequiredService<TenantChoice>().Server = "456";
-        Assert.Equal("tenant_456", ((ITableMap)second.ServiceProvider.GetRequiredService<CrudderFactory>().CreateTableMap<FixtureTableMap>()).Schema);
+        Assert.Equal("tenant_456", ((ITableMap)second.ServiceProvider.GetRequiredService<CrudderFactory>().TableMapFactory.Create<FixtureTableMap>()).Schema);
         Assert.Equal("tenant_123", ((ITableMap)firstMap).Schema);
-        Assert.Throws<ArgumentException>(() => new CrudderFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), schema: "tenant_#", resolveSchema: _ => "").CreateTableMap<FixtureTableMap>());
+        Assert.Throws<ArgumentException>(() => new TableMapFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), "tenant_#", _ => "").Create<FixtureTableMap>());
         FixtureTableMap shared = new("s", "shared");
         Assert.Same(shared, firstFactory.Create<FixtureCrudder, FixtureTableMap>(shared).Table);
-        Assert.Equal("tenant_#", ((ITableMap)new CrudderFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), schema: "tenant_#").CreateTableMap<FixtureTableMap>()).Schema);
+        Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), "tenant_#").Create<FixtureTableMap>()).Schema);
     }
 
     /// <summary>

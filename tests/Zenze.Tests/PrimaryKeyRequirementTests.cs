@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
@@ -42,7 +41,7 @@ public sealed class PrimaryKeyRequirementTests
     public async Task CrudderRefusesAMapWithoutAPrimaryKey()
     {
         await using QuerySession session = new(new RecordingDbSession(), MySqlDialect.Instance);
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => new CrudderFactory(session, (IReadOnlyList<ICrudderHook>?)null).Create<NoKeyCrudder>());
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => new CrudderFactory(session).Create<NoKeyCrudder>());
         Assert.Contains("no_key", exception.Message);
     }
 }

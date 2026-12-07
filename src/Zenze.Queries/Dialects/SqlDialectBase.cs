@@ -239,12 +239,14 @@ public abstract class SqlDialectBase
     public virtual void AppendInsertSelect(QueryBuildContext ctx, IQuery source, bool hasConflict) => source.AppendQueryStub(ctx);
 
     /// <summary>
-    /// Writes the modifier that makes an INSERT skip the rows the database would refuse, right after the statement keyword and its hints
-    /// (e.g. <c>IGNORE</c> in MySQL, <c>OR IGNORE</c> in SQLite), with the meaning the database gives it
+    /// Writes a modifier of a statement, followed by a space, right after the statement keyword and its hints (e.g. <c>IGNORE</c> in MySQL, <c>OR IGNORE</c> in SQLite),
+    /// with the meaning the database gives it
     /// </summary>
     /// <param name="ctx">The build context</param>
-    /// <returns>True if the modifier was written; false for a database without it, which then skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
-    public virtual bool AppendInsertIgnore(QueryBuildContext ctx) => false;
+    /// <param name="kind">The statement of the query</param>
+    /// <param name="modifier">The modifier</param>
+    /// <returns>True if the modifier was written; false for a database without it for that statement, which refuses it, except for the <see cref="IgnoreModifier"/> of an INSERT, which skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
+    public virtual bool AppendModifier(QueryBuildContext ctx, QueryKind kind, IQueryModifier modifier) => false;
 
 
     /// <summary>

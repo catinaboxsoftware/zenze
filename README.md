@@ -352,14 +352,14 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `ExistsWhereAsync(where)` | `SELECT` of the key with `LIMIT 1`: whether a row matches |
 | `SelectDistinctAllAsync`, `SelectDistinctWhereAsync` | the same with `SELECT DISTINCT` |
 | `SelectQueryAsync(query)` | runs your `SelectQuery` and reads its rows as entities, finding the columns by name |
-| `CountWhereAsync`, `CountDistinctWhereAsync` | `COUNT(*)`, `COUNT(DISTINCT key)` |
+| `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT key)` |
 | `InsertAsync(entity)` | `INSERT` of the columns set, then reads back the key, the defaults and the generated columns (with `RETURNING` where available, otherwise `LAST_INSERT_ID()` and a select by key, in a transaction) |
 | `InsertManyAsync(entities)` | `InsertAsync` for every entity, sent in batches of 500 entities, one round trip each, when the driver supports batches (otherwise one at a time) |
 | `BulkInsertAsync(entities)` | multi-row `INSERT`s, the fastest, without reading back and without hooks |
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql`) | binary `COPY` of PostgreSQL, faster than `BulkInsertAsync` for thousands of rows; no skipping of refused rows, no read back, no hooks |
 | `UpdateAsync(entity)`, `UpdateManyAsync` | `UPDATE` of the changed columns by primary key; nothing runs when nothing changed |
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
-| `UpdateAsync(entity, modifier)`, `UpdateManyAsync`, `DeleteAsync`, `DeleteManyAsync`, `DeleteWhereAsync`, `DeleteAllAsync`, each with a `modifier` | the same, with the modifier of a provider package that skips the rows the database refuses: `MySqlIgnore.Instance` (MySQL: update and delete; MariaDB: delete only) or `SqliteIgnore.Instance` (SQLite: update only); PostgreSQL has none |
+| `UpdateAsync(entity, modifier)`, `UpdateManyAsync`, `DeleteAsync`, `DeleteManyAsync`, `DeleteWhereAsync`, `DeleteAllAsync`, each with a `modifier` | the same, with a query modifier, e.g. `IgnoreModifier.Instance`, that the dialect writes: skipping the rows the database refuses with `UPDATE IGNORE` and `DELETE IGNORE` (MySQL, MariaDB) or `UPDATE OR IGNORE` (SQLite); where the database has no such statement (PostgreSQL, and `DELETE` on SQLite) it refuses it with `NotSupportedException` when the query is built |
 | `RefreshAsync(entity)` | reads the row again |
 | `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` by key (one statement per entity, in a transaction for more entities), or by conditions (never with empty conditions) |
 | `DeleteAllAsync()` | `DELETE` of every row, with no conditions: the explicit way to empty the table (a `DELETE`, not a `TRUNCATE`: it fires triggers and does not reset auto-increment values) |
@@ -373,7 +373,7 @@ The `Ignore` variants use the native form of each database, with its meaning:
 | PostgreSQL | `ON CONFLICT DO NOTHING`: skips only the unique key and exclusion constraint conflicts | none: PostgreSQL has no such `UPDATE` | none: PostgreSQL has no such `DELETE` |
 | SQLite | `INSERT OR IGNORE`: skips UNIQUE, PRIMARY KEY, NOT NULL and CHECK violations, not the foreign keys | `UPDATE OR IGNORE`, the same | none: SQLite has no such `DELETE` |
 
-Update and delete skip the refused rows only where the database has a way to do it, so their modifier is in the package of that database and PostgreSQL does not offer it: `await users.UpdateAsync(user, MySqlIgnore.Instance)`, or `Ignore()` on an `UpdateQuery` or a `DeleteQuery`. MariaDB does not tell the rows `UPDATE IGNORE` skips, so the crudder refuses it there with `NotSupportedException` (an `UpdateQuery` with `Ignore()` still runs). The insert is available everywhere, as the table shows.
+Update and delete skip the refused rows only where the database has a way to do it: `await users.UpdateAsync(user, IgnoreModifier.Instance)`, or `Ignore()` on an `UpdateQuery` or a `DeleteQuery` with `Zenze.Providers.MySql` or `Zenze.Providers.Sqlite` (on the core queries, `AddModifier(IgnoreModifier.Instance)` is the same, and `Insert` has `Ignore()` itself). The dialect writes the modifier, and refuses it where the database has none, as the table shows. MariaDB does not tell the rows `UPDATE IGNORE` skips, so the crudder refuses it there with `NotSupportedException` (an `UpdateQuery` with `Ignore()` still runs). The insert is available everywhere. `Zenze.Orm.MySql` and `Zenze.Orm.Sqlite` have the named forms (`UpdateIgnoreAsync`, `DeleteIgnoreAsync`...).
 
 To skip only the unique key conflicts on every database, write the insert with `OnConflictIgnore()`. `BulkInsertIgnoreAsync` does not read the rows back, so it cannot tell the skipped ones: it clears the changes of every entity, as `BulkInsertAsync` does.
 
@@ -392,7 +392,7 @@ public sealed class UserQueries(CrudderFactory crudders)
     public async Task<List<User>> GetOnlineAsync()
     {
         UserCrudder users = crudders.Create<UserCrudder>("u");
-        SessionTableMap s = crudders.CreateTableMap<SessionTableMap>("s");
+        SessionTableMap s = crudders.TableMapFactory.Create<SessionTableMap>("s");
         users.JoinTableMap(s, users.Table.Id, s.UserId);   // INNER JOIN; also JoinType.Left, more column pairs or an ON condition
         return await users.SelectDistinctWhereAsync(s.Active.EqualTo(true));
     }
@@ -430,7 +430,7 @@ data source (one for each connection string, for the whole application)   the po
             └─ OrderCrudder                                               uses the session of the factory for every query
 ```
 
-A `CrudderFactory` can have a default schema: the crudders and maps it creates without a schema take it (`crudders.Create<OrderCrudder>("o")`); `Create<T>(alias, schema)` and `CreateTableMap<T>(alias, schema)` choose another one, also `null` for the database of the connection.
+A `CrudderFactory` takes the `TableMapFactory` that gives the default schema (`new CrudderFactory(session, new TableMapFactory(session, "tenant"))`): the crudders and maps it creates without a schema take it (`crudders.Create<OrderCrudder>("o")`); `Create<T>(alias, schema)` and `TableMapFactory.Create<T>(alias, schema)` choose another one, also `null` for the database of the connection.
 
 ### Transactions
 
@@ -541,8 +541,8 @@ public sealed class TenantReports(CrudderFactory crudders)
     // the paid orders of Italian customers: the conditions are built on the maps first, then a crudder reads the orders on the same map
     public async Task<List<Order>> GetPaidInItalyAsync()
     {
-        OrderTableMap o = crudders.CreateTableMap<OrderTableMap>("o");           // default schema of the factory
-        UserTableMap u = crudders.CreateTableMap<UserTableMap>("u", "common");   // another schema
+        OrderTableMap o = crudders.TableMapFactory.Create<OrderTableMap>("o");           // default schema of the factory
+        UserTableMap u = crudders.TableMapFactory.Create<UserTableMap>("u", "common");   // another schema
         PredicateCollection where = o.Status.EqualTo("paid").AddAnd(u.Country.EqualTo("IT"));
 
         OrderCrudder orders = crudders.Create<OrderCrudder, OrderTableMap>(o);
@@ -583,10 +583,10 @@ public sealed class ReportService(
     [FromKeyedServices("analytics")] QuerySession analyticsSession)            // its session, for the queries written in code
 {
     // the users of the main database
-    public Task<long> CountShopUsersAsync() => shop.Create<UserCrudder>().CountWhereAsync();
+    public Task<long> CountShopUsersAsync() => shop.Create<UserCrudder>().CountAsync();
 
     // the users of the "analytics" database
-    public Task<long> CountAnalyticsUsersAsync() => analytics.Create<UserCrudder>().CountWhereAsync();
+    public Task<long> CountAnalyticsUsersAsync() => analytics.Create<UserCrudder>().CountAsync();
 
     // a query on the "analytics" database
     public Task<long> CountSessionsAsync() => analyticsSession.GetScalarAsync<long>(Query.Select(SqlExpression.Count()).From("sessions"));
@@ -687,7 +687,7 @@ public sealed class ActivityLogHook : ICrudderHook
 - **When it runs.** After `InsertAsync`, `InsertManyAsync` (once for each entity), `UpdateAsync`, `UpdateManyAsync`, their `Ignore` variants, `DeleteAsync` and `DeleteManyAsync` (once for each entity) and their `Ignore` variants, only when a row was written. The session given to the hook is the one of the crudder, so what the hook writes is in the same transaction.
 - **Work outside the database.** A hook runs before the commit: what must happen only once the write is committed (a message, a cache) goes in `session.AfterCommitAsync(...)` from the hook.
 - **When it does not run.** Writes without entities: `BulkInsertAsync`, `BulkInsertIgnoreAsync`, `BulkCopyAsync`, `DeleteWhereAsync`, `DeleteAllAsync()`, queries written by hand; rows skipped by an `Ignore` variant or modifier.
-- **Registration.** Every `ICrudderHook` registered in dependency injection is given to the `CrudderFactory` of every registration, in registration order; outside dependency injection pass them to `new CrudderFactory(session, hooks)`. A crudder gets the hooks of its factory when it is created, and they cannot be changed later (`crudder.Hooks` is read-only).
+- **Registration.** Every `ICrudderHook` registered in dependency injection is given to the `CrudderFactory` of every registration, in registration order; outside dependency injection pass them to `new CrudderFactory(session, hooks: hooks)`. A crudder gets the hooks of its factory when it is created, and they cannot be changed later (`crudder.Hooks` is read-only).
 
 ---
 

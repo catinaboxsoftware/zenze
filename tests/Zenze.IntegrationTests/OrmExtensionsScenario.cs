@@ -51,7 +51,7 @@ public static class OrmExtensionsScenario
         Assert.Equal(1, await crudder.DeleteManyIgnoreAsync([rows[1]]));
         Assert.Equal(1, await crudder.DeleteWhereIgnoreAsync(crudder.Table.Name.EqualTo("d")));
         Assert.Equal(1, await crudder.DeleteAllIgnoreAsync());
-        Assert.Equal(0L, await crudder.CountWhereAsync());
+        Assert.Equal(0L, await crudder.CountAsync());
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public static class OrmExtensionsScenario
         //due insiemi di colonne: con le note e senza, e la chiave a 0 lasciata al database
         List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = CreatedAt }, new() { Name = "b", Notes = "n", CreatedAt = CreatedAt }, new() { Id = 0, Name = "c", CreatedAt = CreatedAt }];
         Assert.Equal(3, await crudder.BulkCopyAsync(rows));
-        Assert.Equal(3L, await crudder.CountWhereAsync());
+        Assert.Equal(3L, await crudder.CountAsync());
         Assert.Equal(1L, await crudder.CountWhereAsync(crudder.Table.Notes.EqualTo("n")));
         Assert.All(rows, row => Assert.False(row.IsColumnChanged(crudder.Table.Name)));
 
@@ -76,11 +76,11 @@ public static class OrmExtensionsScenario
         FixtureEntity withNull = new() { Name = "d", Notes = null, CreatedAt = CreatedAt };
         Assert.Equal(1, await crudder.BulkCopyAsync([withNull]));
         await session.RollbackTransactionAsync();
-        Assert.Equal(3L, await crudder.CountWhereAsync());
+        Assert.Equal(3L, await crudder.CountAsync());
 
         //un nome duplicato fa fallire il caricamento, che non scrive nulla
         await Assert.ThrowsAnyAsync<Exception>(() => crudder.BulkCopyAsync([new FixtureEntity { Name = "e", CreatedAt = CreatedAt }, new FixtureEntity { Name = "a", CreatedAt = CreatedAt }]));
-        Assert.Equal(3L, await crudder.CountWhereAsync());
+        Assert.Equal(3L, await crudder.CountAsync());
 
         //senza colonne impostate il caricamento è rifiutato
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.BulkCopyAsync([new FixtureEntity()]));

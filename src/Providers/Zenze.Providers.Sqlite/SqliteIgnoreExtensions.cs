@@ -12,5 +12,5 @@ public static class SqliteIgnoreExtensions
     /// </summary>
     /// <param name="query">The query</param>
     /// <returns>The updated query</returns>
-    public static UpdateQuery Ignore(this UpdateQuery query) => query.SetModifier(SqliteIgnore.Instance);
+    public static UpdateQuery Ignore(this UpdateQuery query) => query.AddModifier(IgnoreModifier.Instance);
 }

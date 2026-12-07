@@ -48,13 +48,14 @@ public sealed class SchemaTests
     public async Task FactoryUsesItsDefaultSchema()
     {
         RecordingDbSession recording = new();
-        CrudderFactory crudders = new(new QuerySession(recording, MySqlDialect.Instance), null, "tenant_1");
+        QuerySession tenantSession = new(recording, MySqlDialect.Instance);
+        CrudderFactory crudders = new(tenantSession, new TableMapFactory(tenantSession, "tenant_1"));
 
         FixtureCrudder tenantCrudder = crudders.Create<FixtureCrudder>("t");
         Assert.Equal(("tenant_1", "t"), (((ITableMap)tenantCrudder.Table).Schema, ((ITableMap)tenantCrudder.Table).Alias));
         Assert.Null(((ITableMap)crudders.Create<FixtureCrudder>("t", null).Table).Schema);
-        Assert.Equal("tenant_1", ((ITableMap)crudders.CreateTableMap<FixtureTableMap>()).Schema);
-        Assert.Equal("common", ((ITableMap)crudders.CreateTableMap<FixtureTableMap>("c", "common")).Schema);
+        Assert.Equal("tenant_1", ((ITableMap)crudders.TableMapFactory.Create<FixtureTableMap>()).Schema);
+        Assert.Equal("common", ((ITableMap)crudders.TableMapFactory.Create<FixtureTableMap>("c", "common")).Schema);
         Assert.Equal("archive", ((ITableMap)new TableMapFactory().Create<FixtureTableMap>(null, "archive")).Schema);
 
         await tenantCrudder.SelectByPrimaryKeyAsync(1);
@@ -62,7 +63,7 @@ public sealed class SchemaTests
 
         //unisco la stessa tabella di due schemi senza alias: i nomi qualificati la distinguono
         FixtureCrudder plainCrudder = crudders.Create<FixtureCrudder>();
-        FixtureTableMap common = crudders.CreateTableMap<FixtureTableMap>(null, "common");
+        FixtureTableMap common = crudders.TableMapFactory.Create<FixtureTableMap>(null, "common");
         await plainCrudder.JoinTableMap(common, plainCrudder.Table.Name, common.Name).SelectAllAsync();
         Assert.Contains("FROM `tenant_1`.`template` INNER JOIN `common`.`template` ON `common`.`template`.`name` = `tenant_1`.`template`.`name`", recording.Sql[1]);
     }
@@ -74,7 +75,7 @@ public sealed class SchemaTests
     public async Task CrudderUsesAnExistingTableMap()
     {
         RecordingDbSession recording = new();
-        CrudderFactory crudders = new(new QuerySession(recording, MySqlDialect.Instance), [new NoHook()]);
+        CrudderFactory crudders = new(new QuerySession(recording, MySqlDialect.Instance), hooks: [new NoHook()]);
         FixtureTableMap existing = new TableMapFactory().Create<FixtureTableMap>("x", "tenant_2");
         PredicateCollection where = new PredicateCollection().AddComparison(existing.Name, "a");
 

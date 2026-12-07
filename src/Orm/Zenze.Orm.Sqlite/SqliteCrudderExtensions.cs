@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Providers.Sqlite;
+using Zenze.Queries;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Orm.Sqlite;
@@ -20,7 +20,7 @@ public static class SqliteCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateAsync(entity, SqliteIgnore.Instance, cancellationToken, caller);
+        => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, caller);
 
     /// <summary>
     /// Updates more entities as <c>UpdateManyAsync</c> does, skipping the rows the database refuses (OR IGNORE)
@@ -30,5 +30,5 @@ public static class SqliteCrudderExtensions
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateManyAsync(entities, SqliteIgnore.Instance, cancellationToken, caller);
+        => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, caller);
 }

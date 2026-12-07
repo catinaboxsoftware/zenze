@@ -97,7 +97,7 @@ public sealed class SqliteTests : IDisposable
 
         //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
         RecordingHook hook = new();
-        crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        crudder = new CrudderFactory(session, hooks: [hook]).Create<FixtureCrudder>();
         List<FixtureEntity> many = [.. new[] { "x", "yy" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(2, await crudder.InsertManyAsync(many));
         Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
@@ -163,7 +163,7 @@ public sealed class SqliteTests : IDisposable
         await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(ConnectionString);
         await using QuerySession session = new(dataSource, SqliteDialect.Instance);
         await session.ExecuteAsync("CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
-        await IgnoreScenario.RunAsync(session, SqliteIgnore.Instance, null);
+        await IgnoreScenario.RunAsync(session, IgnoreModifier.Instance, null);
         await session.ExecuteAsync("DELETE FROM template");
         await SqliteOrmExtensionsScenario.RunAsync(session);
     }
@@ -443,6 +443,7 @@ public sealed class SqliteTests : IDisposable
                 using RelationSqlite.Data.TableMaps;
                 using Zenze.Orm;
                 using Zenze.Queries;
+                using Zenze.Queries.Mapping;
 
                 namespace RelationSqlite.Data;
 
@@ -458,7 +459,7 @@ public sealed class SqliteTests : IDisposable
                     /// <returns>The observed result counts</returns>
                     public static async Task<string> RunAsync(QuerySession session)
                     {
-                        CrudderFactory factory = new(session, resolveSchema: context => context.SchemaReference == "logical" ? "main" : context.SchemaReference);
+                        CrudderFactory factory = new(session, new TableMapFactory(session, null, context => context.SchemaReference == "logical" ? "main" : context.SchemaReference));
                         RelUserCrudder users = factory.Create<RelUserCrudder>();
                         RelProfileCrudder profiles = factory.Create<RelProfileCrudder>();
                         var selectedProfiles = await users.GetRelatedRelProfileListByUserIdAsync(new RelUser { UserId = 1 });

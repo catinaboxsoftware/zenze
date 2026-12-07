@@ -47,8 +47,8 @@ public sealed class TypeSchemaMappingTests
                 return context.SchemaReference == "logical.types" ? owner : context.SchemaReference;
             };
             TableMapFactory factory = new(resolveSchema: resolveSchema);
-            MethodInfo create = typeof(TableMapFactory).GetMethods().Single(method => method.Name == "Create" && method.IsPublic && method.GetParameters().Length == 3).MakeGenericMethod(type);
-            ITableMap map = create.Invoke(factory, ["t", "tenant", null]) as ITableMap ?? throw new InvalidOperationException();
+            MethodInfo create = typeof(TableMapFactory).GetMethods().Single(method => method.Name == "Create" && method.IsPublic && method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual([typeof(string), typeof(string)])).MakeGenericMethod(type);
+            ITableMap map = create.Invoke(factory, ["t", "tenant"]) as ITableMap ?? throw new InvalidOperationException();
             ColumnMap<string> state = map.Columns.OfType<ColumnMap<string>>().Single(column => column.Name == "state");
             ISqlExpression expression = state.GetDbValue("ready") as ISqlExpression ?? throw new InvalidOperationException();
             SelectQuery selectQuery = new SelectQuery().Select(expression);

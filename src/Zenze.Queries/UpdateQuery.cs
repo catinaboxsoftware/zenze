@@ -17,11 +17,6 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     private readonly List<(IQueryStub Column, IColumnMap? MappedColumn, ISqlExpression Value)> _assignments = [];
 
     /// <summary>
-    /// The modifier written after the statement keyword, or null for none (<see cref="SetModifier"/>)
-    /// </summary>
-    private IStatementModifier? _modifier;
-
-    /// <summary>
     /// Adds a table to update; more tables, like joins, are supported only by some databases (e.g. MySQL)
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
@@ -110,17 +105,6 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
         return Self;
     }
 
-    /// <summary>
-    /// Sets the modifier written after the UPDATE keyword, such as the one that skips the rows the database would refuse (<c>Ignore()</c> with Zenze.Providers.MySql or Zenze.Providers.Sqlite)
-    /// </summary>
-    /// <param name="modifier">The modifier, or null for none</param>
-    /// <returns>The updated query</returns>
-    public UpdateQuery SetModifier(IStatementModifier? modifier)
-    {
-        _modifier = modifier;
-        return Self;
-    }
-
     /// <inheritdoc />
     private protected override void AppendQuery(QueryBuildContext ctx)
     {
@@ -131,7 +115,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
         AppendHeader(ctx);
         ctx.Sql.Append("UPDATE ");
         AppendHints(ctx);
-        _modifier?.Append(ctx);
+        AppendModifiers(ctx, QueryKind.Update);
         AppendTablesAndJoins(ctx);
         ctx.Sql.Append(" SET ");
         for (int i = 0; i < _assignments.Count; i++)

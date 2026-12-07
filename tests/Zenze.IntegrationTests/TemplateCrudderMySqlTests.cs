@@ -54,7 +54,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using QuerySession session = new(dataSource, MySqlDialect.Instance);
         await session.ExecuteAsync("DROP TABLE IF EXISTS template");
         await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        await IgnoreScenario.RunAsync(session, MySqlIgnore.Instance, MySqlIgnore.Instance);
+        await IgnoreScenario.RunAsync(session, IgnoreModifier.Instance, IgnoreModifier.Instance);
         await session.ExecuteAsync("DELETE FROM template");
         await OrmExtensionsScenario.RunMySqlAsync(session);
     }
@@ -163,7 +163,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Equal(5, await crudder.CountWhereAsync(new PredicateCollection().AddComparison(table.Notes, "bulk")));
 
         Assert.Equal(2, await crudder.DeleteWhereAsync(recent));
-        Assert.Equal(3, await crudder.CountWhereAsync());
+        Assert.Equal(3, await crudder.CountAsync());
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.DeleteWhereAsync(new PredicateCollection()));
     }
 
@@ -234,7 +234,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
         RecordingHook hook = new();
-        CrudderFactory crudders = new(session, [hook]);
+        CrudderFactory crudders = new(session, hooks: [hook]);
         FixtureCrudder crudder = crudders.Create<FixtureCrudder>();
 
         FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1) };
@@ -259,7 +259,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         //verifico che un hook che fallisce annulli la scrittura
         hook.Fails = true;
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.InsertAsync(new FixtureEntity { Name = "rolled back", CreatedAt = new DateTime(2026, 1, 3) }));
-        Assert.Equal(3, await crudder.CountWhereAsync());
+        Assert.Equal(3, await crudder.CountAsync());
     }
 
     /// <summary>
@@ -275,7 +275,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await session.ExecuteAsync("DROP DATABASE IF EXISTS zenze_tenant_b");
         await session.ExecuteAsync("CREATE DATABASE zenze_tenant_b");
         await session.ExecuteAsync("CREATE TABLE zenze_tenant_b.template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
-        CrudderFactory crudders = new(session, null, "zenze_tenant_b");
+        CrudderFactory crudders = new(session, new TableMapFactory(session, "zenze_tenant_b"));
         FixtureCrudder tenantCrudder = crudders.Create<FixtureCrudder>();
 
         FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1) };
@@ -285,13 +285,13 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         Assert.Equal(1, await tenantCrudder.UpdateAsync(entity));
         Assert.Equal(4, entity.NameLength);
         Assert.True(await tenantCrudder.RefreshAsync(entity));
-        Assert.Equal((0, 1), (await crudders.Create<FixtureCrudder>(null, null).CountWhereAsync(), await tenantCrudder.CountWhereAsync()));
+        Assert.Equal((0, 1), (await crudders.Create<FixtureCrudder>(null, null).CountAsync(), await tenantCrudder.CountAsync()));
 
         //unisco la tabella del database di default a quella dell'altro database nella stessa query
         FixtureCrudder defaultCrudder = crudders.Create<FixtureCrudder>("d", null);
         await defaultCrudder.InsertAsync(new FixtureEntity { Name = "abcd", CreatedAt = new DateTime(2026, 1, 2) });
-        FixtureTableMap tenantTable = crudders.CreateTableMap<FixtureTableMap>("b");
-        Assert.Equal(1, await defaultCrudder.JoinTableMap(tenantTable, defaultCrudder.Table.Name, tenantTable.Name).CountWhereAsync());
+        FixtureTableMap tenantTable = crudders.TableMapFactory.Create<FixtureTableMap>("b");
+        Assert.Equal(1, await defaultCrudder.JoinTableMap(tenantTable, defaultCrudder.Table.Name, tenantTable.Name).CountAsync());
 
         //con i due tipi scritti per esteso il crudder usa la stessa mappa, con il suo alias e il suo schema
         FixtureCrudder sameMapCrudder = crudders.Create<FixtureCrudder, FixtureTableMap>(tenantTable);
@@ -354,7 +354,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         await using MySqlDataSource dataSource = new(db.ConnectionString);
         await using QuerySession session = await CreateSessionWithTableAsync(dataSource);
         RecordingHook hook = new();
-        FixtureCrudder crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session, hooks: [hook]).Create<FixtureCrudder>();
         FixtureEntity entity = new() { Name = "abc", CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0) };
         Assert.Equal(1, await crudder.InsertAsync(entity));
         Assert.Equal(3, entity.NameLength);

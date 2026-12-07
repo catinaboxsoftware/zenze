@@ -16,27 +16,16 @@ public sealed class CrudderFactory
     private readonly IReadOnlyList<ICrudderHook> _hooks;
 
     /// <summary>
-    /// Creates a standalone factory and its table map factory
+    /// Creates a factory on a session, with the table map factory that gives the schema to the crudders it creates
     /// </summary>
     /// <param name="session">The database session</param>
-    /// <param name="hooks">The write hooks, or null for none</param>
-    /// <param name="schema">The default schema reference, or null for the connection default</param>
-    /// <param name="resolveSchema">Resolves schema requests, or null for identity</param>
-    public CrudderFactory(QuerySession session, IReadOnlyList<ICrudderHook>? hooks = null, string? schema = null, Func<SchemaResolutionContext, string>? resolveSchema = null) : this(session, new TableMapFactory(session, schema, resolveSchema), hooks)
-    {
-    }
-
-    /// <summary>
-    /// Creates a factory using the supplied table map factory
-    /// </summary>
-    /// <param name="session">The database session</param>
-    /// <param name="tableMapFactory">The shared table map factory</param>
+    /// <param name="tableMapFactory">The shared table map factory, or null for one without a default schema nor a resolver</param>
     /// <param name="hooks">The write hooks, or null for none</param>
     /// <exception cref="ArgumentException">Thrown when the map factory belongs to a different session</exception>
-    public CrudderFactory(QuerySession session, TableMapFactory tableMapFactory, IReadOnlyList<ICrudderHook>? hooks)
+    public CrudderFactory(QuerySession session, TableMapFactory? tableMapFactory = null, IReadOnlyList<ICrudderHook>? hooks = null)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(tableMapFactory);
+        tableMapFactory ??= new TableMapFactory(session);
         if (tableMapFactory.Session != null && !ReferenceEquals(tableMapFactory.Session, session))
         {
             throw new ArgumentException("The table map factory belongs to a different query session", nameof(tableMapFactory));
@@ -57,11 +46,6 @@ public sealed class CrudderFactory
     public TableMapFactory TableMapFactory { get; }
 
     /// <summary>
-    /// Gets the default schema reference of the table map factory
-    /// </summary>
-    public string? Schema => TableMapFactory.Schema;
-
-    /// <summary>
     /// Creates a crudder using its generated or factory default schema
     /// </summary>
     /// <typeparam name="TCrudder">The crudder type</typeparam>
@@ -77,23 +61,6 @@ public sealed class CrudderFactory
     /// <param name="schema">The schema reference, or null for the connection default</param>
     /// <returns>The crudder</returns>
     public TCrudder Create<TCrudder>(string? alias, string? schema) where TCrudder : ICrudder<TCrudder> => TCrudder.Create(Session, alias, schema, _hooks, TableMapFactory);
-
-    /// <summary>
-    /// Creates a table map through the shared factory
-    /// </summary>
-    /// <typeparam name="TTableMap">The map type</typeparam>
-    /// <param name="alias">The SQL alias, or null for none</param>
-    /// <returns>The map</returns>
-    public TTableMap CreateTableMap<TTableMap>(string? alias = null) where TTableMap : ITableMap<TTableMap> => TableMapFactory.Create<TTableMap>(alias);
-
-    /// <summary>
-    /// Creates a table map through the shared factory using an explicit schema reference
-    /// </summary>
-    /// <typeparam name="TTableMap">The map type</typeparam>
-    /// <param name="alias">The SQL alias</param>
-    /// <param name="schema">The schema reference, or null for the connection default</param>
-    /// <returns>The map</returns>
-    public TTableMap CreateTableMap<TTableMap>(string? alias, string? schema) where TTableMap : ITableMap<TTableMap> => TableMapFactory.Create<TTableMap>(alias, schema);
 
     /// <summary>
     /// Creates a crudder on an existing map without resolving it again

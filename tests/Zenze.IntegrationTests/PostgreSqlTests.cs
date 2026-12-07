@@ -137,7 +137,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
 
         //inserisco più entità in un batch di INSERT ... RETURNING, con gli hook
         RecordingHook hook = new();
-        crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        crudder = new CrudderFactory(session, hooks: [hook]).Create<FixtureCrudder>();
         List<FixtureEntity> many = [.. new[] { "x", "yy" }.Select(name => new FixtureEntity { Name = name, CreatedAt = new DateTime(2026, 1, 2) })];
         Assert.Equal(2, await crudder.InsertManyAsync(many));
         Assert.Equal(new[] { 2, 3 }, many.Select(item => item.Id));
@@ -354,6 +354,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
             using Gen.Data.Enums;
             using Zenze.Orm;
             using Zenze.Queries;
+            using Zenze.Queries.Mapping;
 
             namespace Gen.Data;
 
@@ -361,7 +362,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
             {
                 public static async Task<string> RunAsync(QuerySession session, string? schema)
                 {
-                    GenItemCrudder crudder = new CrudderFactory(session, null, schema).Create<GenItemCrudder>();
+                    GenItemCrudder crudder = new CrudderFactory(session, new TableMapFactory(session, schema)).Create<GenItemCrudder>();
                     GenItem item = new() { Name = "abc", Data = "{\"a\": 1}", Mood = GenItemEnums.Mood.Happy, Moods = ["happy", "sad"], Code = "X1", Address = IPAddress.Parse("10.0.0.1"), OpensAt = new TimeOnly(9, 30) };
                     int inserted = await crudder.InsertAsync(item);
                     string insertedText = $"{inserted} {item.Id} {item.NameLength} {item.Token != Guid.Empty}";

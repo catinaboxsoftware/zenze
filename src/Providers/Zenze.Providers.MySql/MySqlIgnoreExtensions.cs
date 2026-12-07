@@ -12,12 +12,12 @@ public static class MySqlIgnoreExtensions
     /// </summary>
     /// <param name="query">The query</param>
     /// <returns>The updated query</returns>
-    public static UpdateQuery Ignore(this UpdateQuery query) => query.SetModifier(MySqlIgnore.Instance);
+    public static UpdateQuery Ignore(this UpdateQuery query) => query.AddModifier(IgnoreModifier.Instance);
 
     /// <summary>
     /// Skips the rows MySQL or MariaDB would refuse to delete, with <c>DELETE IGNORE</c>
     /// </summary>
     /// <param name="query">The query</param>
     /// <returns>The updated query</returns>
-    public static DeleteQuery Ignore(this DeleteQuery query) => query.SetModifier(MySqlIgnore.Instance);
+    public static DeleteQuery Ignore(this DeleteQuery query) => query.AddModifier(IgnoreModifier.Instance);
 }

@@ -76,7 +76,7 @@ public sealed class HostApplicationBuilderExtensionsTests
         CrudderFactory common = scope.ServiceProvider.GetRequiredKeyedService<CrudderFactory>("common");
         CrudderFactory tenant = scope.ServiceProvider.GetRequiredKeyedService<CrudderFactory>("tenant_foo_0042");
         CrudderFactory far = scope.ServiceProvider.GetRequiredKeyedService<CrudderFactory>("far_0001");
-        Assert.Equal(("common", "tenant_foo_0042", "far_0001"), (common.Schema, tenant.Schema, far.Schema));
+        Assert.Equal(("common", "tenant_foo_0042", "far_0001"), (common.TableMapFactory.Schema, tenant.TableMapFactory.Schema, far.TableMapFactory.Schema));
         Assert.Same(common.Session, tenant.Session);
         Assert.NotSame(common.Session, far.Session);
         Assert.IsType<MariaDbDialect>(far.Session.Dialect);
@@ -108,7 +108,7 @@ public sealed class HostApplicationBuilderExtensionsTests
         secondChoice.Schema = "tenant_b";
         CrudderFactory secondCrudders = second.ServiceProvider.GetRequiredService<CrudderFactory>();
 
-        Assert.Equal(("tenant_a", "tenant_b"), (firstCrudders.Schema, secondCrudders.Schema));
+        Assert.Equal(("tenant_a", "tenant_b"), (firstCrudders.TableMapFactory.Schema, secondCrudders.TableMapFactory.Schema));
         Assert.Same(firstCrudders.Session, first.ServiceProvider.GetRequiredService<QuerySession>());
         Assert.Equal("Server=server-b;User ID=app", host.Services.GetRequiredService<ZenzeDataSources>().GetSessionFactory(MySqlDialect.Instance, "Server=server-b;User ID=app", _ => throw new InvalidOperationException("The data source was not kept")).DataSource.ConnectionString);
         Assert.Throws<ArgumentException>(() => new DatabaseTarget(" "));

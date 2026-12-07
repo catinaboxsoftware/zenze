@@ -38,7 +38,7 @@ public sealed class CrudderTests
     public void CreatesACrudderOnAnExistingMapWithBothTypes()
     {
         CrudderFactory crudders = new(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance));
-        FixtureTableMap map = crudders.CreateTableMap<FixtureTableMap>("t");
+        FixtureTableMap map = crudders.TableMapFactory.Create<FixtureTableMap>("t");
         Assert.Same(map, crudders.Create<FixtureCrudder, FixtureTableMap>(map).Table);
     }
 
@@ -82,7 +82,7 @@ public sealed class CrudderTests
         await crudder.SelectByPrimaryKeyAsync(1);
         await crudder.SelectAllAsync();
         crudder.TagQueries = false;
-        await crudder.CountWhereAsync();
+        await crudder.CountAsync();
 
         Assert.StartsWith("/* FixtureCrudder.SelectByPrimaryKeyAsync */ SELECT", session.Sql[0]);
         Assert.StartsWith("/* FixtureCrudder.SelectAllAsync */ SELECT", session.Sql[1]);

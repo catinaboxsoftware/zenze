@@ -193,6 +193,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
         ctx.Sql.Append("SELECT ");
         AppendHints(ctx);
         if (_distinct) ctx.Sql.Append("DISTINCT ");
+        AppendModifiers(ctx, QueryKind.Select);
         if (_selectColumns.Count == 0) ctx.Sql.Append('*');
         else AppendList(ctx, _selectColumns);
 

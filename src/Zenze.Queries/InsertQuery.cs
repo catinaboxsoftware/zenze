@@ -53,11 +53,6 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     private InsertConflict? _conflict;
 
     /// <summary>
-    /// Whether the rows the database would refuse are skipped, as the database does it (<see cref="Ignore"/>)
-    /// </summary>
-    private bool _isIgnore;
-
-    /// <summary>
     /// Sets the table the rows are inserted into (<c>INSERT INTO</c>)
     /// </summary>
     /// <param name="tableName">The table name, optionally qualified with the schema</param>
@@ -214,14 +209,10 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// Skips the rows the database would refuse, with the native form of the database: <c>INSERT IGNORE</c> on MySQL and MariaDB, which also turns other errors
     /// into warnings, <c>INSERT OR IGNORE</c> on SQLite, which also skips NOT NULL and CHECK violations, <c>ON CONFLICT DO NOTHING</c> on PostgreSQL,
     /// which skips only the unique key and exclusion constraint conflicts. To skip only the unique key conflicts on every database, use <see cref="OnConflictIgnore"/>.
-    /// It cannot be combined with OnConflictUpdate or OnConflictIgnore.
+    /// It cannot be combined with OnConflictUpdate or OnConflictIgnore. It adds the <see cref="IgnoreModifier"/>.
     /// </summary>
     /// <returns>The updated query</returns>
-    public InsertQuery Ignore()
-    {
-        _isIgnore = true;
-        return Self;
-    }
+    public InsertQuery Ignore() => AddModifier(IgnoreModifier.Instance);
 
     /// <summary>
     /// Adds columns of the inserted rows that the query returns, as with RETURNING (e.g. the generated key, <c>RETURNING id</c>), read as rows or as a scalar.
@@ -259,7 +250,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         if ((sourceRows.Count > 0) == (_source != null)) throw new InvalidOperationException("The rows of the INSERT must come either from Values or Rows, or from Select");
         if (sourceRows.Any(row => row.Count == 0)) throw new InvalidOperationException("A row of the INSERT has no values: remove the NextRow before it, or give values to the items of Rows");
         if (sourceRows.Any(row => row.Any(item => String.IsNullOrWhiteSpace(item.Column.GetName())))) throw new InvalidOperationException("A column name of the INSERT is empty");
-        if (_isIgnore && _conflict != null) throw new InvalidOperationException("Ignore cannot be combined with OnConflictUpdate or OnConflictIgnore: use one of them");
+        if (Modifiers.Contains(IgnoreModifier.Instance) && _conflict != null) throw new InvalidOperationException("Ignore cannot be combined with OnConflictUpdate or OnConflictIgnore: use one of them");
 
         //prendo le colonne dalla query o dalla prima riga, e metto i valori delle altre righe nello stesso ordine, abbinandoli per nome
         List<string> columns = _source != null ? [.. _sourceColumns.Select(column => column.GetName())] : [.. sourceRows[0].Select(item => item.Column.GetName())];
@@ -282,8 +273,8 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         ctx.Sql.Append("INSERT ");
         AppendHints(ctx);
 
-        //scrivo la forma nativa di Ignore; dove il database non l'ha, salto le righe in conflitto con ON CONFLICT DO NOTHING
-        InsertConflict? conflict = _isIgnore && !ctx.Dialect.AppendInsertIgnore(ctx) ? new InsertConflict([], []) : _conflict;
+        //scrivo i modificatori; dove il database non ha la forma nativa di Ignore, salto le righe in conflitto con ON CONFLICT DO NOTHING
+        InsertConflict? conflict = AppendModifiers(ctx, QueryKind.Insert) ? new InsertConflict([], []) : _conflict;
         ctx.Sql.Append("INTO ").Append(ctx.Dialect.WrapTableName(tableName))
             .Append(" (").Append(string.Join(", ", columns.Select(ctx.Dialect.WrapColumnName))).Append(')');
 

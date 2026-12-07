@@ -23,12 +23,12 @@ public static class IgnoreScenario
     /// <param name="updateModifier">The modifier of the database that skips the rows an UPDATE refuses, or null when the database has none</param>
     /// <param name="deleteModifier">The modifier of the database that skips the rows a DELETE refuses, or null when the database has none</param>
     /// <returns>The task</returns>
-    public static async Task RunAsync(QuerySession session, IStatementModifier? updateModifier, IStatementModifier? deleteModifier)
+    public static async Task RunAsync(QuerySession session, IQueryModifier? updateModifier, IQueryModifier? deleteModifier)
     {
         bool canUpdateIgnore = updateModifier != null && session.Dialect.CanCountIgnoredUpdates;
         bool canDeleteIgnore = deleteModifier != null;
         RecordingHook hook = new();
-        FixtureCrudder crudder = new CrudderFactory(session, [hook]).Create<FixtureCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(session, hooks: [hook]).Create<FixtureCrudder>();
         DateTime createdAt = new(2026, 1, 1);
 
         //inserisco una riga, poi una con la stessa chiave primaria, che viene saltata senza rileggerla né eseguire gli hook
@@ -69,7 +69,7 @@ public static class IgnoreScenario
         Assert.Equal(1, await crudder.UpdateManyAsync([renamed], canUpdateIgnore ? updateModifier : null));
 
         //restano le righe a, d ed e
-        Assert.Equal(3L, await crudder.CountWhereAsync());
+        Assert.Equal(3L, await crudder.CountAsync());
         Assert.Equal(1L, await crudder.CountWhereAsync(crudder.Table.Name.EqualTo("e")));
 
         //cancello con il modificatore Ignore dove il database lo ha, e cancello tutto con DeleteAll
@@ -84,10 +84,10 @@ public static class IgnoreScenario
             Assert.Equal(1, await plain.DeleteAsync(renamed));
         }
         long left = canDeleteIgnore ? 0 : 2;
-        Assert.Equal(left, await crudder.CountWhereAsync());
+        Assert.Equal(left, await crudder.CountAsync());
         Assert.Equal((int)left, await crudder.DeleteAllAsync());
         Assert.Equal(0, await crudder.DeleteAllAsync());
-        Assert.Equal(0L, await crudder.CountWhereAsync());
+        Assert.Equal(0L, await crudder.CountAsync());
 
         //cancello più entity in una transazione, con e senza Ignore, e il resto con le righe rimaste
         List<FixtureEntity> more = [new() { Name = "p", CreatedAt = createdAt }, new() { Name = "q", CreatedAt = createdAt }, new() { Name = "r", CreatedAt = createdAt }];
@@ -101,7 +101,7 @@ public static class IgnoreScenario
         {
             Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1)));
         }
-        Assert.Equal(0L, await crudder.CountWhereAsync());
+        Assert.Equal(0L, await crudder.CountAsync());
     }
 
     /// <summary>
