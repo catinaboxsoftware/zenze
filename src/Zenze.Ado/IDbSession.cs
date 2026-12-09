@@ -16,6 +16,11 @@ namespace Zenze.Ado;
 public interface IDbSession : IAsyncDisposable, IDisposable
 {
     /// <summary>
+    /// Gets or sets whether the commands are prepared on the server before they run, where the call does not choose with its prepare argument; false by default
+    /// </summary>
+    bool PrepareCommands { get; set; }
+
+    /// <summary>
     /// Gets the current transaction, or null
     /// </summary>
     DbTransaction? CurrentTransaction { get; }
@@ -29,10 +34,10 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// Creates a command on the connection of the session, in its current transaction, opening the connection if needed; the caller disposes it
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The command</returns>
-    Task<DbCommand> GetCommandAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DbCommand> GetCommandAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Starts a transaction
@@ -88,29 +93,29 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// Runs SQL that returns no rows (INSERT, UPDATE, DELETE, DDL, ...)
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows affected</returns>
-    Task<int> ExecuteAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<int> ExecuteAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and returns the first column of the first row, converted to the given type (e.g. a COUNT); use <see cref="object"/> for the raw value
     /// </summary>
     /// <typeparam name="TValue">The type of the value</typeparam>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The value, or the default of <typeparamref name="TValue"/> when there are no rows or the value is NULL</returns>
-    Task<TValue?> GetScalarAsync<TValue>(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<TValue?> GetScalarAsync<TValue>(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and returns its reader, to read the rows directly; disposing the result closes both the reader and its command
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The reader with its command</returns>
-    Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DbCommandReader> GetReaderAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets whether the driver runs more commands in one round trip with a batch (see <see cref="GetBatchReaderAsync"/>), as MySqlConnector and Npgsql do
@@ -122,10 +127,11 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// disposing the result closes both the reader and the batch
     /// </summary>
     /// <param name="commands">The SQL texts with their parameters, or null for none</param>
+    /// <param name="options">The choices of the whole batch, such as its preparation, or null for those of the session: the batch is one command, so the choices of its queries do not count</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The reader with its batch</returns>
     /// <exception cref="NotSupportedException">Thrown when the driver does not support batches (<see cref="CanBatch"/> is false)</exception>
-    Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, CancellationToken cancellationToken = default);
+    Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and reads all its rows with a function written by the caller
@@ -134,44 +140,44 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// <typeparam name="TRow">The type of the objects read</typeparam>
     /// <param name="sql">The SQL text</param>
     /// <param name="hydrate">Creates an object from the current row of the reader</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The rows read, in order</returns>
-    Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and loads every result into a table of a data set
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The data set, with one table for each result</returns>
-    Task<DataSet> GetDataSetAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DataSet> GetDataSetAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and loads its first result into a data table
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The data table</returns>
-    Task<DataTable> GetDataTableAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DataTable> GetDataTableAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and returns a view of its first result
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The data view</returns>
-    Task<DataView> GetDataViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DataView> GetDataViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs SQL and returns the first row of its first result
     /// </summary>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The first row, or null when there are no rows</returns>
-    Task<DataRowView?> GetDataRowViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default);
+    Task<DataRowView?> GetDataRowViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default);
 }

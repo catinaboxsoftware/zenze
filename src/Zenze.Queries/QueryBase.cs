@@ -35,6 +35,11 @@ public abstract class QueryBase<TQuery> : IQuery
     /// </summary>
     internal List<IQueryModifier> Modifiers { get; private protected set; } = [];
 
+    /// <summary>
+    /// Holds whether the session prepares the query, or null for the choice of the session
+    /// </summary>
+    private protected bool? _prepared;
+
     /// <inheritdoc />
     public (string query, Dictionary<string, object?> parameters) GetQuery(SqlDialectBase dialect, QueryFormat format = QueryFormat.Compact)
     {
@@ -90,6 +95,21 @@ public abstract class QueryBase<TQuery> : IQuery
     {
         ArgumentNullException.ThrowIfNull(modifier);
         if (!Modifiers.Contains(modifier)) Modifiers.Add(modifier);
+        return Self;
+    }
+
+    /// <inheritdoc />
+    public bool? GetPrepared() => _prepared;
+
+    /// <summary>
+    /// Sets whether the session prepares the query on the server before running it, over the choice of the session
+    /// </summary>
+    /// <remarks>It changes how the query runs, not its SQL text: preparing pays back for a query run many times on the same connection, and costs one more round trip otherwise. In a batch the choice does not count, because the batch is one command and chooses with its own prepare argument</remarks>
+    /// <param name="prepared">True to prepare the query, false to run it without preparing it, null to leave the choice to the session again</param>
+    /// <returns>The updated query</returns>
+    public TQuery SetPrepared(bool? prepared)
+    {
+        _prepared = prepared;
         return Self;
     }
 

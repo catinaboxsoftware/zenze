@@ -21,30 +21,30 @@ public static class DbSessionMappingExtensions
     /// <typeparam name="TRow">The type of the objects: a class or a record with a public constructor, or a simple type</typeparam>
     /// <param name="session">The session</param>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The rows read, in order</returns>
     /// <exception cref="InvalidOperationException">Thrown when the type has no public constructor, two members read the same column, or no column matches a member</exception>
-    public static Task<List<TRow>> GetRowsAsync<TRow>(this IDbSession session, string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public static Task<List<TRow>> GetRowsAsync<TRow>(this IDbSession session, string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
         Func<DbDataReader, TRow>? read = null;
-        return session.GetRowsAsync(sql, reader => (read ??= RowMapper<TRow>.Get(reader))(reader), parameters, cancellationToken);
+        return session.GetRowsAsync(sql, reader => (read ??= RowMapper<TRow>.Get(reader))(reader), options, cancellationToken);
     }
 
     /// <summary>
-    /// Runs SQL and reads its first row onto an object of a type, as <see cref="GetRowsAsync{TRow}(IDbSession, string, IReadOnlyDictionary{string, object}, CancellationToken)"/> does,
+    /// Runs SQL and reads its first row onto an object of a type, as <see cref="GetRowsAsync{TRow}(IDbSession, string, CommandOptions, CancellationToken)"/> does,
     /// without reading the others
     /// </summary>
     /// <typeparam name="TRow">The type of the object</typeparam>
     /// <param name="session">The session</param>
     /// <param name="sql">The SQL text</param>
-    /// <param name="parameters">The parameters referenced by the text, or null for none</param>
+    /// <param name="options">The parameters of the command and whether to prepare it, or null for no parameters and the choice of the session</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The first row, or the default of the type when there are no rows</returns>
     /// <exception cref="InvalidOperationException">Thrown when the type has no public constructor, two members read the same column, or no column matches a member</exception>
-    public static async Task<TRow?> GetRowAsync<TRow>(this IDbSession session, string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public static async Task<TRow?> GetRowAsync<TRow>(this IDbSession session, string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        await using DbCommandReader result = await session.GetReaderAsync(sql, parameters, cancellationToken);
+        await using DbCommandReader result = await session.GetReaderAsync(sql, options, cancellationToken);
         if (!await result.Reader.ReadAsync(cancellationToken))
         {
             return default;

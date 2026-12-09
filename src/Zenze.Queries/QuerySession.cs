@@ -58,7 +58,14 @@ public sealed class QuerySession : IDbSession
     public bool InTransaction => Session.InTransaction;
 
     /// <inheritdoc />
-    public Task<DbCommand> GetCommandAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetCommandAsync(sql, parameters, cancellationToken);
+    public bool PrepareCommands
+    {
+        get => Session.PrepareCommands;
+        set => Session.PrepareCommands = value;
+    }
+
+    /// <inheritdoc />
+    public Task<DbCommand> GetCommandAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetCommandAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Session.BeginTransactionAsync(cancellationToken);
@@ -79,28 +86,28 @@ public sealed class QuerySession : IDbSession
     public Task ChangeDatabaseAsync(string database, CancellationToken cancellationToken = default) => Session.ChangeDatabaseAsync(database, cancellationToken);
 
     /// <inheritdoc />
-    public Task<int> ExecuteAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.ExecuteAsync(sql, parameters, cancellationToken);
+    public Task<int> ExecuteAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.ExecuteAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<TValue?> GetScalarAsync<TValue>(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetScalarAsync<TValue>(sql, parameters, cancellationToken);
+    public Task<TValue?> GetScalarAsync<TValue>(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetScalarAsync<TValue>(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetReaderAsync(sql, parameters, cancellationToken);
+    public Task<DbCommandReader> GetReaderAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetReaderAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetRowsAsync(sql, hydrate, parameters, cancellationToken);
+    public Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetRowsAsync(sql, hydrate, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<DataSet> GetDataSetAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetDataSetAsync(sql, parameters, cancellationToken);
+    public Task<DataSet> GetDataSetAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetDataSetAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<DataTable> GetDataTableAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetDataTableAsync(sql, parameters, cancellationToken);
+    public Task<DataTable> GetDataTableAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetDataTableAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<DataView> GetDataViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetDataViewAsync(sql, parameters, cancellationToken);
+    public Task<DataView> GetDataViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetDataViewAsync(sql, options, cancellationToken);
 
     /// <inheritdoc />
-    public Task<DataRowView?> GetDataRowViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => Session.GetDataRowViewAsync(sql, parameters, cancellationToken);
+    public Task<DataRowView?> GetDataRowViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => Session.GetDataRowViewAsync(sql, options, cancellationToken);
 
     /// <summary>
     /// Runs a query that returns no rows (INSERT, UPDATE, DELETE, ...)
@@ -111,7 +118,7 @@ public sealed class QuerySession : IDbSession
     public Task<int> ExecuteAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.ExecuteAsync(sql, parameters, cancellationToken);
+        return Session.ExecuteAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -124,23 +131,24 @@ public sealed class QuerySession : IDbSession
     public Task<TValue?> GetScalarAsync<TValue>(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetScalarAsync<TValue>(sql, parameters, cancellationToken);
+        return Session.GetScalarAsync<TValue>(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <inheritdoc />
     public bool CanBatch => Session.CanBatch;
 
     /// <inheritdoc />
-    public Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, CancellationToken cancellationToken = default) => Session.GetBatchReaderAsync(commands, cancellationToken);
+    public Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, CancellationToken cancellationToken = default) => Session.GetBatchReaderAsync(commands, options, cancellationToken);
 
     /// <summary>
     /// Runs more queries in one round trip, built with the dialect of the session, and returns the reader of their results in order; disposing the result closes both the reader and the batch
     /// </summary>
     /// <param name="queries">The queries</param>
+    /// <param name="options">The choices of the whole batch, such as its preparation, or null for those of the session: the batch is one command, so the choices of its queries do not count</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The reader with its batch</returns>
     /// <exception cref="NotSupportedException">Thrown when the driver does not support batches (<see cref="CanBatch"/> is false)</exception>
-    public Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<IQuery> queries, CancellationToken cancellationToken = default)
+    public Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<IQuery> queries, BatchOptions? options = null, CancellationToken cancellationToken = default)
     {
         List<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands = [];
         foreach (IQuery query in queries)
@@ -148,7 +156,7 @@ public sealed class QuerySession : IDbSession
             (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
             commands.Add((sql, parameters));
         }
-        return Session.GetBatchReaderAsync(commands, cancellationToken);
+        return Session.GetBatchReaderAsync(commands, options, cancellationToken);
     }
 
     /// <summary>
@@ -160,7 +168,7 @@ public sealed class QuerySession : IDbSession
     public Task<DbCommandReader> GetReaderAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetReaderAsync(sql, parameters, cancellationToken);
+        return Session.GetReaderAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -174,7 +182,7 @@ public sealed class QuerySession : IDbSession
     public Task<List<TRow>> GetRowsAsync<TRow>(IQuery query, Func<DbDataReader, TRow> hydrate, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetRowsAsync(sql, hydrate, parameters, cancellationToken);
+        return Session.GetRowsAsync(sql, hydrate, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -186,7 +194,7 @@ public sealed class QuerySession : IDbSession
     public Task<DataSet> GetDataSetAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetDataSetAsync(sql, parameters, cancellationToken);
+        return Session.GetDataSetAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -198,7 +206,7 @@ public sealed class QuerySession : IDbSession
     public Task<DataTable> GetDataTableAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetDataTableAsync(sql, parameters, cancellationToken);
+        return Session.GetDataTableAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -210,7 +218,7 @@ public sealed class QuerySession : IDbSession
     public Task<DataView> GetDataViewAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetDataViewAsync(sql, parameters, cancellationToken);
+        return Session.GetDataViewAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>
@@ -222,7 +230,7 @@ public sealed class QuerySession : IDbSession
     public Task<DataRowView?> GetDataRowViewAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.GetDataRowViewAsync(sql, parameters, cancellationToken);
+        return Session.GetDataRowViewAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
     }
 
     /// <summary>

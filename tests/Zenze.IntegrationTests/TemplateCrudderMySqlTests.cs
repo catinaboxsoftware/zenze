@@ -45,6 +45,33 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
+    /// A crudder that prepares sends its commands prepared, its batches included (the update with the reading back of the row), and with the choice back to the session it prepares nothing
+    /// </summary>
+    [Fact]
+    public async Task PreparedCrudderPreparesItsCommandsAndBatches()
+    {
+        await using MySqlDataSource dataSource = new(db.ConnectionString);
+        await using QuerySession session = new(dataSource, MySqlDialect.Instance);
+        await session.ExecuteAsync("DROP TABLE IF EXISTS template");
+        await session.ExecuteAsync("CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1) };
+        await crudder.InsertAsync(entity);
+
+        //la rilettura dopo l'update va nello stesso batch dell'update, preparato con la scelta del crudder
+        long before = await PrepareScenario.CountMySqlPreparesAsync(session);
+        entity.Notes = "prepared";
+        Assert.Equal(1, await crudder.SetPrepared(true).UpdateAsync(entity));
+        Assert.Equal(2, await PrepareScenario.CountMySqlPreparesAsync(session) - before);
+        Assert.Equal("prepared", (await crudder.SelectFirstAsync())?.Notes);
+
+        before = await PrepareScenario.CountMySqlPreparesAsync(session);
+        entity.Notes = "text";
+        Assert.Equal(1, await crudder.SetPrepared(null).UpdateAsync(entity));
+        Assert.Equal(0, await PrepareScenario.CountMySqlPreparesAsync(session) - before);
+    }
+
+    /// <summary>
     /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE and UPDATE IGNORE.
     /// </summary>
     [Fact]
@@ -143,6 +170,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
         //ordino per una colonna, poi per chiave primaria, e verifico l'esistenza senza leggere l'entità
         Assert.Equal(new[] { "n5", "n4" }, (await crudder.SelectWhereAsync(recent, orderBy: [(table.Name, SortDirection.Descending)])).Select(entity => entity.Name).ToArray());
         Assert.True(await crudder.ExistsWhereAsync(recent));
+        Assert.True(await crudder.ExistsAsync());
         Assert.False(await crudder.ExistsWhereAsync(new PredicateCollection().AddComparison(table.Name, "missing")));
         Assert.Equal("n4", (await crudder.SelectFirstWhereAsync(recent))?.Name);
         Assert.Equal("n5", (await crudder.SelectFirstWhereAsync(recent, [(table.Name, SortDirection.Descending)]))?.Name);

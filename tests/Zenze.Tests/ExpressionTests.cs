@@ -180,4 +180,17 @@ public sealed class ExpressionTests
     /// </summary>
     [Fact]
     public void ExpressionsInGroupByAndOrderBy() => Assert.Equal("SELECT * FROM `t` GROUP BY YEAR(`d`) ORDER BY COUNT(*) DESC", GetMySql(new SelectQuery().From("t").GroupBy(Func("YEAR", "d")).OrderBy(Count(), SortDirection.Descending)));
+
+    /// <summary>
+    /// Checks that an integer is written as a literal, signed or unsigned, also as the values of an IN list, without parameters.
+    /// </summary>
+    [Fact]
+    public void IntWritesLiteralsWithoutParameters()
+    {
+        Assert.Equal("0", GetMySqlSelect(Int(0)));
+        Assert.Equal("-9223372036854775808", GetMySqlSelect(Int(long.MinValue)));
+        Assert.Equal("4294967295", GetMySqlSelect(Int(uint.MaxValue)));
+        SelectQuery query = new SelectQuery().Select("a").From("t").Where(new PredicateCollection().AddComparison(Column("a"), new ISqlExpression[] { Int(1), Int(uint.MaxValue) }, Operator.In));
+        Assert.Equal("SELECT `a` FROM `t` WHERE `a` IN (1, 4294967295)", GetMySql(query));
+    }
 }

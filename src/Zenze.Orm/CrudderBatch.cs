@@ -70,7 +70,7 @@ public sealed class CrudderBatch(QuerySession session)
             }
             return;
         }
-        await using DbBatchReader batchReader = await session.GetBatchReaderAsync([.. _reads.Select(read => (IQuery)read.Query)], cancellationToken);
+        await using DbBatchReader batchReader = await session.GetBatchReaderAsync([.. _reads.Select(read => (IQuery)read.Query)], cancellationToken: cancellationToken);
         for (int i = 0; i < _reads.Count; i++)
         {
             if (i > 0)

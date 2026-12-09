@@ -41,6 +41,17 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
+    /// Prepares on the server only the commands that ask for it, by the choice of the query or of the session, also in a batch.
+    /// </summary>
+    [Fact]
+    public async Task PreparesOnlyTheCommandsThatAskForIt()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await using QuerySession session = new(source, MariaDbDialect.Instance);
+        await PrepareScenario.RunAsync(session, PrepareScenario.CountMySqlPreparesAsync);
+    }
+
+    /// <summary>
     /// Writes generated entities with assigned composite keys and no database value effects
     /// </summary>
     [Fact]

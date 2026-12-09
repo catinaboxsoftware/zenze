@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\src\Providers\Zenze.Providers.MariaDb\Zenze.Providers.MariaDb.csproj" />
     <ProjectReference Include="..\..\src\Migrations\Zenze.Migrations.MariaDb\Zenze.Migrations.MariaDb.csproj" />
     <ProjectReference Include="..\Zenze.TestFixtures\Zenze.TestFixtures.csproj" />
+    <ProjectReference Include="..\..\src\Orm\Zenze.Orm.MySql\Zenze.Orm.MySql.csproj" />
+    <ProjectReference Include="..\..\src\Orm\Zenze.Orm.Sqlite\Zenze.Orm.Sqlite.csproj" />
     <ProjectReference Include="..\..\src\Scaffolding\Zenze.Scaffolding.MySql\Zenze.Scaffolding.MySql.csproj" />
     <ProjectReference Include="..\..\src\Zenze.Cli\Zenze.Cli.csproj" />
     <ProjectReference Include="..\..\src\Scaffolding\Zenze.Scaffolding.PostgreSql\Zenze.Scaffolding.PostgreSql.csproj" />

@@ -19,6 +19,17 @@ namespace Zenze.IntegrationTests;
 public sealed class DbSessionMySqlTests(MySqlFixture db)
 {
     /// <summary>
+    /// Prepares on the server only the commands that ask for it, by the choice of the query or of the session, also in a batch.
+    /// </summary>
+    [Fact]
+    public async Task PreparesOnlyTheCommandsThatAskForIt()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await using QuerySession session = new(source, MySqlDialect.Instance);
+        await PrepareScenario.RunAsync(session, PrepareScenario.CountMySqlPreparesAsync);
+    }
+
+    /// <summary>
     /// The plain session runs SQL text with parameters, reads rows with a read function, a raw reader, a data table (repeated column names made unique), a data row view and a data set, and changes database.
     /// </summary>
     [Fact]
@@ -121,7 +132,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         //rimando l'azione al commit della transazione esterna, anche se la registro da una transazione annidata
         await session.RunInTransactionAsync(async ct =>
         {
-            await session.ExecuteAsync("INSERT INTO after_commit_items VALUES (1)", null, ct);
+            await session.ExecuteAsync("INSERT INTO after_commit_items VALUES (1)", null, cancellationToken: ct);
             await session.RunInTransactionAsync(async innerToken => await session.AfterCommitAsync(async _ => log.Add($"committed {await session.GetScalarAsync<long>("SELECT COUNT(*) FROM after_commit_items")}"), innerToken), cancellationToken: ct);
             Assert.Empty(log);
         });
@@ -139,7 +150,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         //rilancio l'errore di un'azione dopo il commit, che resta valido
         await Assert.ThrowsAsync<TimeoutException>(() => session.RunInTransactionAsync(async ct =>
         {
-            await session.ExecuteAsync("INSERT INTO after_commit_items VALUES (2)", null, ct);
+            await session.ExecuteAsync("INSERT INTO after_commit_items VALUES (2)", null, cancellationToken: ct);
             await session.AfterCommitAsync(_ => throw new TimeoutException("after"), ct);
         }));
         Assert.Equal(2L, await session.GetScalarAsync<long>("SELECT COUNT(*) FROM after_commit_items"));

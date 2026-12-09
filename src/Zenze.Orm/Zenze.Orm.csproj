@@ -9,6 +9,13 @@
     <ProjectReference Include="..\Zenze.Queries\Zenze.Queries.csproj" />
   </ItemGroup>
 
+  <!-- le estensioni Ignore dei provider e i test usano gli overload con il modificatore, che restano fuori dall'API pubblica -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Zenze.Orm.MySql" />
+    <InternalsVisibleTo Include="Zenze.Orm.Sqlite" />
+    <InternalsVisibleTo Include="Zenze.IntegrationTests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>

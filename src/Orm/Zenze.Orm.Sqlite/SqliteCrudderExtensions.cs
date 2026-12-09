@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Queries;
@@ -16,19 +15,19 @@ public static class SqliteCrudderExtensions
     /// Updates the row of an entity as <c>UpdateAsync</c> does, skipping the row the database refuses (OR IGNORE)
     /// </summary>
     /// <returns>The number of rows updated, without the skipped ones</returns>
-    public static Task<int> UpdateIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "")
+    public static Task<int> UpdateIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, caller);
+        => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, nameof(UpdateIgnoreAsync));
 
     /// <summary>
     /// Updates more entities as <c>UpdateManyAsync</c> does, skipping the rows the database refuses (OR IGNORE)
     /// </summary>
     /// <returns>The number of rows updated, without the skipped ones</returns>
-    public static Task<int> UpdateManyIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "")
+    public static Task<int> UpdateManyIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
     where TEntity : class, IEntity<TEntity>
-        => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, caller);
+        => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, nameof(UpdateManyIgnoreAsync));
 }

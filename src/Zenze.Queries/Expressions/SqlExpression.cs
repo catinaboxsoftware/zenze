@@ -1293,8 +1293,8 @@ public static class SqlExpression
     internal static ISqlExpression Arg(object? value) => value is ISqlExpression expression ? expression : new ValueExpression(value);
 
     /// <summary>
-    /// An integer argument, written as a literal: it is safe, and keeps the expression text identical wherever it is used
-    /// (e.g. the same ROUND(x, 2) in SELECT and GROUP BY)
+    /// Writes an integer as a safe literal instead of a parameter, e.g. for a long IN list, a CTE anchor or the same ROUND(x, 2) in SELECT and GROUP BY
     /// </summary>
-    private static RawExpression Int(int value) => new(value.ToString(CultureInfo.InvariantCulture));
+    /// <param name="value">The integer; unsigned 32-bit values fit as well</param>
+    public static RawExpression Int(long value) => new(value.ToString(CultureInfo.InvariantCulture));
 }

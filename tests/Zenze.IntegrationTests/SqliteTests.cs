@@ -46,6 +46,17 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
+    /// Prepares on the server only the commands that ask for it, by the choice of the query or of the session, also in a batch.
+    /// </summary>
+    [Fact]
+    public async Task PreparesOnlyTheCommandsThatAskForIt()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await PrepareScenario.RunAsync(session);
+    }
+
+    /// <summary>
     /// Writes generated entities with assigned composite keys and no database value effects
     /// </summary>
     [Fact]

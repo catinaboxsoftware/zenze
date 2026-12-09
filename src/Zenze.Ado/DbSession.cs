@@ -118,7 +118,10 @@ public sealed class DbSession : IDbSession
     public bool InTransaction => CurrentTransaction != null;
 
     /// <inheritdoc />
-    public async Task<DbCommand> GetCommandAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public bool PrepareCommands { get; set; }
+
+    /// <inheritdoc />
+    public async Task<DbCommand> GetCommandAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
         DbConnection connection = await OpenConnectionAsync(cancellationToken);
         DbCommand command = connection.CreateCommand();
@@ -128,15 +131,23 @@ public sealed class DbSession : IDbSession
 
             //non passo una transazione esterna che il chiamante ha già concluso, riconoscibile dalla connessione azzerata
             command.Transaction = CurrentTransaction;
-            if (parameters == null) return command;
 
             //creo i parametri con le API comuni a tutti i driver; NULL diventa DBNull
-            foreach ((string name, object? value) in parameters)
+            if (options?.Parameters is { } parameters)
             {
-                DbParameter parameter = command.CreateParameter();
-                parameter.ParameterName = name;
-                parameter.Value = value ?? DBNull.Value;
-                command.Parameters.Add(parameter);
+                foreach ((string name, object? value) in parameters)
+                {
+                    DbParameter parameter = command.CreateParameter();
+                    parameter.ParameterName = name;
+                    parameter.Value = value ?? DBNull.Value;
+                    command.Parameters.Add(parameter);
+                }
+            }
+
+            //preparo il comando sul server solo se richiesto, perché costa un giro in più e conviene solo se il comando si ripete sulla stessa connessione
+            if (options?.Prepare ?? PrepareCommands)
+            {
+                await command.PrepareAsync(cancellationToken);
             }
             return command;
         }
@@ -153,7 +164,7 @@ public sealed class DbSession : IDbSession
     public bool CanBatch => !_disposed && ((_connection ??= _dataSource?.CreateConnection())?.CanCreateBatch ?? false);
 
     /// <inheritdoc />
-    public async Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, CancellationToken cancellationToken = default)
+    public async Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, CancellationToken cancellationToken = default)
     {
         if (!CanBatch) throw new NotSupportedException("The driver does not support batches: run the commands one at a time");
         DbConnection connection = await OpenConnectionAsync(cancellationToken);
@@ -174,6 +185,10 @@ public sealed class DbSession : IDbSession
                     command.Parameters.Add(parameter);
                 }
                 batch.BatchCommands.Add(command);
+            }
+            if (options?.Prepare ?? PrepareCommands)
+            {
+                await batch.PrepareAsync(cancellationToken);
             }
             return new DbBatchReader(batch, await batch.ExecuteReaderAsync(cancellationToken));
         }
@@ -316,16 +331,16 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<int> ExecuteAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<int> ExecuteAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        await using DbCommand command = await GetCommandAsync(sql, parameters, cancellationToken);
+        await using DbCommand command = await GetCommandAsync(sql, options, cancellationToken);
         return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<TValue?> GetScalarAsync<TValue>(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<TValue?> GetScalarAsync<TValue>(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        await using DbCommand command = await GetCommandAsync(sql, parameters, cancellationToken);
+        await using DbCommand command = await GetCommandAsync(sql, options, cancellationToken);
         object? value = await command.ExecuteScalarAsync(cancellationToken);
 
         //converto il valore nel tipo richiesto: i driver restituiscono per esempio long per COUNT, anche se serve int
@@ -337,9 +352,9 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<DbCommandReader> GetReaderAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<DbCommandReader> GetReaderAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        DbCommand command = await GetCommandAsync(sql, parameters, cancellationToken);
+        DbCommand command = await GetCommandAsync(sql, options, cancellationToken);
 
         //chiudo il comando se l'esecuzione fallisce, perché il chiamante non lo riceve
         try
@@ -354,11 +369,11 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<List<TRow>> GetRowsAsync<TRow>(string sql, Func<DbDataReader, TRow> hydrate, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
         //rifiuto subito una funzione di lettura nulla, che si ha passando null al posto dei parametri nella versione generica senza funzione
         ArgumentNullException.ThrowIfNull(hydrate);
-        await using DbCommandReader result = await GetReaderAsync(sql, parameters, cancellationToken);
+        await using DbCommandReader result = await GetReaderAsync(sql, options, cancellationToken);
         List<TRow> rows = [];
         while (await result.Reader.ReadAsync(cancellationToken))
         {
@@ -368,9 +383,9 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<DataSet> GetDataSetAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<DataSet> GetDataSetAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        await using DbCommandReader result = await GetReaderAsync(sql, parameters, cancellationToken);
+        await using DbCommandReader result = await GetReaderAsync(sql, options, cancellationToken);
 
         //carico un risultato per tabella, finché il lettore ne ha
         DataSet dataSet = new();
@@ -383,19 +398,19 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task<DataTable> GetDataTableAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<DataTable> GetDataTableAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        await using DbCommandReader result = await GetReaderAsync(sql, parameters, cancellationToken);
+        await using DbCommandReader result = await GetReaderAsync(sql, options, cancellationToken);
         return await CreateTableAsync(result.Reader, "Table0", cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<DataView> GetDataViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default) => new(await GetDataTableAsync(sql, parameters, cancellationToken));
+    public async Task<DataView> GetDataViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => new(await GetDataTableAsync(sql, options, cancellationToken));
 
     /// <inheritdoc />
-    public async Task<DataRowView?> GetDataRowViewAsync(string sql, IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken cancellationToken = default)
+    public async Task<DataRowView?> GetDataRowViewAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
-        DataView view = await GetDataViewAsync(sql, parameters, cancellationToken);
+        DataView view = await GetDataViewAsync(sql, options, cancellationToken);
         return view.Count > 0 ? view[0] : null;
     }
 

@@ -108,6 +108,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
 
         //copio tag, CTE e parametri espliciti sulla query esterna e scarto ORDER BY, paginazione e lock, inutili al conteggio
         countQuery.Tags.AddRange(Tags);
+        countQuery._prepared = _prepared;
         countBaseQuery._ctes.AddRange(_ctes);
         countBaseQuery._recursiveCtes = _recursiveCtes;
         foreach (var (name, value) in Parameters)

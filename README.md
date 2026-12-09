@@ -349,7 +349,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `SelectByPrimaryKeyAsync(id, lockMode, lockWait)` | `SELECT` of the mapped columns `WHERE` key, `LIMIT 1`, with the row lock if asked |
 | `SelectAllAsync(limit, offset, orderBy, lockMode, lockWait)`, `SelectWhereAsync(where, limit, offset, orderBy, lockMode, lockWait)` | ordered by primary key, or by the columns of `orderBy` (`[(table.Name, SortDirection.Descending)]`) and then the primary key; optionally paged; `lockMode` (`LockMode.Update` or `LockMode.Share`, with `lockWait`) adds `FOR UPDATE` or `FOR SHARE` and needs a transaction |
 | `SelectFirstAsync(orderBy, lockMode, lockWait)`, `SelectFirstWhereAsync(where, orderBy, lockMode, lockWait)` | the first row (`LIMIT 1`), in the same order as the reads above, or null |
-| `ExistsWhereAsync(where)` | `SELECT` of the key with `LIMIT 1`: whether a row matches |
+| `ExistsAsync()`, `ExistsWhereAsync(where)` | `SELECT` of the key with `LIMIT 1`: whether a row exists, or matches |
 | `SelectDistinctAllAsync`, `SelectDistinctWhereAsync` | the same with `SELECT DISTINCT` |
 | `SelectQueryAsync(query)` | runs your `SelectQuery` and reads its rows as entities, finding the columns by name |
 | `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT key)` |
@@ -359,7 +359,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql`) | binary `COPY` of PostgreSQL, faster than `BulkInsertAsync` for thousands of rows; no skipping of refused rows, no read back, no hooks |
 | `UpdateAsync(entity)`, `UpdateManyAsync` | `UPDATE` of the changed columns by primary key; nothing runs when nothing changed |
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
-| `UpdateAsync(entity, modifier)`, `UpdateManyAsync`, `DeleteAsync`, `DeleteManyAsync`, `DeleteWhereAsync`, `DeleteAllAsync`, each with a `modifier` | the same, with a query modifier, e.g. `IgnoreModifier.Instance`, that the dialect writes: skipping the rows the database refuses with `UPDATE IGNORE` and `DELETE IGNORE` (MySQL, MariaDB) or `UPDATE OR IGNORE` (SQLite); where the database has no such statement (PostgreSQL, and `DELETE` on SQLite) it refuses it with `NotSupportedException` when the query is built |
+| `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` (`Zenze.Orm.MySql`; `Zenze.Orm.Sqlite` has the update ones) | the same, skipping the rows the database refuses with `UPDATE IGNORE` and `DELETE IGNORE` (MySQL, MariaDB) or `UPDATE OR IGNORE` (SQLite); where the database has no such statement (PostgreSQL, and `DELETE` on SQLite) it refuses it with `NotSupportedException` when the query is built |
 | `RefreshAsync(entity)` | reads the row again |
 | `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` by key (one statement per entity, in a transaction for more entities), or by conditions (never with empty conditions) |
 | `DeleteAllAsync()` | `DELETE` of every row, with no conditions: the explicit way to empty the table (a `DELETE`, not a `TRUNCATE`: it fires triggers and does not reset auto-increment values) |
@@ -373,7 +373,7 @@ The `Ignore` variants use the native form of each database, with its meaning:
 | PostgreSQL | `ON CONFLICT DO NOTHING`: skips only the unique key and exclusion constraint conflicts | none: PostgreSQL has no such `UPDATE` | none: PostgreSQL has no such `DELETE` |
 | SQLite | `INSERT OR IGNORE`: skips UNIQUE, PRIMARY KEY, NOT NULL and CHECK violations, not the foreign keys | `UPDATE OR IGNORE`, the same | none: SQLite has no such `DELETE` |
 
-Update and delete skip the refused rows only where the database has a way to do it: `await users.UpdateAsync(user, IgnoreModifier.Instance)`, or `Ignore()` on an `UpdateQuery` or a `DeleteQuery` with `Zenze.Providers.MySql` or `Zenze.Providers.Sqlite` (on the core queries, `AddModifier(IgnoreModifier.Instance)` is the same, and `Insert` has `Ignore()` itself). The dialect writes the modifier, and refuses it where the database has none, as the table shows. MariaDB does not tell the rows `UPDATE IGNORE` skips, so the crudder refuses it there with `NotSupportedException` (an `UpdateQuery` with `Ignore()` still runs). The insert is available everywhere. `Zenze.Orm.MySql` and `Zenze.Orm.Sqlite` have the named forms (`UpdateIgnoreAsync`, `DeleteIgnoreAsync`...).
+Update and delete skip the refused rows only where the database has a way to do it, so their Ignore forms come with the provider packages: `await users.UpdateIgnoreAsync(user)` with `Zenze.Orm.MySql` or `Zenze.Orm.Sqlite`, or `Ignore()` on an `UpdateQuery` or a `DeleteQuery` with `Zenze.Providers.MySql` or `Zenze.Providers.Sqlite` (on the core queries, `AddModifier(IgnoreModifier.Instance)` is the same, and `Insert` has `Ignore()` itself). The dialect writes the modifier, and refuses it where the database has none, as the table shows. MariaDB does not tell the rows `UPDATE IGNORE` skips, so the crudder refuses it there with `NotSupportedException` (an `UpdateQuery` with `Ignore()` still runs). The insert is available everywhere, so its Ignore forms are on the crudder itself. Each write is tagged with the name of the method called, e.g. `/* UserCrudder.UpdateIgnoreAsync */`.
 
 To skip only the unique key conflicts on every database, write the insert with `OnConflictIgnore()`. `BulkInsertIgnoreAsync` does not read the rows back, so it cannot tell the skipped ones: it clears the changes of every entity, as `BulkInsertAsync` does.
 
@@ -499,6 +499,33 @@ public sealed class DashboardQueries(CrudderFactory crudders)
         BatchRows<Session> sessionRows = batch.Add(sessions, sessions.CreateSelectQuery(limit: 50));
         await batch.ExecuteAsync();
         return (userRows.Rows, sessionRows.Rows);
+    }
+}
+```
+
+### Prepared commands
+
+A session runs its commands as text by default. `session.PrepareCommands = true` prepares every command on the server before running it. A query of the query builder chooses for itself with `SetPrepared(true)` or `SetPrepared(false)`, and gives it back to the session with `SetPrepared(null)` (read with `GetPrepared()`, null when it leaves the choice to the session), and a call with SQL text with its `CommandOptions` (`session.ExecuteAsync(sql, new CommandOptions(parameters, Prepare: true))`): the choice holds only for that run and changes how the query runs, not its SQL text. The options carry the parameters too, and a `Dictionary<string, object?>` converts to options by itself, so `session.ExecuteAsync(sql, parameters)` stays as it is. A batch is one command for the driver: it chooses with its own `BatchOptions` (`session.GetBatchReaderAsync(queries, new BatchOptions(Prepare: true))`), and the choices of its queries do not count. A crudder chooses for every query it builds with `crudder.SetPrepared(true)` (`GetPrepared()`, `SetPrepared(null)` to give the choice back to the session), its own batches included (the insert or update with the reading back of the row); a query passed to `SelectQueryAsync` keeps its own choice when it has one, while a `CrudderBatch` and the writer of `BulkWriteAsync` follow the session.
+
+Preparing costs one more round trip, and pays back only for a query run many times on the same connection. MySqlConnector closes the prepared statements when it resets a connection taken from the pool (`ConnectionReset=true`, its default), so with MySQL and MariaDB they last as long as the session; Npgsql keeps them across the pool.
+
+```csharp
+public sealed class ImportQueries(QuerySession session)
+{
+    // runs the same lookup for every code of an import, prepared once on the connection of the session
+    public async Task<List<long>> GetIdsAsync(IReadOnlyList<string> codes)
+    {
+        List<long> ids = [];
+        foreach (string code in codes)
+        {
+            SelectQuery idQuery = new SelectQuery()
+                .Select("id")
+                .From("products")
+                .Where(new PredicateCollection().AddComparison("code", code))
+                .SetPrepared(true);
+            ids.Add(await session.GetScalarAsync<long>(idQuery));
+        }
+        return ids;
     }
 }
 ```
@@ -1490,6 +1517,7 @@ SelectQuery query = Query
 | `SqlExpression.Func("my_schema.my_function", SqlExpression.Column("o.id"), SqlExpression.Value(1))` | `my_schema.my_function(o.id, @p0)` |
 | `SqlExpression.Column("o.total")` | `o.total` |
 | `SqlExpression.Value(3)` | `@p0` |
+| `SqlExpression.Int(3)` | `3`, an integer written as a literal: no parameter, e.g. for a long `IN` list or the anchor of a recursive CTE |
 | `SqlExpression.Raw("NOW()")` | `NOW()` |
 | `SqlExpression.Subquery(query)` | `(SELECT ...)`, a select query as a value |
 

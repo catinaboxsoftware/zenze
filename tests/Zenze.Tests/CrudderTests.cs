@@ -91,6 +91,40 @@ public sealed class CrudderTests
     }
 
     /// <summary>
+    /// The existence is read with the first key column and LIMIT 1, with or without conditions, tagged with the public method
+    /// </summary>
+    [Fact]
+    public async Task ExistsReadsTheFirstKeyWithLimitOne()
+    {
+        RecordingDbSession session = new();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
+
+        await crudder.ExistsAsync();
+        await crudder.ExistsWhereAsync(new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
+
+        Assert.Equal("/* FixtureCrudder.ExistsAsync */ SELECT `template`.`id` FROM `template` LIMIT 1", session.Sql[0]);
+        Assert.Equal("/* FixtureCrudder.ExistsWhereAsync */ SELECT `template`.`id` FROM `template` WHERE `template`.`name` = @p0 LIMIT 1", session.Sql[1]);
+    }
+
+    /// <summary>
+    /// The Ignore writes of the provider packages are tagged with their own name, not with the method that calls them nor with the plain write
+    /// </summary>
+    [Fact]
+    public async Task IgnoreExtensionsAreTaggedWithTheirName()
+    {
+        RecordingDbSession session = new();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
+
+        await Zenze.Orm.MySql.MySqlCrudderExtensions.DeleteWhereIgnoreAsync(crudder, new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
+        await Zenze.Orm.MySql.MySqlCrudderExtensions.DeleteAllIgnoreAsync(crudder);
+        await Zenze.Orm.MySql.MySqlCrudderExtensions.UpdateIgnoreAsync(crudder, new FixtureEntity { Id = 1, Notes = "n" });
+
+        Assert.StartsWith("/* FixtureCrudder.DeleteWhereIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[0]);
+        Assert.StartsWith("/* FixtureCrudder.DeleteAllIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[1]);
+        Assert.StartsWith("/* FixtureCrudder.UpdateIgnoreAsync */ UPDATE IGNORE `template`", session.Sql[2]);
+    }
+
+    /// <summary>
     /// The first entity is read with LIMIT 1, ordered by the columns asked for and then by primary key, tagged with the name of the public method, also for the conditions; with no row it is null.
     /// </summary>
     [Fact]

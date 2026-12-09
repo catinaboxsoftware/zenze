@@ -16,6 +16,12 @@ public interface IQuery : IQueryStub
     Dictionary<string, object?> Parameters { get; }
 
     /// <summary>
+    /// Gets whether the session prepares the query on the server before running it: null leaves the choice to the session
+    /// </summary>
+    /// <returns>True to prepare the query, false to run it without preparing it, null for the choice of the session</returns>
+    bool? GetPrepared();
+
+    /// <summary>
     /// Builds the query for the given SQL dialect
     /// </summary>
     /// <param name="dialect">The SQL dialect to use</param>

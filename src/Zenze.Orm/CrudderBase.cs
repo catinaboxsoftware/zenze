@@ -68,6 +68,26 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// </summary>
     public bool TagQueries { get; set; } = true;
 
+    private bool? _prepared;
+
+    /// <summary>
+    /// Gets whether the crudder prepares its commands on the server: true or false by its choice, null when it leaves the choice to the session (<see cref="QuerySession.PrepareCommands"/>)
+    /// </summary>
+    /// <returns>The choice of the crudder, or null</returns>
+    public bool? GetPrepared() => _prepared;
+
+    /// <summary>
+    /// Sets whether the crudder prepares its commands on the server, for every query it builds from now on, its own batches included (e.g. the insert with the reading back of the row).
+    /// A query passed by the caller (<see cref="SelectQueryAsync"/>) keeps its own choice when it has one; the writer of <see cref="BulkWriteAsync"/> builds its own commands, and a <see cref="CrudderBatch"/> is one command for more crudders, so both follow the session.
+    /// </summary>
+    /// <param name="prepared">True to prepare, false not to, null to leave the choice to the session again</param>
+    /// <returns>The crudder</returns>
+    public TSelf SetPrepared(bool? prepared)
+    {
+        _prepared = prepared;
+        return (TSelf)this;
+    }
+
     /// <summary>
     /// Gets the hooks run after every write on the row of an entity, in order and in the same transaction (see <see cref="ICrudderHook"/>), given by the factory that created the crudder
     /// </summary>
@@ -196,10 +216,26 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="where">The conditions, on the columns of the table map and of the joined tables</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>True if a row matches</returns>
-    public async Task<bool> ExistsWhereAsync(PredicateCollection where, CancellationToken cancellationToken = default)
+    public Task<bool> ExistsWhereAsync(PredicateCollection where, CancellationToken cancellationToken = default) => ExistsRowsAsync(where, cancellationToken);
+
+    /// <summary>
+    /// Gets whether the table has at least one row (with the joins of the crudder, at least one row they keep), as <see cref="ExistsWhereAsync"/> does without conditions
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <returns>True if the table has a row</returns>
+    public Task<bool> ExistsAsync(CancellationToken cancellationToken = default) => ExistsRowsAsync(new PredicateCollection(), cancellationToken);
+
+    /// <summary>
+    /// Reads the first key column of the first row matching the conditions, for <see cref="ExistsAsync"/> and <see cref="ExistsWhereAsync"/>
+    /// </summary>
+    /// <param name="where">The conditions</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The public method, filled in by the compiler, used for the tag</param>
+    /// <returns>True if a row matches</returns>
+    private async Task<bool> ExistsRowsAsync(PredicateCollection where, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         SelectQuery existsQuery = CreateJoinedSelect(where).Select(Table.PrimaryKey[0]).Limit(1);
-        return (await Session.GetRowsAsync(AddCallerTag(existsQuery), reader => 1, cancellationToken)).Count > 0;
+        return (await Session.GetRowsAsync(AddCallerTag(existsQuery, caller), reader => 1, cancellationToken)).Count > 0;
     }
 
     /// <summary>
@@ -438,7 +474,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
                     keyValues[generatedKeyIndex] = Session.Dialect.GetLastInsertId();
                 }
                 SelectQuery rowQuery = AddCallerTag(new SelectQuery().Select([.. Table.Columns.Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(keyValues)), caller);
-                await using DbBatchReader batchReader = await Session.GetBatchReaderAsync([insertQuery, rowQuery], ct);
+                await using DbBatchReader batchReader = await Session.GetBatchReaderAsync([insertQuery, rowQuery], new BatchOptions(_prepared), ct);
 
                 //salto il risultato dell'insert, che per alcuni driver è un risultato vuoto, e leggo la riga della select
                 TEntity? stored = null;
@@ -545,7 +581,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
                 //senza valori assegnati dal database mantengo il batch: senza IGNORE ogni insert scrive una riga o fallisce
                 if (!isIgnore && chunk.All(row => !row.RequiresRead))
                 {
-                    await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync(chunk.Select(row => (IQuery)row.Query).ToArray(), ct))
+                    await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync(chunk.Select(row => (IQuery)row.Query).ToArray(), new BatchOptions(_prepared), ct))
                     {
                         while (await batchReader.Reader.NextResultAsync(ct))
                         {
@@ -578,7 +614,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
 
                 //leggo le righe nell'ordine del batch, dove una riga mancante vuol dire che l'insert non l'ha scritta (RETURNING) o non l'ha trovata (select)
                 List<bool> isWritten = [];
-                await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync(queries, ct))
+                await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync(queries, new BatchOptions(_prepared), ct))
                 {
                     Func<DbDataReader, TEntity>? read = null;
                     for (int i = 0; i < chunk.Length; i++)
@@ -705,9 +741,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entity">The entity</param>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows updated, without the skipped ones</returns>
-    public Task<int> UpdateAsync(TEntity entity, IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => UpdateEntityAsync(entity, modifier, cancellationToken, caller);
+    internal Task<int> UpdateAsync(TEntity entity, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(UpdateAsync)) => UpdateEntityAsync(entity, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Updates the row of an entity and reads it back when needed, for <see cref="UpdateAsync(TEntity, CancellationToken)"/> and the update of more entities
@@ -740,7 +776,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
                 SelectQuery rowQuery = AddCallerTag(new SelectQuery().Select([.. Table.Columns.Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
                 int affected;
                 TEntity? readRow = null;
-                await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync([updateQuery, rowQuery], ct))
+                await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync([updateQuery, rowQuery], new BatchOptions(_prepared), ct))
                 {
                     //salto il risultato dell'update, che per alcuni driver è un risultato vuoto, e leggo la riga della select
                     do
@@ -814,9 +850,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entities">The entities</param>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows updated, without the skipped ones</returns>
-    public Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => UpdateEntitiesAsync(entities, modifier, cancellationToken, caller);
+    internal Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(UpdateManyAsync)) => UpdateEntitiesAsync(entities, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Updates the rows of more entities, one UPDATE each, in a transaction, for the update of more entities
@@ -857,9 +893,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entity">The entity</param>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    public Task<int> DeleteAsync(TEntity entity, IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteEntityAsync(entity, modifier, cancellationToken, caller);
+    internal Task<int> DeleteAsync(TEntity entity, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(DeleteAsync)) => DeleteEntityAsync(entity, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the row of an entity, found by primary key, for the delete of an entity
@@ -892,9 +928,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entities">The entities</param>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    public Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteEntitiesAsync(entities, modifier, cancellationToken, caller);
+    internal Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(DeleteManyAsync)) => DeleteEntitiesAsync(entities, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the rows of more entities, one DELETE each, in a transaction, for the delete of more entities
@@ -935,9 +971,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="where">The conditions on the table, at least one</param>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    public Task<int> DeleteWhereAsync(PredicateCollection where, IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteRowsAsync(where, false, modifier, cancellationToken, caller);
+    internal Task<int> DeleteWhereAsync(PredicateCollection where, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(DeleteWhereAsync)) => DeleteRowsAsync(where, false, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Deletes every row of the table, with no conditions: unlike <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/>, which refuses empty conditions, this is the explicit way to empty the table.
@@ -954,9 +990,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// </summary>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <param name="caller">The method that uses the write, filled in by the compiler, used for the tags</param>
+    /// <param name="caller">The public method for the tags, such as the Ignore extension of a provider package; the name of this method when not given</param>
     /// <returns>The number of rows deleted, without the skipped ones</returns>
-    public Task<int> DeleteAllAsync(IQueryModifier? modifier, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => DeleteRowsAsync(new PredicateCollection(), true, modifier, cancellationToken, caller);
+    internal Task<int> DeleteAllAsync(IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(DeleteAllAsync)) => DeleteRowsAsync(new PredicateCollection(), true, modifier, cancellationToken, caller);
 
     /// <summary>
     /// Deletes the rows matching the conditions, or every row, for the delete methods without an entity
@@ -990,13 +1026,18 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     protected async Task<TEntity?> SelectByKeyAsync(object?[] keyValues, LockMode? lockMode = null, LockWait lockWait = LockWait.Wait, CancellationToken cancellationToken = default, [CallerMemberName] string caller = "") => (await SelectRowsAsync(CreatePrimaryKeyFilter(keyValues), false, 1, null, null, lockMode, lockWait, cancellationToken, caller)).FirstOrDefault();
 
     /// <summary>
-    /// Tags a query with the crudder and the calling method, if <see cref="TagQueries"/> is set
+    /// Tags a query with the crudder and the calling method, if <see cref="TagQueries"/> is set, and gives it the preparation chosen for the crudder (<see cref="SetPrepared"/>) when it has no choice of its own
     /// </summary>
     /// <typeparam name="TQuery">The query type</typeparam>
     /// <param name="query">The query</param>
     /// <param name="caller">The calling method, filled in by the compiler</param>
     /// <returns>The same query</returns>
-    protected TQuery AddCallerTag<TQuery>(TQuery query, [CallerMemberName] string caller = "") where TQuery : QueryBase<TQuery> => TagQueries ? query.AddTag($"{GetType().Name}.{caller}") : query;
+    protected TQuery AddCallerTag<TQuery>(TQuery query, [CallerMemberName] string caller = "") where TQuery : QueryBase<TQuery>
+    {
+        //ogni query del crudder passa da qui: è il punto unico dove applicare la scelta del crudder senza coprire quella della query
+        if (query.GetPrepared() is null && _prepared is not null) query.SetPrepared(_prepared);
+        return TagQueries ? query.AddTag($"{GetType().Name}.{caller}") : query;
+    }
 
     /// <summary>
     /// Reads the rows matching the conditions, ordered by primary key
