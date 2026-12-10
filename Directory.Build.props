@@ -2,7 +2,7 @@
 
   <!-- Metadati comuni dei pacchetti NuGet; il link a README.it.md del README è assoluto perché su nuget.org i link relativi non funzionano -->
   <PropertyGroup>
-    <Version>0.8.0</Version>
+    <Version>0.8.1</Version>
     <Authors>Luca Pasquini</Authors>
     <Company>Cat In A Box</Company>
     <Copyright>Copyright (c) 2026 Luca Pasquini (Cat In A Box)</Copyright>
