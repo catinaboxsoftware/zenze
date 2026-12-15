@@ -31,8 +31,12 @@ pack:
     rm -rf artifacts
     dotnet pack Zenze.slnx --configuration Release --output artifacts
 
+# Verifica che i link e le ancore di README e docs/ risolvano e che inglese e italiano siano allineati.
+check-docs:
+    python3 scripts/check-docs.py
+
 # Verifica che le istruzioni di installazione del README funzionino con i pacchetti: installa il tool, genera il codice di un SQLite di prova e compila un'app che usa le librerie.
-check-readme: pack
+check-readme: check-docs pack
     bash scripts/check-readme.sh artifacts "$(dotnet msbuild Directory.Build.props -getProperty:Version)"
 
 # Esegue i test con la copertura delle righe e fallisce sotto la soglia (95% se non indicata).

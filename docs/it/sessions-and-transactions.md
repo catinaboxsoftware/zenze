@@ -1,0 +1,128 @@
+# Sessioni e transazioni
+
+[English](../en/sessions-and-transactions.md) · **Italiano**
+
+[← Zenze](../../README.it.md) · [Documentazione](README.md)
+
+## La sessione
+
+Una `QuerySession` (una `DbSession` con un dialetto) è un'unità di lavoro: una connessione, aperta dalla data source al primo comando e tenuta finché la sessione non viene chiusa, e al massimo una transazione. In un'applicazione vive per uno scope (ad esempio una richiesta HTTP) e viene chiusa con lui: una transazione rimasta aperta viene annullata e la connessione torna nel pool. Non tenerla in un singleton e non condividerla tra thread.
+
+```csharp
+// fuori dalla dependency injection: una sessione su una data source, chiusa quando il lavoro è finito
+await using MySqlDataSource dataSource = new("Server=localhost;Database=shop;User ID=app;Password=...");
+await using QuerySession session = new(dataSource, MySqlDialect.Instance);
+```
+
+Una sessione può anche lavorare su una connessione e una transazione del chiamante (`new DbSession(connection, transaction)`), ad esempio dentro codice che le ha già: in quel caso non apre, non conferma e non annulla mai transazioni.
+
+## Come un crudder sa quale connessione usare
+
+Un crudder non sceglie una connessione: usa la sessione della factory che l'ha creato, e tutti i crudder di una factory condividono la sua sessione, quindi una connessione e una transazione.
+
+```
+data source (una per stringa di connessione, per tutta l'applicazione)   il pool di connessioni verso un server
+  └─ QuerySession (una per stringa di connessione, in ogni scope)        una connessione, presa alla prima query, e la transazione
+       └─ CrudderFactory (una per registrazione, in ogni scope)          la sessione più uno schema di default
+            └─ OrderCrudder                                              usa la sessione della factory per ogni query
+```
+
+Una `CrudderFactory` riceve il `TableMapFactory` che dà lo schema di default (`new CrudderFactory(session, new TableMapFactory(session, "tenant"))`): i crudder e le mappe che crea senza schema lo prendono (`crudders.Create<OrderCrudder>("o")`); `Create<T>(alias, schema)` e `TableMapFactory.Create<T>(alias, schema)` ne scelgono un altro, anche `null` per il database della connessione.
+
+## Transazioni
+
+`RunInTransactionAsync` esegue un'azione in una transazione: ne apre una, la conferma quando l'azione finisce e la annulla se l'azione lancia un'eccezione. Se la sessione è già in una transazione l'azione si unisce a quella, e conferma e annullamento restano a chi l'ha aperta: così i metodi che scrivono possono chiamarsi tra loro senza sapere chi ha iniziato la transazione.
+
+```csharp
+// un servizio dell'applicazione: la sessione e la CrudderFactory della richiesta arrivano dalla dependency injection
+public sealed class OrderService(QuerySession session, CrudderFactory crudders)
+{
+    // scrive l'ordine e le sue righe insieme, oppure niente se una scrittura fallisce
+    public async Task PlaceAsync(Order order, List<OrderItem> orderItems)
+    {
+        await session.RunInTransactionAsync(async ct =>
+        {
+            await crudders.Create<OrderCrudder>().InsertAsync(order, ct);
+            await crudders.Create<OrderItemCrudder>().InsertManyAsync(orderItems, ct);
+        });
+    }
+}
+```
+
+Un gestore opzionale riceve l'eccezione dell'azione dopo l'annullamento e sceglie se rilanciarla; un errore del commit, o di un'azione eseguita dopo di esso, non passa dal gestore, perché non c'è stato nessun annullamento. `BeginTransactionAsync`, `CommitTransactionAsync` e `RollbackTransactionAsync` servono quando la transazione va guidata a mano.
+
+Un crudder apre da sé una transazione solo quando gli serve: l'insert che rilegge la riga con `LAST_INSERT_ID()` su MySQL, le scritture con gli hook, `InsertManyAsync`, `UpdateManyAsync` e `BulkInsertAsync`. Dentro la tua transazione si unisce a quella.
+
+## Dopo il commit
+
+`AfterCommitAsync` esegue un'azione quando i dati scritti fin lì sono confermati: il lavoro che non deve vedere dati che potrebbero ancora essere annullati, come un messaggio a un altro sistema, una cache da svuotare o un log scritto altrove.
+
+```csharp
+// IOrderMailer: un servizio della tua applicazione che invia le email
+public sealed class CheckoutService(QuerySession session, CrudderFactory crudders, IOrderMailer mailer)
+{
+    public async Task ConfirmAsync(Order order)
+    {
+        await session.RunInTransactionAsync(async ct =>
+        {
+            await crudders.Create<OrderCrudder>().InsertAsync(order, ct);
+            // l'email viene inviata solo se l'ordine viene confermato
+            await session.AfterCommitAsync(_ => mailer.SendConfirmationAsync(order.Id), ct);
+        });
+    }
+}
+```
+
+In una transazione l'azione aspetta il suo commit, anche di una transazione esterna a cui si unisce `RunInTransactionAsync`, e un rollback la scarta; senza transazione viene eseguita subito. Le azioni vengono eseguite in ordine, tutte anche se una fallisce, e l'errore di un'azione fallita viene lanciato dal commit, i cui dati restano confermati.
+
+## Batch
+
+`InsertManyAsync` invia i suoi insert in batch di comandi (`DbBatch`), un round trip ogni 500 entity, quando il driver li supporta (`session.CanBatch`); `session.GetBatchReaderAsync(queries)` invia i tuoi comandi allo stesso modo e ne legge i risultati in ordine.
+
+Per leggere le righe di più crudder in un solo round trip, crea le select con `crudder.CreateSelectQuery(where, distinct, limit, offset, orderBy)` (la select che esegue `SelectWhereAsync`), aggiungile a `crudders.CreateBatch()` con `batch.Add(crudder, select)` e chiama `await batch.ExecuteAsync()`: ogni `Add` restituisce un `BatchRows<TEntity>` le cui `Rows` sono le entity di quella select. Dove il driver non supporta i batch le select girano una dopo l'altra. Un batch si usa una volta sola.
+
+Un batch non richiede cicli, solo le select:
+
+```csharp
+public sealed class DashboardQueries(CrudderFactory crudders)
+{
+    // leggo utenti e sessioni in un solo round trip: ogni select è creata dal suo crudder e aggiunta al batch
+    public async Task<(IReadOnlyList<User> Users, IReadOnlyList<Session> Sessions)> GetAsync()
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        SessionCrudder sessions = crudders.Create<SessionCrudder>();
+        CrudderBatch batch = crudders.CreateBatch();
+        BatchRows<User> userRows = batch.Add(users, users.CreateSelectQuery(limit: 50));
+        BatchRows<Session> sessionRows = batch.Add(sessions, sessions.CreateSelectQuery(limit: 50));
+        await batch.ExecuteAsync();
+        return (userRows.Rows, sessionRows.Rows);
+    }
+}
+```
+
+## Comandi preparati
+
+Di default una sessione esegue i suoi comandi come testo. `session.PrepareCommands = true` prepara ogni comando sul server prima di eseguirlo. Una query del query builder sceglie per sé con `SetPrepared(true)` o `SetPrepared(false)`, e la ridà alla sessione con `SetPrepared(null)` (si legge con `GetPrepared()`, null quando lascia la scelta alla sessione), e una chiamata con testo SQL con le sue `CommandOptions` (`session.ExecuteAsync(sql, new CommandOptions(parameters, Prepare: true))`): la scelta vale solo per quell'esecuzione e cambia come la query viene eseguita, non il suo testo SQL. Le opzioni portano anche i parametri, e un `Dictionary<string, object?>` diventa opzioni da solo, quindi `session.ExecuteAsync(sql, parameters)` resta com'è. Un batch per il driver è un comando solo: sceglie con le sue `BatchOptions` (`session.GetBatchReaderAsync(queries, new BatchOptions(Prepare: true))`), e le scelte delle sue query non contano. Un crudder sceglie per tutte le query che costruisce con `crudder.SetPrepared(true)` (`GetPrepared()`, `SetPrepared(null)` per ridare la scelta alla sessione), compresi i suoi batch interni (l'insert o l'update con la rilettura della riga); una query passata a `SelectQueryAsync` tiene la sua scelta quando ne ha una, mentre un `CrudderBatch` e lo scrittore di `BulkWriteAsync` seguono la sessione.
+
+Preparare costa un round trip in più, e conviene solo per una query eseguita molte volte sulla stessa connessione. MySqlConnector chiude gli statement preparati quando reimposta una connessione presa dal pool (`ConnectionReset=true`, il suo default), quindi con MySQL e MariaDB durano quanto la sessione; Npgsql li conserva nel pool.
+
+```csharp
+public sealed class ImportQueries(QuerySession session)
+{
+    // esegue la stessa ricerca per ogni codice di un import, preparata una volta sulla connessione della sessione
+    public async Task<List<long>> GetIdsAsync(IReadOnlyList<string> codes)
+    {
+        List<long> ids = [];
+        foreach (string code in codes)
+        {
+            SelectQuery idQuery = new SelectQuery()
+                .Select("id")
+                .From("products")
+                .Where(new PredicateCollection().AddComparison("code", code))
+                .SetPrepared(true);
+            ids.Add(await session.GetScalarAsync<long>(idQuery));
+        }
+        return ids;
+    }
+}
+```

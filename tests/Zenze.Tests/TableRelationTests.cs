@@ -103,10 +103,10 @@ public sealed class TableRelationTests
     }
 
     /// <summary>
-    /// Compiles the custom relation examples in both README languages against the models described by their JSON
+    /// Compiles the custom relation examples in both languages of the scaffold documentation against the models described by their JSON
     /// </summary>
     [Fact]
-    public async Task CustomRelationReadmeExamplesCompile()
+    public async Task CustomRelationDocsExamplesCompile()
     {
         DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, "README.md")))
@@ -117,11 +117,11 @@ public sealed class TableRelationTests
         string path = Path.GetTempFileName();
         try
         {
-            foreach ((string fileName, string heading) in new[] { ("README.md", "### Custom relations"), ("README.it.md", "### Relazioni custom") })
+            foreach ((string fileName, string heading) in new[] { ("docs/en/scaffold.md", "## Custom relations"), ("docs/it/scaffold.md", "## Relazioni custom") })
             {
                 string markdown = await File.ReadAllTextAsync(Path.Combine(directory.FullName, fileName));
                 int start = markdown.IndexOf(heading, StringComparison.Ordinal);
-                int end = markdown.IndexOf(fileName == "README.md" ? "### Only the query builder" : "### Solo il query builder", start, StringComparison.Ordinal);
+                int end = markdown.IndexOf(fileName == "docs/en/scaffold.md" ? "## Only the query builder" : "## Solo il query builder", start, StringComparison.Ordinal);
                 string section = markdown[start..end];
                 string json = Regex.Match(section, @"```json\n([\s\S]*?)\n```").Groups[1].Value;
                 await File.WriteAllTextAsync(path, json);

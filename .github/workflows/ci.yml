@@ -25,6 +25,9 @@ jobs:
       # i pacchetti devono potersi costruire a ogni push, non solo quando si pubblica
       - name: Pack
         run: dotnet pack Zenze.slnx --no-build --no-restore --configuration Release --output "$RUNNER_TEMP/zenze-packages"
+      # i link e le ancore di README e docs/ devono risolvere, e inglese e italiano restare allineati
+      - name: Documentation links
+        run: python3 scripts/check-docs.py
       # le istruzioni di installazione del README devono funzionare con i pacchetti appena costruiti: installa il tool, genera il codice e compila un'app che usa le librerie
       - name: README instructions
         run: bash scripts/check-readme.sh "$RUNNER_TEMP/zenze-packages" "$(dotnet msbuild Directory.Build.props -getProperty:Version)"
