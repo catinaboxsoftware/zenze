@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>MySQL support for Zenze: dialect, MySQL functions and optimizer hints, named locks, on any ADO.NET driver</Description>
+    <PackageTags>$(CommonPackageTags);mysql</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

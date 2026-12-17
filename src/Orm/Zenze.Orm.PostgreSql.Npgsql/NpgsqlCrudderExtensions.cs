@@ -62,7 +62,7 @@ public static class NpgsqlCrudderExtensions
                     else if (dbValue != null && item is Array)
                     {
                         string typeName = dbValue.DbTypeName.Replace("\"", "");
-                        await importer.WriteAsync(item, dbValue.DbTypeOwnerSchema == null ? typeName : $"{dbValue.DbTypeOwnerSchema}.{typeName}", ct);
+                        await importer.WriteAsync(item, string.IsNullOrEmpty(dbValue.DbTypeOwnerSchema) ? typeName : $"{dbValue.DbTypeOwnerSchema}.{typeName}", ct);
                     }
                     else
                     {

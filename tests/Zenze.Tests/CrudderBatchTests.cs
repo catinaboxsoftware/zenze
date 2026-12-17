@@ -25,6 +25,7 @@ public sealed class CrudderBatchTests
         QuerySession querySession = new(session, MySqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(querySession).Create<FixtureCrudder>();
 
+        Assert.EndsWith("ORDER BY `template`.`id` DESC", crudder.CreateSelectQuery(orderBy: [(crudder.Table.Id, SortDirection.Descending)]).GetQuery(MySqlDialect.Instance).query);
         SelectQuery query = crudder.CreateSelectQuery(new PredicateCollection().AddComparison(crudder.Table.Name, "a"), limit: 3, orderBy: [(crudder.Table.Name, SortDirection.Descending)]);
 
         Assert.Empty(session.Sql);

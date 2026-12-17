@@ -4,10 +4,12 @@ using Xunit;
 using Zenze.Orm.MySql;
 using Zenze.Orm.PostgreSql;
 using Zenze.Orm.Sqlite;
+using Zenze.Orm.SqlServer;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
+using Zenze.Providers.SqlServer;
 
 namespace Zenze.Tests;
 
@@ -25,10 +27,12 @@ public sealed class DriverDependencyTests
     [InlineData(typeof(MariaDbDialect))]
     [InlineData(typeof(PostgreSqlDialect))]
     [InlineData(typeof(SqliteDialect))]
+    [InlineData(typeof(SqlServerDialect))]
     [InlineData(typeof(MySqlCrudderExtensions))]
     [InlineData(typeof(PostgreSqlCrudderExtensions))]
     [InlineData(typeof(SqliteCrudderExtensions))]
-    public void PackagesWithoutADriverNameReferenceNoDriver(Type type) => Assert.DoesNotContain(type.Assembly.GetReferencedAssemblies(), reference => reference.Name is "MySqlConnector" or "Npgsql" or "Microsoft.Data.Sqlite");
+    [InlineData(typeof(SqlServerCrudderExtensions))]
+    public void PackagesWithoutADriverNameReferenceNoDriver(Type type) => Assert.DoesNotContain(type.Assembly.GetReferencedAssemblies(), reference => reference.Name is "MySqlConnector" or "Npgsql" or "Microsoft.Data.Sqlite" or "Microsoft.Data.SqlClient");
 
     /// <summary>
     /// The registration extensions are in the packages named after their driver, which reference it
@@ -40,6 +44,7 @@ public sealed class DriverDependencyTests
     [InlineData(typeof(MariaDbHostApplicationBuilderExtensions), "MySqlConnector")]
     [InlineData(typeof(PostgreSqlHostApplicationBuilderExtensions), "Npgsql")]
     [InlineData(typeof(SqliteHostApplicationBuilderExtensions), "Microsoft.Data.Sqlite")]
+    [InlineData(typeof(SqlServerHostApplicationBuilderExtensions), "Microsoft.Data.SqlClient")]
     public void RegistrationPackagesReferenceTheirDriver(Type type, string driver)
     {
         Assert.Contains(type.Assembly.GetReferencedAssemblies().Select(reference => reference.Name), name => name == driver);

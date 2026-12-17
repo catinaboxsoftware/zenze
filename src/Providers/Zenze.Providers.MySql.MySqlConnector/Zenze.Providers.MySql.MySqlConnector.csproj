@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>MySQL for Zenze with the MySqlConnector driver: the AddZenzeMySql extension, which registers the data source and the session, on top of Zenze.Providers.MySql</Description>
+    <PackageTags>$(CommonPackageTags);mysql</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -17,12 +17,15 @@
     <Project Path="src/Providers/Zenze.Providers.PostgreSql.Npgsql/Zenze.Providers.PostgreSql.Npgsql.csproj" />
     <Project Path="src/Providers/Zenze.Providers.Sqlite/Zenze.Providers.Sqlite.csproj" />
     <Project Path="src/Providers/Zenze.Providers.Sqlite.MicrosoftDataSqlite/Zenze.Providers.Sqlite.MicrosoftDataSqlite.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.SqlServer/Zenze.Providers.SqlServer.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.SqlServer.MicrosoftDataSqlClient/Zenze.Providers.SqlServer.MicrosoftDataSqlClient.csproj" />
   </Folder>
   <Folder Name="/src/Migrations/">
     <Project Path="src/Migrations/Zenze.Migrations.MariaDb/Zenze.Migrations.MariaDb.csproj" />
     <Project Path="src/Migrations/Zenze.Migrations.MySql/Zenze.Migrations.MySql.csproj" />
     <Project Path="src/Migrations/Zenze.Migrations.PostgreSql/Zenze.Migrations.PostgreSql.csproj" />
     <Project Path="src/Migrations/Zenze.Migrations.Sqlite/Zenze.Migrations.Sqlite.csproj" />
+    <Project Path="src/Migrations/Zenze.Migrations.SqlServer/Zenze.Migrations.SqlServer.csproj" />
     <Project Path="src/Migrations/Zenze.Migrations/Zenze.Migrations.csproj" />
   </Folder>
   <Folder Name="/src/Orm/">
@@ -30,11 +33,14 @@
     <Project Path="src/Orm/Zenze.Orm.PostgreSql/Zenze.Orm.PostgreSql.csproj" />
     <Project Path="src/Orm/Zenze.Orm.PostgreSql.Npgsql/Zenze.Orm.PostgreSql.Npgsql.csproj" />
     <Project Path="src/Orm/Zenze.Orm.Sqlite/Zenze.Orm.Sqlite.csproj" />
+    <Project Path="src/Orm/Zenze.Orm.SqlServer/Zenze.Orm.SqlServer.csproj" />
+    <Project Path="src/Orm/Zenze.Orm.SqlServer.MicrosoftDataSqlClient/Zenze.Orm.SqlServer.MicrosoftDataSqlClient.csproj" />
   </Folder>
   <Folder Name="/src/Scaffolding/">
     <Project Path="src/Scaffolding/Zenze.Scaffolding.MySql/Zenze.Scaffolding.MySql.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding.PostgreSql/Zenze.Scaffolding.PostgreSql.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding.Sqlite/Zenze.Scaffolding.Sqlite.csproj" />
+    <Project Path="src/Scaffolding/Zenze.Scaffolding.SqlServer/Zenze.Scaffolding.SqlServer.csproj" />
     <Project Path="src/Scaffolding/Zenze.Scaffolding/Zenze.Scaffolding.csproj" />
   </Folder>
   <Folder Name="/tests/">

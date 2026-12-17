@@ -79,11 +79,16 @@ public abstract class SqlDialectBase
 
     /// <summary>
     /// Converts the value of a parameter before it is passed to the driver, when the database would store or compare the value as written by the driver
-    /// differently from the other databases (e.g. SQLite, whose driver writes a decimal as text); by default the value is passed as it is
+    /// differently from the other databases (e.g. SQLite, whose driver writes a decimal as text); it can return a <see cref="DbParameterValue"/> to give the parameter a type; by default the value is passed as it is
     /// </summary>
     /// <param name="value">The value of the parameter</param>
     /// <returns>The value passed to the driver</returns>
     public virtual object? ConvertParameterValue(object? value) => value;
+
+    /// <summary>
+    /// Gets whether a NULL is written as <c>NULL</c> in the query instead of as a parameter, for the databases that refuse a NULL parameter without a type on some columns (e.g. SQL Server on varbinary)
+    /// </summary>
+    public virtual bool WritesNullAsLiteral => false;
 
     /// <summary>
     /// Writes a column value, applying a database type conversion when required by the dialect
@@ -91,7 +96,7 @@ public abstract class SqlDialectBase
     /// <param name="ctx">The query build context</param>
     /// <param name="expression">The converted value to write</param>
     /// <param name="dbTypeName">The database type name without its schema, including any array suffix</param>
-    /// <param name="dbTypeOwnerSchema">The schema of the database type, or null for none</param>
+    /// <param name="dbTypeOwnerSchema">The schema of the database type, or null or empty for none</param>
     public virtual void AppendDbValue(QueryBuildContext ctx, ISqlExpression expression, string dbTypeName, string? dbTypeOwnerSchema) => expression.AppendQueryStub(ctx);
 
     /// <summary>
@@ -142,6 +147,15 @@ public abstract class SqlDialectBase
     }
 
     /// <summary>
+    /// Writes the maximum number of rows right after the keyword of a SELECT, UPDATE or DELETE, followed by a space, for the databases that have it there (e.g. <c>TOP (10)</c> in SQL Server).
+    /// Called only when the query has no rows to skip or the limit is zero, for a SELECT also when it has no combined queries, to which the limit would not apply, and for an UPDATE or a DELETE when it has no ORDER BY
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <param name="limit">The maximum number of rows</param>
+    /// <returns>True if the limit was written; false to write it at the end of the query with <see cref="AppendPaging"/></returns>
+    public virtual bool AppendTop(QueryBuildContext ctx, long limit) => false;
+
+    /// <summary>
     /// Writes the row locking clause at the end of a SELECT query (e.g. <c>FOR UPDATE</c>)
     /// </summary>
     /// <param name="ctx">The build context</param>
@@ -154,6 +168,15 @@ public abstract class SqlDialectBase
         ctx.Sql.Append(mode == LockMode.Update ? " FOR UPDATE" : " FOR SHARE");
         AppendLockWait(ctx, wait);
     }
+
+    /// <summary>
+    /// Writes what follows a table name and its alias: its hint and, for the databases that lock the rows with a hint on each table instead of a clause at the end (e.g. <c>WITH (UPDLOCK)</c> in SQL Server), the row lock of the query.
+    /// A dialect that writes the lock here writes nothing in <see cref="AppendLock"/>
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <param name="hint">The hint of the table, or null for none</param>
+    /// <param name="rowLock">The row lock of the SELECT that reads the table, or null for none; always null for a subquery, whose rows are locked by its own query</param>
+    public virtual void AppendTableHints(QueryBuildContext ctx, ITableHint? hint, RowLock? rowLock) => hint?.Append(ctx);
 
     /// <summary>
     /// Writes the NOWAIT / SKIP LOCKED option of a locking clause
@@ -231,6 +254,15 @@ public abstract class SqlDialectBase
     }
 
     /// <summary>
+    /// Writes a whole INSERT, after its tags, for the databases whose form differs from the standard one (e.g. SQL Server, which writes OUTPUT before the rows and the upsert as a MERGE).
+    /// A dialect that writes the INSERT is the only one that reads its modifiers and hints, so it must write them or refuse them
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <param name="statement">The parts of the INSERT, already checked</param>
+    /// <returns>True if the dialect wrote the INSERT, false to write it in the standard form</returns>
+    public virtual bool AppendInsert(QueryBuildContext ctx, InsertStatement statement) => false;
+
+    /// <summary>
     /// Writes the query whose rows an INSERT inserts (INSERT ... SELECT), right after the column list
     /// </summary>
     /// <param name="ctx">The build context</param>
@@ -248,6 +280,12 @@ public abstract class SqlDialectBase
     /// <returns>True if the modifier was written; false for a database without it for that statement, which refuses it, except for the <see cref="IgnoreModifier"/> of an INSERT, which skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
     public virtual bool AppendModifier(QueryBuildContext ctx, QueryKind kind, IQueryModifier modifier) => false;
 
+
+    /// <summary>
+    /// Gets the text added to a statement on a table with triggers to read how many rows the statement itself wrote (e.g. <c>; SELECT @@ROWCOUNT</c> in SQL Server),
+    /// for the databases whose driver also counts the rows written by the triggers; null for the others
+    /// </summary>
+    public virtual string? OwnRowCountSql => null;
 
     /// <summary>
     /// Gets whether the rows written by an UPDATE with a modifier that skips rows (e.g. <c>UPDATE IGNORE</c>) can be counted, with <see cref="GetSkippedRowCountAsync"/> when the driver counts the skipped rows too;
@@ -297,6 +335,12 @@ public abstract class SqlDialectBase
     public virtual bool CanJoinInUpdateAndDelete => false;
 
     /// <summary>
+    /// Gets whether UPDATE and DELETE accept the alias, the hint and the joins of their table right after the keyword (<c>UPDATE orders AS o SET ...</c>);
+    /// when they do not (e.g. SQL Server) the keyword is followed by the alias alone and the tables are written in a FROM clause (<c>UPDATE o SET ... FROM orders AS o</c>)
+    /// </summary>
+    public virtual bool CanAliasUpdateAndDelete => true;
+
+    /// <summary>
     /// Gets whether UPDATE and DELETE accept ORDER BY and LIMIT, to change only the first rows
     /// </summary>
     /// <remarks>Standard SQL has no ORDER BY and LIMIT in UPDATE and DELETE</remarks>
@@ -309,10 +353,20 @@ public abstract class SqlDialectBase
     public virtual bool HasBackslashEscapes => false;
 
     /// <summary>
+    /// Gets whether identifiers are quoted in square brackets (e.g. <c>[name]</c> in SQL Server), used to read the SQL text when it is written with <see cref="QueryFormat.Indented"/>
+    /// </summary>
+    public virtual bool HasBracketIdentifiers => false;
+
+    /// <summary>
     /// Gets the maximum number of parameters of a single command, used to split large inserts into more commands
     /// </summary>
     /// <remarks>A conservative default, below the limit of SQL Server (fewer than 2100 parameters); dialects of databases with a higher limit override it</remarks>
     public virtual int MaxParameterCount => 2000;
+
+    /// <summary>
+    /// Gets the maximum number of rows of the VALUES list of a single INSERT, used with <see cref="MaxParameterCount"/> to split large inserts into more commands; by default there is no limit
+    /// </summary>
+    public virtual int MaxInsertRowCount => int.MaxValue;
 
     /// <summary>
     /// Gets whether an INSERT can return columns of the inserted rows with RETURNING; when it cannot, the generated key is read with <see cref="GetLastInsertId"/>
@@ -350,6 +404,16 @@ public abstract class SqlDialectBase
     /// <param name="recursive">Whether at least one common table expression is recursive</param>
     /// <returns>The keyword</returns>
     public virtual string GetWithKeyword(bool recursive) => recursive ? "WITH RECURSIVE" : "WITH";
+
+    /// <summary>
+    /// Gets whether a query inside another one can have its own WITH clause; a query with one is refused where it cannot (e.g. SQL Server)
+    /// </summary>
+    public virtual bool CanNestWith => true;
+
+    /// <summary>
+    /// Gets whether a query inside another one can have an ORDER BY without a limit; where it cannot (e.g. SQL Server) the paging clause is written too, without skipping rows
+    /// </summary>
+    public virtual bool CanSortSubqueries => true;
 
     /// <summary>
     /// Writes a query combined with a set operation, after its keyword (e.g. <c>(SELECT ...)</c>): it keeps its own ORDER BY and LIMIT,

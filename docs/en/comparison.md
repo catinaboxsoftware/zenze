@@ -21,11 +21,11 @@ An honest comparison: what each one does best and what Zenze does not do. The pe
 | Schemas and tenants | schema in the model, connection per context | by hand | schema of each table chosen at runtime, keyed and per-scope registrations, one pool per server |
 | Hooks | many interceptors | none | `ICrudderHook` after each entity write, `AfterCommitAsync` |
 | Migrations | yes, generated from the model | no | SQL scripts written by you, applied with `Zenze.Migrations` (optional): the schema is the source of truth, not a model |
-| Databases | many providers (SQL Server, PostgreSQL, MySQL, SQLite, Oracle, Cosmos DB...) | any ADO.NET driver | MySQL, MariaDB, PostgreSQL, SQLite; `Zenze.Ado` works with any ADO.NET driver |
+| Databases | many providers (SQL Server, PostgreSQL, MySQL, SQLite, Oracle, Cosmos DB...) | any ADO.NET driver | MySQL, MariaDB, PostgreSQL, SQLite, SQL Server; `Zenze.Ado` works with any ADO.NET driver |
 | Tests | in-memory and SQLite providers | real database | real database (a SQLite file only for an application on SQLite) |
 | Speed | baseline | close to plain ADO.NET | reads like Dapper; writes 4–20% slower than Dapper on database servers (they read the row back); up to 50% less time than EF Core tuned on MySQL, MariaDB and SQLite writes; see [Performance](performance.md#performance) |
 | Maturity and ecosystem | very mature, large ecosystem, tools and documentation | very mature, very widespread | young (0.x): the API may still change, small community, documented by this README |
 
-**When Zenze is not the right choice.** You want LINQ, navigation properties or lazy loading (Zenze is a micro ORM: joins are written explicitly); you need SQL Server or Oracle; you rely on in-memory tests; you need optimistic concurrency built in; you want to map JSON columns to objects automatically; you need a library with years of production use behind it.
+**When Zenze is not the right choice.** You want LINQ, navigation properties or lazy loading (Zenze is a micro ORM: joins are written explicitly); you need Oracle; you rely on in-memory tests; you need optimistic concurrency built in; you want to map JSON columns to objects automatically; you need a library with years of production use behind it.
 
-**When Zenze fits.** You want to write and read the SQL that runs, with names checked by the compiler; your team or your DBA reviews the queries; you work on MySQL, MariaDB, PostgreSQL or SQLite and want their features; you want typed CRUD without a context, with changes written column by column; you need schemas or tenants chosen at runtime.
+**When Zenze fits.** You want to write and read the SQL that runs, with names checked by the compiler; your team or your DBA reviews the queries; you work on MySQL, MariaDB, PostgreSQL, SQLite or SQL Server and want their features; you want typed CRUD without a context, with changes written column by column; you need schemas or tenants chosen at runtime.

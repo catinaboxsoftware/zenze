@@ -519,4 +519,15 @@ public sealed class SqliteTests : IDisposable
         await using QuerySession session = new(dataSource, SqliteDialect.Instance);
         await InjectionScenario.RunAsync(session);
     }
+
+    /// <summary>
+    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// </summary>
+    [Fact]
+    public async Task LeavesOutColumnsOfUnsupportedTypes()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await ExclusionScenario.RunAsync(session, "sqlite", ConnectionString, "");
+    }
 }

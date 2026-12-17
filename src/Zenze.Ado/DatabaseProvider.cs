@@ -28,5 +28,10 @@ public enum DatabaseProvider
     /// <summary>
     /// SQLite
     /// </summary>
-    Sqlite
+    Sqlite,
+
+    /// <summary>
+    /// SQL Server
+    /// </summary>
+    SqlServer
 }

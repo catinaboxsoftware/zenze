@@ -42,6 +42,26 @@ public sealed class TypedWriteTests
     }
 
     /// <summary>
+    /// The conflict handling accepts mapped columns and writes only their names, as it does with columns by name; an update without columns is refused, a column that does not exist is a compile error,
+    /// and a call without columns still compiles.
+    /// </summary>
+    [Fact]
+    public void WritesTheConflictOnMappedColumns()
+    {
+        FixtureTableMap t = new("t");
+        InsertQuery Create() => new InsertQuery().Into(t).Value(t.Name, "a").Value(t.Notes, "b");
+        Assert.Equal("INSERT INTO \"template\" (\"name\", \"notes\") VALUES (@p0, @p1) ON CONFLICT (\"name\") DO UPDATE SET \"notes\" = EXCLUDED.\"notes\", \"status\" = EXCLUDED.\"status\"", Sql.GetAnsiSql(Create().OnConflictUpdate([t.Name], t.Notes, t.Status)));
+        Assert.EndsWith("AS `new` ON DUPLICATE KEY UPDATE `notes` = `new`.`notes`", Sql.GetMySql(Create().OnConflictUpdate([t.Name], t.Notes)));
+        Assert.EndsWith("ON CONFLICT (\"id\", \"name\") DO NOTHING", Sql.GetAnsiSql(Create().OnConflictIgnore(t.Id, t.Name)));
+        Assert.EndsWith("ON CONFLICT DO NOTHING", Sql.GetAnsiSql(Create().OnConflictIgnore()));
+        Assert.Equal(Sql.GetAnsiSql(Create().OnConflictUpdate(["name"], "notes")), Sql.GetAnsiSql(Create().OnConflictUpdate(keyColumns: [t.Name], updateColumns: [t.Notes])));
+
+        Assert.Throws<ArgumentException>(() => Create().OnConflictUpdate([t.Name], Array.Empty<IColumnMap>()));
+        Assert.NotEmpty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([t.Name], t.Missing);"));
+        Assert.Empty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([\"name\"], \"notes\");"));
+    }
+
+    /// <summary>
     /// As&lt;T&gt;() gives a column or an expression a type: its conditions accept values of that type, written as they are.
     /// </summary>
     [Fact]

@@ -18,7 +18,8 @@ namespace Zenze.Scaffolding.Sqlite;
 /// </summary>
 /// <param name="guidColumns">The columns holding GUIDs, as <c>[schema.]table.column</c>, read as <see cref="Guid"/> with <see cref="GuidPolicy.Manual"/>; they must be declared with a type that can hold a GUID</param>
 /// <param name="guidPolicy">Which columns that can hold a GUID are read as <see cref="Guid"/>: <see cref="GuidPolicy.Manual"/> by default</param>
-public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual) : ISchemaReader
+/// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
+public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, SchemaExclusions? exclusions = null) : ISchemaReader
 {
     /// <summary>
     /// The name SQLite gives to the database of the connection
@@ -73,7 +74,8 @@ public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, 
         //compongo le colonne: la sola colonna INTEGER della chiave, senza un indice della chiave, è il rowid, generato dal database
         List<(string Table, ColumnSchema Column)> columns = [.. rawColumns.Select(column =>
         {
-            Type clrType = SqliteTypes.GetClrType(column.Type, guidPolicy, requestedGuidColumns.Contains($"{column.Table}.{column.Name}"));
+            bool isGuid = requestedGuidColumns.Contains($"{column.Table}.{column.Name}");
+            Type clrType = SchemaExclusions.GetClrType(exclusions, MAIN, column.Table, column.Name, isGuid, () => SqliteTypes.GetClrType(column.Type, guidPolicy, isGuid));
             bool isRowid = column.KeyPosition > 0 && string.Equals(column.Type.Trim(), "INTEGER", StringComparison.OrdinalIgnoreCase)
                 && !tables.Single(table => table.Name == column.Table).HasKeyIndex && primaryKeys.Count(key => key.Table == column.Table) == 1;
             bool isNullable = !column.NotNull && column.KeyPosition == 0;

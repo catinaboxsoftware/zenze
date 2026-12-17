@@ -13,8 +13,9 @@ namespace Zenze.Queries.Mapping;
 /// <param name="name">The table name</param>
 /// <param name="alias">The alias, or null for none</param>
 /// <param name="schema">The schema of the table (on MySQL and MariaDB, its database), or null for the default one of the connection</param>
+/// <param name="hasTriggers">Whether the table has triggers, given by the scaffold on the databases where it matters (SQL Server)</param>
 /// <exception cref="ArgumentException">Thrown when the schema is empty or contains a dot, a backslash or a control character</exception>
-public abstract class TableMapBase(string name, string? alias, string? schema = null) : ITableMap
+public abstract class TableMapBase(string name, string? alias, string? schema = null, bool hasTriggers = false) : ITableMap
 {
     /// <summary>
     /// The table name
@@ -49,6 +50,9 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
 
     /// <inheritdoc />
     string? ITableMap.Schema => _schema;
+
+    /// <inheritdoc />
+    bool ITableMap.HasTriggers => hasTriggers;
 
     /// <inheritdoc />
     /// <remarks>Read once and kept: when two threads ask at the same time the first list kept is the one both get</remarks>

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The crudder extensions of Zenze for PostgreSQL: BulkInsertUnnestAsync, which inserts any number of entities in one statement with an array for each column</Description>
+    <PackageTags>$(CommonPackageTags);postgresql;postgres;bulk-insert</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

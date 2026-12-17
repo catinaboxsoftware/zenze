@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Mapping;
 
 namespace Zenze.Queries;
 
@@ -9,7 +10,7 @@ namespace Zenze.Queries;
 /// Base class of every query: explicit parameters, tags and optimizer hints, and the build of the SQL text with a dialect
 /// </summary>
 /// <typeparam name="TQuery">The concrete query type, returned for fluent method chaining</typeparam>
-public abstract class QueryBase<TQuery> : IQuery
+public abstract class QueryBase<TQuery> : IQuery, IChangeQuery
     where TQuery : QueryBase<TQuery>
 {
     /// <summary>
@@ -46,11 +47,25 @@ public abstract class QueryBase<TQuery> : IQuery
         QueryBuildContext ctx = new(dialect);
         AppendQuery(ctx);
         string sql = ctx.ToSql();
-        return (format == QueryFormat.Indented ? QueryIndenter.Indent(sql, dialect.HasBackslashEscapes) : sql, ctx.Parameters);
+        return (format == QueryFormat.Indented ? QueryIndenter.Indent(sql, dialect.HasBackslashEscapes, dialect.HasBracketIdentifiers) : sql, ctx.Parameters);
     }
 
+    /// <summary>
+    /// Gets the mapped table the query changes, or null for a query that only reads or a table given by name
+    /// </summary>
+    internal virtual ITableMap? ChangedTable => null;
+
     /// <inheritdoc />
-    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => AppendQuery(ctx);
+    ITableMap? IChangeQuery.ChangedTable => ChangedTable;
+
+    /// <inheritdoc />
+    void IQueryStub.AppendQueryStub(QueryBuildContext ctx)
+    {
+        bool isOuterNested = ctx.IsNested;
+        ctx.IsNested = true;
+        AppendQuery(ctx);
+        ctx.IsNested = isOuterNested;
+    }
 
     /// <summary>
     /// Writes the query into the build context, for <see cref="IQueryStub.AppendQueryStub"/>
@@ -165,12 +180,13 @@ public abstract class QueryBase<TQuery> : IQuery
     }
 
     /// <summary>
-    /// Replaces the tags, hints and explicit parameters with copies, so that a cloned query does not share them with the original
+    /// Replaces the tags, hints, modifiers and explicit parameters with copies, so that a cloned query does not share them with the original
     /// </summary>
     private protected void CopyBaseState()
     {
         Tags = [.. Tags];
         Hints = [.. Hints];
+        Modifiers = [.. Modifiers];
         Parameters = new(Parameters);
     }
 

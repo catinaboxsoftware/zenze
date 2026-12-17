@@ -14,7 +14,7 @@ namespace Zenze.Queries.Mapping;
 /// <param name="name">The column name, as in the database</param>
 /// <param name="toDbValue">Converts a value to the value stored in the database, or null to write the values as they are</param>
 /// <param name="dbTypeName">The database type name without its schema, including any array suffix, used when the dialect requires an explicit conversion, or null</param>
-/// <param name="dbTypeOwnerSchema">The fixed schema of the database type, or null to follow the schema of the table map</param>
+/// <param name="dbTypeOwnerSchema">The fixed schema of the database type, null to follow the schema of the table map, or empty when the name of the type is already complete</param>
 /// <param name="isPrimaryKey">Whether the column belongs to the primary key</param>
 /// <param name="isGenerated">Whether the column is computed and cannot be assigned explicitly</param>
 /// <param name="isAutoIncrement">Whether the database generates an incremental number on insert</param>

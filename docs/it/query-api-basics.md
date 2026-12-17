@@ -63,7 +63,7 @@ I metodi registrano solo quello che passi e controllano subito i loro argomenti;
 
 ## Il dialetto: da una query all'SQL di un database
 
-Ogni database scrive l'SQL a modo suo: virgolette, paginazione, funzioni, upsert, lock. L'oggetto che sa come farlo è il dialetto, uno per database, dal suo pacchetto: `MySqlDialect.Instance` (Zenze.Providers.MySql), `MariaDbDialect.Instance` (Zenze.Providers.MariaDb), `PostgreSqlDialect.Instance` (Zenze.Providers.PostgreSql), `SqliteDialect.Instance` (Zenze.Providers.Sqlite). Una query riceve il dialetto solo quando viene trasformata in SQL, quindi lo stesso oggetto query può essere scritto per database diversi.
+Ogni database scrive l'SQL a modo suo: virgolette, paginazione, funzioni, upsert, lock. L'oggetto che sa come farlo è il dialetto, uno per database, dal suo pacchetto: `MySqlDialect.Instance` (Zenze.Providers.MySql), `MariaDbDialect.Instance` (Zenze.Providers.MariaDb), `PostgreSqlDialect.Instance` (Zenze.Providers.PostgreSql), `SqliteDialect.Instance` (Zenze.Providers.Sqlite), `SqlServerDialect.Instance` (Zenze.Providers.SqlServer). Una query riceve il dialetto solo quando viene trasformata in SQL, quindi lo stesso oggetto query può essere scritto per database diversi.
 
 Per vedere l'SQL di una query senza eseguirla, passa un dialetto a `GetQuery`: restituisce il testo e i suoi parametri.
 
@@ -132,4 +132,4 @@ UpdateQuery closeQuery = Query
 int closed = await session.ExecuteAsync(closeQuery);
 ```
 
-La sessione legge una query anche con `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` e `GetDataRowViewAsync`, e `session.Dialect` è il dialetto con cui scrive. Per ramificare sul database, `session.Provider` è `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql` o `Sqlite` (`Other` per i dialetti di altri pacchetti): `if (session.Provider == DatabaseProvider.PostgreSql)`.
+La sessione legge una query anche con `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` e `GetDataRowViewAsync`, e `session.Dialect` è il dialetto con cui scrive. Per ramificare sul database, `session.Provider` è `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql`, `Sqlite` o `SqlServer` (`Other` per i dialetti di altri pacchetti): `if (session.Provider == DatabaseProvider.PostgreSql)`.

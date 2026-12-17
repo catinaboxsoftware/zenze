@@ -16,7 +16,8 @@ namespace Zenze.Scaffolding.MySql;
 /// <param name="guidPolicy">Which columns that can hold a GUID are read as <see cref="Guid"/>: <see cref="GuidPolicy.Manual"/> by default</param>
 /// <param name="schemaName">The physical schema to read, or null for the current database</param>
 /// <param name="tableNames">The physical tables to read, or null for every base table</param>
-public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, string? schemaName = null, IReadOnlyList<string>? tableNames = null) : ISchemaReader
+/// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
+public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null) : ISchemaReader
 {
     /// <summary>
     /// The columns holding GUIDs, as <c>[schema.]table.column</c>
@@ -65,7 +66,9 @@ public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, G
                 string name = reader.GetString(1);
                 string columnType = reader.GetString(3);
                 string extra = reader.GetString(5);
-                Type clrType = MySqlTypes.GetClrType(reader.GetString(2), columnType, guidPolicy, requestedGuidColumns.Contains($"{table}.{name}"));
+                string typeName = reader.GetString(2);
+                bool isGuid = requestedGuidColumns.Contains($"{table}.{name}");
+                Type clrType = SchemaExclusions.GetClrType(exclusions, database, table, name, isGuid, () => MySqlTypes.GetClrType(typeName, columnType, guidPolicy, isGuid));
                 bool isGenerated = extra.Contains("VIRTUAL GENERATED", StringComparison.OrdinalIgnoreCase) || extra.Contains("STORED GENERATED", StringComparison.OrdinalIgnoreCase);
                 return (table, new ColumnSchema(name, columnType, clrType, reader.GetString(4) == "YES", extra.Contains("auto_increment", StringComparison.OrdinalIgnoreCase), isGenerated, SchemaComposer.GetText(reader, 6), MySqlTypes.GetEnumValues(columnType), isGenerated || extra.Contains("on update", StringComparison.OrdinalIgnoreCase), IsTextGuid: columnType.ToLowerInvariant() is "char(36)" or "uuid", IsSetOnInsert: reader.GetString(4) == "YES" || !reader.IsDBNull(7) || isGenerated || extra.Contains("auto_increment", StringComparison.OrdinalIgnoreCase)));
             },

@@ -53,11 +53,11 @@ public static class PostgreSqlTypes
     }
 
     /// <summary>
-    /// Gets whether the values written to a column of a type must be cast, since PostgreSQL does not convert a text parameter to it:
-    /// enumerations, json, jsonb and xml (the network types are written with their own .NET types)
+    /// Gets whether the values of a column of a type must be cast: PostgreSQL does not convert a text parameter to enumerations, json, jsonb and xml (the network types are written with their own .NET types),
+    /// and compares citext and character columns with a text parameter as text, so that citext would not ignore the case and neither would use its index
     /// </summary>
     /// <param name="typeName">The name of the type in pg_type, or of its element type for an array, or of its base type for a domain</param>
     /// <param name="isEnum">Whether the type is an enumeration</param>
     /// <returns>True if the values must be cast</returns>
-    public static bool IsCastNeeded(string typeName, bool isEnum) => isEnum || typeName is "json" or "jsonb" or "xml";
+    public static bool IsCastNeeded(string typeName, bool isEnum) => isEnum || typeName is "json" or "jsonb" or "xml" or "citext" or "bpchar";
 }

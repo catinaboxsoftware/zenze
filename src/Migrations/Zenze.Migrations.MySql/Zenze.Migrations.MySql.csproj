@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The migrations of Zenze on MySQL: the history table and a named lock of the server (GET_LOCK)</Description>
+    <PackageTags>$(CommonPackageTags);mysql;migrations</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

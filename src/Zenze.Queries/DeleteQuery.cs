@@ -1,6 +1,5 @@
 using System;
 using Zenze.Queries.Mapping;
-using Zenze.Queries.Tables;
 
 namespace Zenze.Queries;
 
@@ -43,17 +42,18 @@ public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
         AppendHints(ctx);
         AppendModifiers(ctx, QueryKind.Delete);
 
-        //se cambio più tabelle indico prima della FROM quella da cui cancello, la prima, con il suo alias o il suo nome
-        if (IsMultiTable)
+        bool isTop = AppendTop(ctx);
+
+        //indico prima della FROM la tabella da cui cancello, la prima, se sono più di una o se il database non accetta il suo alias da solo
+        if (IsMultiTable || IsTargetSeparate(ctx))
         {
-            Table target = Tables[0];
-            string? alias = target.Alias ?? target.TableMap?.Alias;
-            ctx.Sql.Append(alias != null ? ctx.Dialect.WrapAlias(alias) : ctx.Dialect.WrapTableName(target.TableMap?.QualifiedName ?? target.TableName ?? string.Empty)).Append(' ');
+            AppendTarget(ctx);
+            ctx.Sql.Append(' ');
         }
         ctx.Sql.Append("FROM ");
         AppendTablesAndJoins(ctx);
 
         AppendWhere(ctx);
-        AppendOrderAndLimit(ctx);
+        AppendOrderAndLimit(ctx, isTop);
     }
 }

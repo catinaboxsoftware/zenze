@@ -282,7 +282,7 @@ public class MariaDbBenchmarks
     }
 
     /// <summary>
-    /// Inserts one row with EF Core, reading back the key
+    /// Inserts one row with EF Core, reading back the generated key, the defaults and the computed column
     /// </summary>
     [Benchmark, BenchmarkCategory("Insert")]
     public async Task<int> Insert_EfCore()

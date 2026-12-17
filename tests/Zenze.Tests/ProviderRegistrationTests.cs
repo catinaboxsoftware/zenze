@@ -9,6 +9,7 @@ using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
+using Zenze.Providers.SqlServer;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Tests.Support;
@@ -22,15 +23,15 @@ namespace Zenze.Tests;
 public sealed class ProviderRegistrationTests
 {
     /// <summary>
-    /// The four dialects name four different databases, none of them Other (MariaDB is not MySQL), and the session repeats the one of its dialect
+    /// The five dialects name five different databases, none of them Other (MariaDB is not MySQL), and the session repeats the one of its dialect
     /// </summary>
     [Fact]
-    public void DialectsNameFourDifferentProviders()
+    public void DialectsNameDifferentProviders()
     {
-        SqlDialectBase[] dialects = [MySqlDialect.Instance, MariaDbDialect.Instance, PostgreSqlDialect.Instance, SqliteDialect.Instance];
+        SqlDialectBase[] dialects = [MySqlDialect.Instance, MariaDbDialect.Instance, PostgreSqlDialect.Instance, SqliteDialect.Instance, SqlServerDialect.Instance];
         DatabaseProvider[] providers = [.. dialects.Select(dialect => new QuerySession(new RecordingDbSession(), dialect).Provider)];
         Assert.Equal(dialects.Select(dialect => dialect.Provider), providers);
-        Assert.Equal(4, providers.Distinct().Count());
+        Assert.Equal(5, providers.Distinct().Count());
         Assert.DoesNotContain(DatabaseProvider.Other, providers);
         Assert.Equal(DatabaseProvider.Other, AnsiSqlDialect.Instance.Provider);
     }
@@ -105,5 +106,19 @@ public sealed class ProviderRegistrationTests
         await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddZenzeSqlite(_ => new DatabaseTarget(connection)));
         await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddKeyedZenzeSqlite("k", "Default", "main"), "k");
         await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddKeyedZenzeSqlite("k", (_, _) => new DatabaseTarget(connection)), "k");
+    }
+
+    /// <summary>
+    /// SQL Server: by connection name, by function, and the keyed forms of both.
+    /// </summary>
+    [Fact]
+    public async Task SqlServerRegistersInEveryForm()
+    {
+        const string connection = "Server=localhost;User ID=app;Password=app";
+        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddZenzeSqlServer());
+        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddZenzeSqlServer(_ => new DatabaseTarget(connection)));
+        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddKeyedZenzeSqlServer("k", "Default", "dbo"), "k");
+        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddKeyedZenzeSqlServer("k", (_, _) => new DatabaseTarget(connection)), "k");
+        Assert.Throws<InvalidOperationException>(() => Host.CreateApplicationBuilder().AddZenzeSqlServer("Missing"));
     }
 }

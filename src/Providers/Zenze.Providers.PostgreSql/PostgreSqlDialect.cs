@@ -12,6 +12,8 @@ namespace Zenze.Providers.PostgreSql;
 /// <c>FOR UPDATE</c> / <c>FOR SHARE</c> with NOWAIT and SKIP LOCKED, ROLLUP, CUBE and GROUPING SETS. PostgreSQL has no index and optimizer hints.
 /// Enumerations, json, jsonb and xml: PostgreSQL does not convert a text parameter to them, so the values are cast (<c>CAST(@p0 AS status)</c>),
 /// as the generated crudders do; conditions written by hand on these columns need the cast too (<c>SqlExpression.Cast(SqlExpression.Value("paid"), "status")</c>).
+/// citext and character(n): PostgreSQL compares them with a text parameter as text, so citext does not ignore the case and neither uses its index; the generated maps cast their values too,
+/// while conditions on a column by name need the cast by hand (<c>SqlExpression.Cast(SqlExpression.Value("a@x.it"), "citext")</c>, and <c>"bpchar"</c> for character, since <c>"char"</c> would keep one character).
 /// Npgsql reads enumerations as text when the type existed at the first connection of the data source (otherwise reload the types of the connection).
 /// <c>FOR UPDATE</c> and <c>FOR SHARE</c> lock every table of the query: PostgreSQL refuses them on the nullable side of an outer join and with DISTINCT, GROUP BY or UNION.
 /// </summary>
@@ -31,7 +33,7 @@ public sealed class PostgreSqlDialect : SqlDialectBase
         ctx.Sql.Append("CAST(");
         expression.AppendQueryStub(ctx);
         ctx.Sql.Append(" AS ");
-        if (dbTypeOwnerSchema != null)
+        if (!string.IsNullOrEmpty(dbTypeOwnerSchema))
         {
             ctx.Sql.Append(QuoteIdentifier(dbTypeOwnerSchema)).Append('.');
         }

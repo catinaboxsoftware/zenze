@@ -7,6 +7,7 @@ using Zenze.Migrations.MariaDb;
 using Zenze.Migrations.MySql;
 using Zenze.Migrations.PostgreSql;
 using Zenze.Migrations.Sqlite;
+using Zenze.Migrations.SqlServer;
 using Zenze.Queries;
 using Zenze.Queries.Dialects;
 
@@ -38,6 +39,7 @@ public static class MigrateRunner
             "mariadb" => options.UseMariaDb(),
             "postgresql" => options.UsePostgreSql(),
             "sqlite" => options.UseSqlite(),
+            "sqlserver" => options.UseSqlServer(),
             _ => options.UseMySql()
         };
         int applied = await new MigrationRunner(options).ApplyAsync(new MigrationTarget(arguments.Schema ?? "database", session, arguments.Schema), cancellationToken);

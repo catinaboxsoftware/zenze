@@ -30,6 +30,10 @@ public interface ITableMap : IQueryStub
     /// Gets the columns of the primary key, in order
     /// </summary>
     IReadOnlyList<IColumnMap> PrimaryKey { get; }
+    /// <summary>
+    /// Gets whether the table has triggers, for the databases where they change how its rows are read back and counted (SQL Server); false for a map that does not say
+    /// </summary>
+    bool HasTriggers => false;
 
     /// <summary>
     /// Gets the full table name, with the schema and the alias when they are set (e.g. "Users AS u", "shop.Orders" or "Orders")

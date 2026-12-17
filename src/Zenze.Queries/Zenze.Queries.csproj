@@ -9,8 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Zenze.Orm" />
     <InternalsVisibleTo Include="Zenze.Orm.PostgreSql" />
     <InternalsVisibleTo Include="Zenze.Orm.PostgreSql.Npgsql" />
+    <InternalsVisibleTo Include="Zenze.Orm.SqlServer.MicrosoftDataSqlClient" />
   </ItemGroup>
 
   <PropertyGroup>

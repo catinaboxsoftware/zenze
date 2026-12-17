@@ -93,7 +93,7 @@ docker-up:
     echo "Docker non ha risposto entro 2 minuti." >&2
     exit 1
 
-# Esegue i test di integrazione su MySQL in un container (avvia Docker se serve); filtro facoltativo come per test.
+# Esegue i test di integrazione sui database in container (avvia Docker se serve; SQL Server su un Mac con Apple silicon richiede Rosetta in Docker Desktop); filtro facoltativo come per test.
 test-integration filter='': docker-up
     #!/usr/bin/env bash
     set -euo pipefail

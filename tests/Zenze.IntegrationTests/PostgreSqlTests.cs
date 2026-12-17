@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
+using System.Data.Common;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -10,6 +12,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 using Npgsql;
 using Xunit;
+using Zenze.Ado;
 using Zenze.Cli;
 using Zenze.Migrations;
 using Zenze.Migrations.PostgreSql;
@@ -52,6 +55,27 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         await using NpgsqlDataSource source = NpgsqlDataSource.Create(db.ConnectionString);
         await using QuerySession session = new(source, PostgreSqlDialect.Instance);
         await PrepareScenario.RunAsync(session);
+    }
+
+    /// <summary>
+    /// Gives a parameter the type, the size, the precision and the scale of its value, in a command and in a batch, and leaves the other parameters to the driver
+    /// </summary>
+    [Fact]
+    public async Task GivesTheParametersTheirType()
+    {
+        await using NpgsqlDataSource source = NpgsqlDataSource.Create(db.ConnectionString);
+        await using QuerySession session = new(source, PostgreSqlDialect.Instance);
+        Dictionary<string, object?> parameters = new() { ["@typed"] = new DbParameterValue(7, DbType.Int64), ["@amount"] = new DbParameterValue(1.5m, DbType.Decimal, Precision: 29, Scale: 2), ["@text"] = new DbParameterValue("abc", DbType.String, 2), ["@missing"] = new DbParameterValue(null, DbType.Int32), ["@plain"] = 7 };
+        const string TYPES_SQL = "SELECT pg_typeof(@typed)::text || ' ' || @text || ' ' || pg_typeof(@missing)::text || ' ' || pg_typeof(@plain)::text";
+        await using (DbCommand command = await session.GetCommandAsync(TYPES_SQL + " || ' ' || @amount::text", new CommandOptions(parameters)))
+        {
+            DbParameter amount = command.Parameters["@amount"];
+            Assert.Equal((DbType.Decimal, (byte)29, (byte)2), (amount.DbType, amount.Precision, amount.Scale));
+            Assert.Equal("bigint ab integer integer 1.5", await command.ExecuteScalarAsync());
+        }
+        await using DbBatchReader batch = await session.GetBatchReaderAsync([(TYPES_SQL, parameters.Where(parameter => parameter.Key != "@amount").ToDictionary())]);
+        Assert.True(await batch.Reader.ReadAsync());
+        Assert.Equal("bigint ab integer integer", batch.Reader.GetString(0));
     }
 
     /// <summary>
@@ -434,6 +458,115 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
+    /// The code generated for citext and char(n) columns, also in arrays and in a domain, compares them with their own type and not as text: citext ignores the case, both use their index,
+    /// a value too long is refused and not cut, and the type of the citext extension stays in its schema when the tables are in another one, also with an alias of the schema and a resolver that gives every schema to the tenant.
+    /// </summary>
+    [Fact]
+    public async Task CaseInsensitiveAndFixedLengthTextsKeepTheirComparison()
+    {
+        //creo estensione e tabelle, anche in un altro schema, con un'altra data source, perché Npgsql legge i tipi alla prima connessione
+        const string TABLES_SQL = "CREATE TABLE {0}.cast_account (email public.citext PRIMARY KEY, code char(5) NOT NULL UNIQUE, region public.cast_region NULL, tags public.citext[] NULL, codes char(5)[] NULL, regions public.cast_region[] NULL); CREATE TABLE {0}.cast_order (id integer PRIMARY KEY, account_code char(5) NOT NULL REFERENCES {0}.cast_account (code))";
+        await using (NpgsqlDataSource setupDataSource = NpgsqlDataSource.Create(db.ConnectionString))
+        {
+            await using QuerySession setupSession = new(setupDataSource, PostgreSqlDialect.Instance);
+            await setupSession.ExecuteAsync("CREATE EXTENSION IF NOT EXISTS citext SCHEMA public; CREATE DOMAIN public.cast_region AS char(5); CREATE SCHEMA cast_tenant");
+            await setupSession.ExecuteAsync(string.Format(TABLES_SQL, "public"));
+            await setupSession.ExecuteAsync(string.Format(TABLES_SQL, "cast_tenant"));
+        }
+        await using NpgsqlDataSource dataSource = NpgsqlDataSource.Create(db.ConnectionString);
+        await using QuerySession session = new(dataSource, PostgreSqlDialect.Instance);
+        try
+        {
+            DatabaseSchema schema = await new PostgreSqlSchemaReader(tableNames: ["cast_account", "cast_order"]).GetSchemaAsync(session);
+            const string runner = """
+                using System;
+                using System.Collections.Generic;
+                using System.Data.Common;
+                using System.Linq;
+                using System.Threading.Tasks;
+                using Casts.Data.Crudders;
+                using Casts.Data.Entities;
+                using Zenze.Orm;
+                using Zenze.Orm.PostgreSql;
+                using Zenze.Queries;
+                using Zenze.Queries.Mapping;
+                using Zenze.Queries.Predicates;
+
+                public static class CastRunner
+                {
+                    public static async Task<string> RunAsync(QuerySession session, string? schema, bool isResolved)
+                    {
+                        CrudderFactory crudders = new(session, isResolved ? new TableMapFactory(session, null, _ => schema ?? "") : new TableMapFactory(session, schema));
+                        CastAccountCrudder accounts = crudders.Create<CastAccountCrudder>();
+                        CastAccount anna = new() { Email = "Anna@X.it", Code = "A1", Region = "R1", Tags = ["One"], Codes = ["C1"], Regions = ["R1"] };
+                        await accounts.InsertAsync(anna);
+                        await accounts.BulkInsertUnnestAsync([new CastAccount { Email = "Bea@X.it", Code = "B1", Region = "R2" }]);
+                        await accounts.BulkCopyAsync([new CastAccount { Email = "Carl@X.it", Code = "C1", Region = "R3", Tags = ["Two"], Codes = ["C2"] }]);
+                        CastOrderCrudder orders = crudders.Create<CastOrderCrudder>();
+                        await orders.InsertManyAsync([new CastOrder { Id = 1, AccountCode = "A1" }, new CastOrder { Id = 2, AccountCode = "C1" }]);
+
+                        //cerco con maiuscole diverse, per uguaglianza, in un elenco e per chiave
+                        long equal = await accounts.CountWhereAsync(accounts.Table.Email.EqualTo("anna@x.it"));
+                        long listed = await accounts.CountWhereAsync(accounts.Table.Email.In(["BEA@x.it", "CARL@x.it"]));
+                        CastAccount byKey = await accounts.SelectByPrimaryKeyAsync("ANNA@X.IT") ?? throw new InvalidOperationException("The row was not read");
+                        byKey.Region = "R9";
+                        int updated = await accounts.UpdateAsync(byKey);
+                        long coded = await accounts.CountWhereAsync(accounts.Table.Code.EqualTo("A1").AddAnd(accounts.Table.Region.EqualTo("R9")));
+                        int related = (await accounts.GetRelatedCastOrderListByAccountCodeAsync(await accounts.SelectAllAsync())).Sum(group => group.Count());
+
+                        //verifico che i due confronti usino l'indice della colonna
+                        await session.ExecuteAsync("SET enable_seqscan = off");
+                        int indexed = 0;
+                        foreach (PredicateCollection where in new[] { accounts.Table.Email.EqualTo("anna@x.it"), accounts.Table.Code.EqualTo("A1") })
+                        {
+                            (string query, Dictionary<string, object?> parameters) = new SelectQuery().Select(accounts.Table.Region).From(accounts.Table).Where(where).GetQuery(session.Dialect);
+                            List<string> plan = await session.GetRowsAsync("EXPLAIN " + query, reader => reader.GetString(0), parameters);
+                            indexed += plan.Any(line => line.Contains("Index Cond")) ? 1 : 0;
+                        }
+
+                        //un valore troppo lungo è un errore, anche nel dominio, e non un testo tagliato
+                        int refused = 0;
+                        foreach (CastAccount tooLong in new[] { new CastAccount { Email = "d", Code = "1234567" }, new CastAccount { Email = "e", Code = "E1", Region = "1234567" } })
+                        {
+                            try
+                            {
+                                await accounts.InsertAsync(tooLong);
+                            }
+                            catch (DbException)
+                            {
+                                refused++;
+                            }
+                        }
+                        return $"equal {equal} listed {listed} updated {updated} coded {coded} related {related} indexed {indexed} refused {refused}";
+                    }
+                }
+                """;
+            string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+            const string EXPECTED = "equal 1 listed 2 updated 1 coded 1 related 2 indexed 2 refused 2";
+            foreach (bool isAliased in new[] { false, true })
+            {
+                //provo il codice senza alias nei due schemi e con il resolver, e quello con l'alias dello schema con il resolver, che lo risolve nel tenant
+                ScaffoldingOptions options = new("Casts.Data", SchemaAliases: isAliased ? new Dictionary<string, string> { ["public"] = "tenant_#" } : null);
+                IReadOnlyList<GeneratedFile> files = new CodeGenerator(options).CreateFiles(schema);
+                CSharpCompilation compilation = CSharpCompilation.Create("CastModels" + isAliased, files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(runner)), assemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+                using MemoryStream stream = new();
+                EmitResult emitted = compilation.Emit(stream);
+                Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+                MethodInfo run = AssemblyLoadContext.Default.LoadFromStream(new MemoryStream(stream.ToArray())).GetType("CastRunner")?.GetMethod("RunAsync") ?? throw new InvalidOperationException("The runner was not compiled");
+                foreach ((string? target, bool isResolved) in isAliased ? new (string?, bool)[] { ("cast_tenant", true) } : [(null, false), ("cast_tenant", false), ("cast_tenant", true)])
+                {
+                    await session.ExecuteAsync("TRUNCATE public.cast_order, public.cast_account, cast_tenant.cast_order, cast_tenant.cast_account");
+                    Assert.Equal(EXPECTED, await (Task<string>)(run.Invoke(null, [session, target, isResolved]) ?? throw new InvalidOperationException("The runner returned nothing")));
+                }
+            }
+        }
+        finally
+        {
+            await session.ExecuteAsync("DROP SCHEMA cast_tenant CASCADE; DROP TABLE public.cast_order, public.cast_account; DROP DOMAIN public.cast_region");
+        }
+    }
+
+    /// <summary>
     /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
@@ -442,5 +575,19 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         await using NpgsqlDataSource dataSource = NpgsqlDataSource.Create(db.ConnectionString);
         await using QuerySession session = new(dataSource, PostgreSqlDialect.Instance);
         await InjectionScenario.RunAsync(session);
+    }
+
+    /// <summary>
+    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// </summary>
+    [Fact]
+    public async Task LeavesOutColumnsOfUnsupportedTypes()
+    {
+        string connectionString = new NpgsqlConnectionStringBuilder(db.ConnectionString) { SearchPath = "ex_scaffold" }.ConnectionString;
+        await using NpgsqlDataSource dataSource = NpgsqlDataSource.Create(connectionString);
+        await using QuerySession session = new(dataSource, PostgreSqlDialect.Instance);
+        await session.ExecuteAsync("CREATE SCHEMA ex_scaffold");
+        await ExclusionScenario.RunAsync(session, "postgresql", connectionString, "point");
+        await ExclusionScenario.RunExternalAsync(session, "postgresql", connectionString, "point");
     }
 }

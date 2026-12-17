@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>MariaDB for Zenze with the MySqlConnector driver: the AddZenzeMariaDb extension, which registers the data source and the session, on top of Zenze.Providers.MariaDb</Description>
+    <PackageTags>$(CommonPackageTags);mariadb</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

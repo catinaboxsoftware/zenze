@@ -22,7 +22,7 @@ internal static class QueryIndenter
     [
         "ON DUPLICATE KEY UPDATE", "LOCK IN SHARE MODE", "INNER JOIN", "RIGHT JOIN", "CROSS JOIN", "ON CONFLICT", "LEFT JOIN", "FULL JOIN",
         "FOR UPDATE", "FOR SHARE", "INTERSECT", "RETURNING", "GROUP BY", "ORDER BY", "HAVING", "VALUES", "SELECT", "OFFSET", "EXCEPT", "WHERE",
-        "UNION", "LIMIT", "FROM", "WITH", "SET"
+        "UNION", "LIMIT", "FROM", "WITH", "SET", "USING", "WHEN MATCHED", "WHEN NOT MATCHED", "OUTPUT"
     ];
 
     /// <summary>
@@ -30,8 +30,9 @@ internal static class QueryIndenter
     /// </summary>
     /// <param name="sql">The compact SQL text</param>
     /// <param name="isBackslashEscape">Whether a backslash escapes the next character in a string (e.g. MySQL)</param>
+    /// <param name="isBracketQuote">Whether identifiers are quoted in square brackets (e.g. SQL Server)</param>
     /// <returns>The indented SQL text</returns>
-    public static string Indent(string sql, bool isBackslashEscape)
+    public static string Indent(string sql, bool isBackslashEscape, bool isBracketQuote)
     {
         StringBuilder output = new(sql.Length + 64);
         Stack<bool> parentheses = new();
@@ -43,19 +44,20 @@ internal static class QueryIndenter
             char c = sql[i];
 
             //copio così come sono stringhe e identificatori tra virgolette, dove le parole chiave non contano: la virgoletta di chiusura raddoppiata ne fa parte, e dove il database lo prevede (MySQL) anche il carattere dopo una barra rovesciata, tranne che negli identificatori tra backtick
-            if (c is '\'' or '"' or '`')
+            if (c is '\'' or '"' or '`' || (isBracketQuote && c == '['))
             {
+                char quote = c == '[' ? ']' : c;
                 int quoteEnd = i + 1;
                 while (quoteEnd < sql.Length)
                 {
-                    if (isBackslashEscape && c != '`' && sql[quoteEnd] == '\\')
+                    if (isBackslashEscape && c is not ('`' or '[') && sql[quoteEnd] == '\\')
                     {
                         quoteEnd += 2;
                         continue;
                     }
-                    if (sql[quoteEnd] == c)
+                    if (sql[quoteEnd] == quote)
                     {
-                        if (quoteEnd + 1 < sql.Length && sql[quoteEnd + 1] == c)
+                        if (quoteEnd + 1 < sql.Length && sql[quoteEnd + 1] == quote)
                         {
                             quoteEnd += 2;
                             continue;
@@ -132,17 +134,17 @@ internal static class QueryIndenter
                 bool isBreak = false;
                 if (keyword != null)
                 {
-                    //resta sulla riga: FROM dopo DELETE e i suoi hint o dopo IS DISTINCT, SET dopo DO UPDATE, OFFSET sulla riga del suo LIMIT, WITH di WITH ROLLUP, e VALUES non seguito da uno spazio, che è la funzione VALUES(c) dell'upsert di MariaDB
+                    //resta sulla riga: FROM dopo DELETE e i suoi hint o dopo IS DISTINCT, SET dopo DO UPDATE, SET e VALUES delle clausole WHEN di MERGE, OFFSET sulla riga del suo LIMIT, WITH di WITH ROLLUP e degli hint di una tabella (WITH (...)), e VALUES non seguito da uno spazio, che è la funzione VALUES(c) dell'upsert di MariaDB
                     string line = output.ToString(lineStart, output.Length - lineStart).TrimStart();
                     char after = next + keyword.Length < sql.Length ? sql[next + keyword.Length] : ' ';
                     isBreak = keyword switch
                     {
                         "FROM" => !(line.StartsWith("DELETE", StringComparison.Ordinal) && (line == "DELETE" || line.EndsWith("*/", StringComparison.Ordinal)))
                             && !line.EndsWith("DISTINCT", StringComparison.Ordinal),
-                        "SET" => !line.EndsWith("DO UPDATE", StringComparison.Ordinal),
+                        "SET" => !line.EndsWith("DO UPDATE", StringComparison.Ordinal) && !line.StartsWith("WHEN", StringComparison.Ordinal),
                         "OFFSET" => !line.StartsWith("LIMIT", StringComparison.Ordinal),
-                        "WITH" => !StartsWithWord(sql, next + keyword.Length + 1, "ROLLUP"),
-                        "VALUES" => after == ' ',
+                        "WITH" => !StartsWithWord(sql, next + keyword.Length + 1, "ROLLUP") && !sql.AsSpan(next + keyword.Length).StartsWith(" ("),
+                        "VALUES" => after == ' ' && !line.StartsWith("WHEN", StringComparison.Ordinal),
                         _ => true
                     };
                 }

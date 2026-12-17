@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>SQLite for Zenze with the Microsoft.Data.Sqlite driver: the AddZenzeSqlite extension, which registers the data source and the session, on top of Zenze.Providers.Sqlite</Description>
+    <PackageTags>$(CommonPackageTags);sqlite</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

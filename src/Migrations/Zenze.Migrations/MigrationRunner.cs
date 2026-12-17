@@ -14,7 +14,7 @@ namespace Zenze.Migrations;
 /// <summary>
 /// Applies the migration scripts of a directory to databases, in the order of their number. For each database it takes the lock of the migrations, creates the history table
 /// when missing, checks that every script applied is still in the directory and unchanged (its SHA-256), then runs each new script in a transaction with its row of the history.
-/// A script is plain SQL, also more statements, run as it is.
+/// A script is plain SQL, also more statements, run as it is; on SQL Server it is divided on the lines with <c>GO</c>, as its tools do.
 /// </summary>
 /// <param name="options">The options</param>
 public sealed partial class MigrationRunner(MigrationOptions options)
@@ -58,12 +58,12 @@ public sealed partial class MigrationRunner(MigrationOptions options)
     /// <exception cref="DecoderFallbackException">Thrown when a script is not UTF-8 text</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the timeout of the lock is negative or longer than <see cref="int.MaxValue"/> seconds</exception>
     /// <exception cref="InvalidOperationException">Thrown when the options do not choose the database (e.g. <c>UseMySql()</c>)</exception>
-    /// <exception cref="NotSupportedException">Thrown when a schema is given on SQLite</exception>
+    /// <exception cref="NotSupportedException">Thrown when a schema is given on SQLite or SQL Server</exception>
     public async Task<int> ApplyAsync(MigrationTarget target, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (options.LockTimeout < TimeSpan.Zero || options.LockTimeout.TotalSeconds > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(options), options.LockTimeout, "The timeout of the lock must be between 0 and int.MaxValue seconds");
-        MigrationStoreBase store = (options.CreateStore ?? throw new InvalidOperationException("Choose the database of the migrations: call UseMySql, UsePostgreSql or UseSqlite of its package on the options"))(target.Session, options);
+        MigrationStoreBase store = (options.CreateStore ?? throw new InvalidOperationException("Choose the database of the migrations: call UseMySql, UseMariaDb, UsePostgreSql, UseSqlite or UseSqlServer of its package on the options"))(target.Session, options);
         if (target.Schema != null) await store.UseSchemaAsync(target.Schema, cancellationToken);
         if (options.BeforeApply != null) await options.BeforeApply(target, cancellationToken);
 
@@ -95,7 +95,10 @@ public sealed partial class MigrationRunner(MigrationOptions options)
                 await target.Session.RunInTransactionAsync(async transactionToken =>
                 {
                     if (await store.IsAppliedAsync(script.Version, transactionToken)) return;
-                    await target.Session.ExecuteAsync(sql, null, transactionToken);
+                    foreach (string batch in store.GetBatches(sql))
+                    {
+                        await target.Session.ExecuteAsync(batch, null, transactionToken);
+                    }
                     await store.RecordAsync(script, transactionToken);
                     applied++;
                 }, cancellationToken: cancellationToken);

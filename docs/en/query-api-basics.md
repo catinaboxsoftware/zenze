@@ -63,7 +63,7 @@ The methods only record what you pass and check their arguments at once; the nam
 
 ## The dialect: from a query to the SQL of a database
 
-Each database writes SQL in its own way: quotes, paging, functions, upserts, locks. The object that knows how is the dialect, one for each database, from its package: `MySqlDialect.Instance` (Zenze.Providers.MySql), `MariaDbDialect.Instance` (Zenze.Providers.MariaDb), `PostgreSqlDialect.Instance` (Zenze.Providers.PostgreSql), `SqliteDialect.Instance` (Zenze.Providers.Sqlite). A query receives the dialect only when it is turned into SQL, so the same query object can be written for different databases.
+Each database writes SQL in its own way: quotes, paging, functions, upserts, locks. The object that knows how is the dialect, one for each database, from its package: `MySqlDialect.Instance` (Zenze.Providers.MySql), `MariaDbDialect.Instance` (Zenze.Providers.MariaDb), `PostgreSqlDialect.Instance` (Zenze.Providers.PostgreSql), `SqliteDialect.Instance` (Zenze.Providers.Sqlite), `SqlServerDialect.Instance` (Zenze.Providers.SqlServer). A query receives the dialect only when it is turned into SQL, so the same query object can be written for different databases.
 
 To see the SQL of a query without running it, pass a dialect to `GetQuery`: it returns the text and its parameters.
 
@@ -132,4 +132,4 @@ UpdateQuery closeQuery = Query
 int closed = await session.ExecuteAsync(closeQuery);
 ```
 
-The session also reads a query with `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` and `GetDataRowViewAsync`, and `session.Dialect` is the dialect it writes with. To branch on the database, `session.Provider` is `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql` or `Sqlite` (`Other` for the dialects of other packages): `if (session.Provider == DatabaseProvider.PostgreSql)`.
+The session also reads a query with `GetReaderAsync`, `GetDataTableAsync`, `GetDataSetAsync` and `GetDataRowViewAsync`, and `session.Dialect` is the dialect it writes with. To branch on the database, `session.Provider` is `DatabaseProvider.MySql`, `MariaDb`, `PostgreSql`, `Sqlite` or `SqlServer` (`Other` for the dialects of other packages): `if (session.Provider == DatabaseProvider.PostgreSql)`.

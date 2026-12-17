@@ -11,15 +11,16 @@ dotnet add package Zenze.Migrations.MySql        # MySQL
 dotnet add package Zenze.Migrations.MariaDb      # MariaDB, sopra quello di MySQL
 dotnet add package Zenze.Migrations.PostgreSql   # PostgreSQL
 dotnet add package Zenze.Migrations.Sqlite       # SQLite
+dotnet add package Zenze.Migrations.SqlServer    # SQL Server
 ```
 
-**Gli script.** Un file per ogni modifica, in una cartella: `1_users.sql`, `2_orders.sql`, `10_order_notes.sql`. Un file si chiama `N.sql` o `N_nome.sql`, con un nome di lettere, cifre, `.`, `-` e `_`; gli altri file vengono ignorati (anche `3_add users.sql`), due file con lo stesso numero vengono rifiutati. Il numero decide l'ordine (10 viene dopo 2): uno script nuovo con un numero più basso di uno già applicato viene eseguito comunque, dopo, quindi numera ogni script nuovo dopo l'ultimo. Uno script è SQL semplice, anche con più istruzioni, in UTF-8. Uno script già applicato non si cambia mai: se ne scrive uno nuovo. Lo SHA-256 è del file così com'è, fine riga compresi: tienili fissi (ad esempio con `.gitattributes`), altrimenti un checkout con altri fine riga vede ogni script come modificato.
+**Gli script.** Un file per ogni modifica, in una cartella: `1_users.sql`, `2_orders.sql`, `10_order_notes.sql`. Un file si chiama `N.sql` o `N_nome.sql`, con un nome di lettere, cifre, `.`, `-` e `_`; gli altri file vengono ignorati (anche `3_add users.sql`), due file con lo stesso numero vengono rifiutati. Il numero decide l'ordine (10 viene dopo 2): uno script nuovo con un numero più basso di uno già applicato viene eseguito comunque, dopo, quindi numera ogni script nuovo dopo l'ultimo. Uno script è SQL semplice, anche con più istruzioni, in UTF-8. Su SQL Server uno script si può dividere con righe che contengono solo `GO`, come nei suoi strumenti (una `CREATE VIEW` deve stare da sola tra due di esse); tutte le parti girano nella stessa transazione. Uno script già applicato non si cambia mai: se ne scrive uno nuovo. Lo SHA-256 è del file così com'è, fine riga compresi: tienili fissi (ad esempio con `.gitattributes`), altrimenti un checkout con altri fine riga vede ogni script come modificato.
 
 **Cosa succede su ogni database.**
 - La tabella della storia (`_zenze_migration` per default) tiene il numero, lo SHA-256 e l'ora di ogni script applicato; viene creata se manca.
 - Prima di eseguire qualsiasi cosa, ogni script applicato deve essere ancora nella cartella e uguale: altrimenti le migrazioni si fermano con una `MigrationException`.
-- Ogni script nuovo gira in una transazione con la sua riga della storia. Su PostgreSQL e SQLite uno script che fallisce viene annullato; MySQL e MariaDB fanno da soli il commit delle istruzioni DDL, quindi tieni una modifica dello schema per script.
-- Un lock impedisce a due istanze di migrare insieme: un lock con nome di tutto il server su MySQL e MariaDB, un advisory lock di tutto il database su PostgreSQL (anche tra i suoi schemi). Le istanze che migrano database diversi dello stesso server si aspettano a vicenda: un `LockName` diverso le tiene separate. Su SQLite ogni script prende il database a turno, e uno script applicato nel frattempo viene saltato.
+- Ogni script nuovo gira in una transazione con la sua riga della storia. Su PostgreSQL, SQLite e SQL Server uno script che fallisce viene annullato; MySQL e MariaDB fanno da soli il commit delle istruzioni DDL, quindi tieni una modifica dello schema per script.
+- Un lock impedisce a due istanze di migrare insieme: un lock con nome di tutto il server su MySQL e MariaDB, un advisory lock di tutto il database su PostgreSQL (anche tra i suoi schemi), un application lock del database su SQL Server. Su MySQL e MariaDB le istanze che migrano database diversi dello stesso server si aspettano a vicenda: un `LockName` diverso le tiene separate. Su SQLite ogni script prende il database a turno, e uno script applicato nel frattempo viene saltato.
 
 **All'avvio**, prima che l'applicazione serva le richieste: un errore ferma l'avvio, così l'applicazione non gira mai su un database non migrato.
 
@@ -72,4 +73,4 @@ Ogni database ha il suo scope, con la sessione e lo schema della sua registrazio
 zenze migrate --provider mysql --directory Migrations   # la connessione da ZENZE_CONNECTION
 ```
 
-`--schema` esegue gli script in un altro schema (il database su MySQL e MariaDB), `--table`, `--lock-name` e `--lock-timeout` impostano la tabella della storia e il lock. `--schema` viene rifiutato su SQLite. Il codice di uscita è 0 in caso di successo, 1 per errori della connessione, del database, degli script o del lock, 2 per opzioni del comando sbagliate.
+`--schema` esegue gli script in un altro schema (il database su MySQL e MariaDB), `--table`, `--lock-name` e `--lock-timeout` impostano la tabella della storia e il lock. `--schema` viene rifiutato su SQLite e su SQL Server, che non sa cambiare lo schema di una sessione: scrivilo nei nomi degli script. Il codice di uscita è 0 in caso di successo, 1 per errori della connessione, del database, degli script o del lock, 2 per opzioni del comando sbagliate.

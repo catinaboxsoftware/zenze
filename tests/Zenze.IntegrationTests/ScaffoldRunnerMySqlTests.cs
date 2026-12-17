@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using MySqlConnector;
 using Xunit;
 using Zenze.Cli;
+using Zenze.Providers.MySql;
+using Zenze.Queries;
 
 namespace Zenze.IntegrationTests;
 
@@ -129,6 +131,25 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
             await RunRootAsync("DROP DATABASE IF EXISTS zenze_scaffold_exclude");
+        }
+    }
+
+    /// <summary>
+    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// </summary>
+    [Fact]
+    public async Task LeavesOutColumnsOfUnsupportedTypes()
+    {
+        string connectionString = await CreateDatabaseAsync("zenze_scaffold_types", "SELECT 1");
+        try
+        {
+            await using MySqlDataSource source = new(connectionString);
+            await using QuerySession session = new(source, MySqlDialect.Instance);
+            await ExclusionScenario.RunAsync(session, "mysql", connectionString, "point");
+        }
+        finally
+        {
+            await RunRootAsync("DROP DATABASE IF EXISTS zenze_scaffold_types");
         }
     }
 }

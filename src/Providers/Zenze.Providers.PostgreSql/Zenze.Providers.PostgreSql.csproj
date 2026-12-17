@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>PostgreSQL support for Zenze: the PostgreSQL dialect, on any ADO.NET driver</Description>
+    <PackageTags>$(CommonPackageTags);postgresql;postgres</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

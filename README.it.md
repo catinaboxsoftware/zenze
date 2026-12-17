@@ -6,13 +6,13 @@
 [![NuGet](https://img.shields.io/nuget/v/Zenze.Orm?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Zenze.Orm)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![Databases](https://img.shields.io/badge/databases-MySQL%20%C2%B7%20MariaDB%20%C2%B7%20PostgreSQL%20%C2%B7%20SQLite-informational)](docs/it/databases-and-dialects.md#database-e-dialetti)
+[![Databases](https://img.shields.io/badge/databases-MySQL%20%C2%B7%20MariaDB%20%C2%B7%20PostgreSQL%20%C2%B7%20SQLite%20%C2%B7%20SQL%20Server-informational)](docs/it/databases-and-dialects.md#database-e-dialetti)
 
 Zenze è un micro-ORM veloce e type-safe per .NET che parte dal database. Ti permette di scrivere le query che scriveresti a mano, con una sintassi familiare vicina all'SQL, senza i limiti delle astrazioni degli ORM e con la sicurezza degli errori a compile time su tabelle, colonne e tipi dei loro valori.
 
 È fatta di un **query builder** fluente e parametrizzato, che scrive l'SQL che scriveresti a mano, e di un **micro-ORM** le cui classi sono generate dallo schema del database. È pensata per piacere ai DBA: ogni query è prevedibile, leggibile nei log e marcata con il codice che l'ha eseguita.
 
-Supporta **MySQL**, **MariaDB**, **PostgreSQL** e **SQLite**, su .NET 10.
+Supporta **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite** e **SQL Server**, su .NET 10.
 
 ## Per iniziare
 
@@ -49,6 +49,7 @@ dotnet add package Zenze.Providers.MySql.MySqlConnector         # MySQL, con MyS
 dotnet add package Zenze.Providers.MariaDb.MySqlConnector       # MariaDB, con MySqlConnector
 dotnet add package Zenze.Providers.PostgreSql.Npgsql            # PostgreSQL, con Npgsql
 dotnet add package Zenze.Providers.Sqlite.MicrosoftDataSqlite   # SQLite, con Microsoft.Data.Sqlite
+dotnet add package Zenze.Providers.SqlServer.MicrosoftDataSqlClient   # SQL Server, con Microsoft.Data.SqlClient
 ```
 
 Ogni pacchetto porta con sé il driver, il dialetto e il query builder (`Zenze.Ado`, `Zenze.Queries`). Per usare un altro driver ADO.NET, aggiungi solo il pacchetto del dialetto: vedi [Un altro driver](docs/it/databases-and-dialects.md#un-altro-driver). Per le entity e i crudder generati aggiungi anche l'ORM:
@@ -65,11 +66,11 @@ In `Program.cs`, con il nome di una stringa di connessione di `ConnectionStrings
 // Program.cs
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-// il database della stringa di connessione "Shop" (oppure AddZenzeMariaDb, AddZenzePostgreSql, AddZenzeSqlite):
+// il database della stringa di connessione "Shop" (oppure AddZenzeMariaDb, AddZenzePostgreSql, AddZenzeSqlite, AddZenzeSqlServer):
 // - una QuerySession per ogni richiesta, creata la prima volta che un servizio la chiede;
 //   la sua connessione si apre al primo uso (una query o una transazione) e si chiude a fine richiesta
 // - la data source del driver, una per stringa di connessione, tenuta per tutta l'applicazione
-//   (scrive il log tramite la logger factory dell'applicazione, tranne su SQLite)
+//   (scrive il log tramite la logger factory dell'applicazione, tranne su SQLite e SQL Server)
 builder.AddZenzeMySql("Shop")
     // la CrudderFactory di ogni richiesta, su quella sessione, con gli hook registrati;
     // toglila per usare solo il query builder

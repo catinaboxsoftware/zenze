@@ -6,13 +6,13 @@
 [![NuGet](https://img.shields.io/nuget/v/Zenze.Orm?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Zenze.Orm)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/catinaboxsoftware/zenze/blob/main/LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![Databases](https://img.shields.io/badge/databases-MySQL%20%C2%B7%20MariaDB%20%C2%B7%20PostgreSQL%20%C2%B7%20SQLite-informational)](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/databases-and-dialects.md#databases-and-dialects)
+[![Databases](https://img.shields.io/badge/databases-MySQL%20%C2%B7%20MariaDB%20%C2%B7%20PostgreSQL%20%C2%B7%20SQLite%20%C2%B7%20SQL%20Server-informational)](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/databases-and-dialects.md#databases-and-dialects)
 
 Zenze is a fast, database-first, type-safe micro-ORM for .NET. It lets you write the queries you would write by hand, with a familiar SQL-shaped syntax, without the limits of ORM abstractions, and with the safety of compile-time errors on tables, columns and the types of their values.
 
 It is made of a fluent, parametrized **query builder** that writes the SQL you would write by hand, and a **micro-ORM** whose classes are generated from your database schema. It is built to be friendly to DBAs: every query is predictable, readable in the logs and tagged with the code that ran it.
 
-It supports **MySQL**, **MariaDB**, **PostgreSQL** and **SQLite**, on .NET 10.
+It supports **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite** and **SQL Server**, on .NET 10.
 
 ## Getting started
 
@@ -49,6 +49,7 @@ dotnet add package Zenze.Providers.MySql.MySqlConnector         # MySQL, with My
 dotnet add package Zenze.Providers.MariaDb.MySqlConnector       # MariaDB, with MySqlConnector
 dotnet add package Zenze.Providers.PostgreSql.Npgsql            # PostgreSQL, with Npgsql
 dotnet add package Zenze.Providers.Sqlite.MicrosoftDataSqlite   # SQLite, with Microsoft.Data.Sqlite
+dotnet add package Zenze.Providers.SqlServer.MicrosoftDataSqlClient   # SQL Server, with Microsoft.Data.SqlClient
 ```
 
 Each package brings the driver, the dialect and the query builder (`Zenze.Ado`, `Zenze.Queries`). To use another ADO.NET driver, add only the package of the dialect: see [Another driver](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/databases-and-dialects.md#another-driver). For the generated entities and crudders add the ORM too:
@@ -65,11 +66,11 @@ In `Program.cs`, with the name of a connection string of `ConnectionStrings`:
 // Program.cs
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-// the database of the connection string "Shop" (or AddZenzeMariaDb, AddZenzePostgreSql, AddZenzeSqlite):
+// the database of the connection string "Shop" (or AddZenzeMariaDb, AddZenzePostgreSql, AddZenzeSqlite, AddZenzeSqlServer):
 // - a QuerySession for each request, created the first time a service asks for it;
 //   its connection opens on first use (a query or a transaction) and closes at the end of the request
 // - the data source of the driver, one for each connection string, kept for the whole application
-//   (it logs through the logger factory of the application, except on SQLite)
+//   (it logs through the logger factory of the application, except on SQLite and SQL Server)
 builder.AddZenzeMySql("Shop")
     // the CrudderFactory of each request, on that session, with the hooks registered;
     // leave it out to use only the query builder

@@ -38,8 +38,8 @@ SelectQuery query = Query
 | `SqlExpression.Mod("o.id", 2)` | `MOD(o.id, @p0)` |
 | `SqlExpression.CurrentDate(), SqlExpression.CurrentTimestamp()` | `CURRENT_DATE, CURRENT_TIMESTAMP` |
 | `SqlExpression.Cast("o.total", "DECIMAL(10, 2)")` | `CAST(o.total AS DECIMAL(10, 2))` |
-| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL and MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite |
-| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL and MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite |
+| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL and MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite, `YEAR(o.created_at)` and `DATEPART(hour, ...)` in SQL Server |
+| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL and MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite, `CAST(o.id AS nvarchar(max))` in SQL Server |
 | `SqlExpression.Multiply("i.price", "i.qty")` | `i.price * i.qty` |
 | `SqlExpression.Add("o.total", 10)` | `o.total + @p0` |
 | `SqlExpression.Subtract("o.total", "o.paid")` | `o.total - o.paid` |
@@ -54,7 +54,7 @@ SelectQuery query = Query
 | `SqlExpression.Raw("NOW()")` | `NOW()` |
 | `SqlExpression.Subquery(query)` | `(SELECT ...)`, a select query as a value |
 
-The parts of a date return an integer on every database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) casts to a type every database has, written with its own name: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` and `DATETIME` in MySQL and MariaDB; `text`, `bigint`, `numeric`, `date` and `timestamp` in PostgreSQL; `TEXT`, `INTEGER` and `NUMERIC` in SQLite, which writes dates and timestamps with `date(x)` and `datetime(x)`. The cast with a type name written by hand, `Cast("o.total", "DECIMAL(10, 2)")`, stays for the types a database alone has.
+The parts of a date return an integer on every database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) casts to a type every database has, written with its own name: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` and `DATETIME` in MySQL and MariaDB; `text`, `bigint`, `numeric`, `date` and `timestamp` in PostgreSQL; `TEXT`, `INTEGER` and `NUMERIC` in SQLite, which writes dates and timestamps with `date(x)` and `datetime(x)`; `nvarchar(max)`, `bigint`, `decimal(38, 10)`, `date` and `datetime2` in SQL Server. The cast with a type name written by hand, `Cast("o.total", "DECIMAL(10, 2)")`, stays for the types a database alone has.
 
 A subquery in SELECT or WHERE can refer to the alias of the outer query by naming its columns with it (`AddRelation("r.task_id", "t.task_id")` inside a subquery of a query on `task AS t`).
 

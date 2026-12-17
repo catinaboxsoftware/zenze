@@ -16,7 +16,7 @@ namespace Zenze.Scaffolding.Schema;
 /// <param name="EnumValues">The allowed values of an enumeration column (e.g. MySQL ENUM), in declaration order; empty for other columns</param>
 /// <param name="IsUpdatedOnUpdate">Whether the database can change the value during an update (e.g. MySQL <c>ON UPDATE CURRENT_TIMESTAMP</c>)</param>
 /// <param name="DbTypeName">The database type name without its schema, including any array suffix, used when the dialect requires an explicit conversion; null when no type metadata is needed</param>
-/// <param name="DbTypeOwnerSchema">The fixed schema of the database type, or null to follow the schema of the table map</param>
+/// <param name="DbTypeOwnerSchema">The fixed schema of the database type, resolved as the ones of the tables, null to follow the schema of the table map, or empty when the name of the type is already complete and must not change</param>
 /// <param name="IsTextGuid">Whether the column stores GUIDs as text (MySQL and MariaDB <c>char(36)</c> and <c>uuid</c>), which a driver may return as a <see cref="Guid"/> or as text: the generated code writes them as text and reads both, so they work with any GUID setting of the connection</param>
 /// <param name="IsSetOnInsert">Whether the database can supply a value when the column is omitted on insert</param>
 public sealed record ColumnSchema(string Name, string DatabaseType, Type ClrType, bool IsNullable, bool IsAutoIncrement, bool IsGenerated, string? Comment, IReadOnlyList<string> EnumValues, bool IsUpdatedOnUpdate = false, string? DbTypeName = null, string? DbTypeOwnerSchema = null, bool IsTextGuid = false, bool IsSetOnInsert = false);

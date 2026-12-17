@@ -61,6 +61,7 @@ internal class Table : IQueryStub
 
         if (!String.IsNullOrEmpty(Alias)) ctx.Sql.Append(" AS ").Append(ctx.Dialect.WrapAlias(Alias));
 
-        Hint?.Append(ctx);
+        //una sottoquery blocca le righe con la propria clausola, quindi non riceve il lock della query che la legge
+        ctx.Dialect.AppendTableHints(ctx, Hint, TableType == TableType.NestedQuery ? null : ctx.TableLock);
     }
 }

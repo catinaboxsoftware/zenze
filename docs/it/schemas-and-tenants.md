@@ -6,7 +6,7 @@
 
 ## Lo schema di una tabella
 
-Una table map può avere uno schema: il database su MySQL e MariaDB, lo schema su PostgreSQL, il database collegato su SQLite. Segue l'alias nelle mappe, nelle factory e nei crudder (`new OrderTableMap("o", "shop")`, `crudders.Create<OrderCrudder>("o", "shop")`); senza schema la tabella viene scritta senza prefisso e si usa il database della connessione.
+Una table map può avere uno schema: il database su MySQL e MariaDB, lo schema su PostgreSQL e SQL Server, il database collegato su SQLite. Segue l'alias nelle mappe, nelle factory e nei crudder (`new OrderTableMap("o", "shop")`, `crudders.Create<OrderCrudder>("o", "shop")`); senza schema la tabella viene scritta senza prefisso e si usa il database della connessione.
 
 ```csharp
 public sealed class TenantOrders(CrudderFactory crudders)

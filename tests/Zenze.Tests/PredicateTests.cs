@@ -121,6 +121,8 @@ public sealed class PredicateTests
         Assert.Equal("SELECT \"u\".\"name\" FROM \"users\" AS \"u\" WHERE \"u\".\"name\" LIKE @p0 ESCAPE '\\' OR \"u\".\"code\" NOT LIKE @p1 ESCAPE '!' AND \"u\".\"city\" LIKE @p2", GetAnsiSql(query));
 
         Assert.Equal("50\\%\\_\\\\x", LikePattern.Escape("50%_\\x", '\\'));
+        Assert.Equal("a!%!_![b]!!", LikePattern.Escape("a%_[b]!", '!'));
+        Assert.Throws<ArgumentException>(() => LikePattern.Escape("a", '['));
         Assert.Throws<ArgumentException>(() => LikePattern.Escape("a", '%'));
     }
 

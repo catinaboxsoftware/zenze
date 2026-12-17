@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The migrations of Zenze on MariaDB: the history table and the named lock of the server, on top of Zenze.Migrations.MySql</Description>
+    <PackageTags>$(CommonPackageTags);mariadb;migrations</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

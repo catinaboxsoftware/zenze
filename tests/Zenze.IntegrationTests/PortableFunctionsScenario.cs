@@ -10,7 +10,7 @@ using Zenze.Queries.Predicates;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// Runs on real providers the parts of a date, and the casts to portable types, which must give the same results on the same data
+/// Runs on real providers the parts of a date, the casts to portable types and the LIKE on escaped text, which must give the same results on the same data
 /// </summary>
 public static class PortableFunctionsScenario
 {
@@ -47,6 +47,11 @@ public static class PortableFunctionsScenario
             DateTime castDate = casts[0][3] is DateOnly dateOnly ? dateOnly.ToDateTime(TimeOnly.MinValue) : Convert.ToDateTime(casts[0][3]);
             Assert.Equal(new DateTime(2026, 3, 4), castDate.Date);
             Assert.Equal(new DateTime(2026, 3, 4, 5, 6, 7), Convert.ToDateTime(casts[0][4]));
+
+            //cerco come testo i caratteri jolly di tutti i database, compresa la parentesi quadra
+            await session.ExecuteAsync(new InsertQuery().Into("portable_probe").Values(("id", 4), ("label", "x 5%_[ab] y"), ("code", "1"), ("amount", 1), ("moment", new DateTime(2024, 1, 1))).NextRow().Values(("id", 5), ("label", "x 51za y"), ("code", "1"), ("amount", 1), ("moment", new DateTime(2024, 1, 1))));
+            SelectQuery likeQuery = new SelectQuery().Select("p.id").From("portable_probe", "p").Where(new PredicateCollection().AddLike("p.label", $"%{LikePattern.Escape("5%_[ab]", '\\')}%", '\\'));
+            Assert.Equal(new[] { 4L }, await session.GetRowsAsync(likeQuery, reader => Convert.ToInt64(reader.GetValue(0))));
         }
         finally
         {

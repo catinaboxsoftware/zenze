@@ -111,12 +111,21 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
         CheckTablesAndFilter(ctx);
         if (_assignments.Count == 0) throw new InvalidOperationException("The UPDATE must set at least one column with Set");
 
-        //scrivo le tabelle con i join e poi le assegnazioni
+        //scrivo le tabelle con i join e poi le assegnazioni; dove il database non accetta alias e join dopo UPDATE, scrivo solo la tabella da cambiare e le altre nella FROM
         AppendHeader(ctx);
         ctx.Sql.Append("UPDATE ");
         AppendHints(ctx);
         AppendModifiers(ctx, QueryKind.Update);
-        AppendTablesAndJoins(ctx);
+        bool isTop = AppendTop(ctx);
+        bool isTargetSeparate = IsTargetSeparate(ctx);
+        if (isTargetSeparate)
+        {
+            AppendTarget(ctx);
+        }
+        else
+        {
+            AppendTablesAndJoins(ctx);
+        }
         ctx.Sql.Append(" SET ");
         for (int i = 0; i < _assignments.Count; i++)
         {
@@ -128,7 +137,12 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
             _assignments[i].Value.AppendQueryStub(ctx);
         }
 
+        if (isTargetSeparate)
+        {
+            ctx.Sql.Append(" FROM ");
+            AppendTablesAndJoins(ctx);
+        }
         AppendWhere(ctx);
-        AppendOrderAndLimit(ctx);
+        AppendOrderAndLimit(ctx, isTop);
     }
 }

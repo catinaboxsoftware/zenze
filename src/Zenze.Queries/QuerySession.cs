@@ -118,7 +118,14 @@ public sealed class QuerySession : IDbSession
     public Task<int> ExecuteAsync(IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
-        return Session.ExecuteAsync(sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
+        CommandOptions options = new(parameters, query.GetPrepared());
+
+        //dove il driver somma le righe scritte dai trigger chiedo al database quelle della sola istruzione
+        if (Dialect.OwnRowCountSql is { } rowCountSql && query is IChangeQuery { ChangedTable.HasTriggers: true })
+        {
+            return Session.GetScalarAsync<int>(sql + rowCountSql, options, cancellationToken);
+        }
+        return Session.ExecuteAsync(sql, options, cancellationToken);
     }
 
     /// <summary>

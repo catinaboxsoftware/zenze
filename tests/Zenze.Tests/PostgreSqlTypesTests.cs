@@ -26,6 +26,17 @@ public sealed class PostgreSqlTypesTests
     }
 
     /// <summary>
+    /// The values are cast for the types that refuse a text parameter or compare it as text, not for the others.
+    /// </summary>
+    [Fact]
+    public void CastsOnlyTheTypesThatNeedIt()
+    {
+        Assert.All(new[] { "json", "jsonb", "xml", "citext", "bpchar" }, typeName => Assert.True(PostgreSqlTypes.IsCastNeeded(typeName, false)));
+        Assert.True(PostgreSqlTypes.IsCastNeeded("status", true));
+        Assert.All(new[] { "text", "varchar", "name", "int4", "uuid" }, typeName => Assert.False(PostgreSqlTypes.IsCastNeeded(typeName, false)));
+    }
+
+    /// <summary>
     /// Every scalar type of PostgreSQL maps to its .NET type.
     /// </summary>
     [Fact]

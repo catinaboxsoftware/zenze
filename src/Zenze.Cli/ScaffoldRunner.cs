@@ -12,6 +12,7 @@ using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.PostgreSql;
 using Zenze.Scaffolding.Schema;
 using Zenze.Scaffolding.Sqlite;
+using Zenze.Scaffolding.SqlServer;
 
 namespace Zenze.Cli;
 
@@ -32,11 +33,13 @@ public static class ScaffoldRunner
         IReadOnlyList<IReadOnlyList<TableRelation>> customRelations = arguments.CustomRelationsFile == null ? [] : await TableRelationMapping.ReadAsync(arguments.CustomRelationsFile, cancellationToken);
         //leggo lo schema del database della connessione, con il driver e il lettore del database scelto; un file SQLite viene aperto in sola lettura, così un percorso sbagliato è un errore e non un database vuoto nuovo
         (DbDataSource source, SqlDialectBase dialect) = ProviderConnections.Create(arguments.Provider, arguments.ConnectionString, isReadOnly: true);
+        SchemaExclusions exclusions = new(arguments.ExcludedTables ?? [], arguments.ExcludedColumns ?? []);
         ISchemaReader reader = arguments.Provider switch
         {
-            "postgresql" => new PostgreSqlSchemaReader(arguments.GuidColumns),
-            "sqlite" => new SqliteSchemaReader(arguments.GuidColumns, arguments.GuidPolicy),
-            _ => new MySqlSchemaReader(arguments.GuidColumns, arguments.GuidPolicy)
+            "postgresql" => new PostgreSqlSchemaReader(arguments.GuidColumns, exclusions: exclusions),
+            "sqlite" => new SqliteSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions),
+            "sqlserver" => new SqlServerSchemaReader(arguments.GuidColumns, exclusions: exclusions),
+            _ => new MySqlSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions: exclusions)
         };
         await using DbDataSource dataSource = source;
         await using QuerySession session = new(dataSource, dialect);
@@ -64,6 +67,10 @@ public static class ScaffoldRunner
                 current = to;
             }
         }
+
+        //negli altri schemi valgono solo le colonne escluse con il nome dello schema: le tabelle escluse sono quelle dello schema della connessione
+        SchemaExclusions externalExclusions = new([], [.. exclusions.Columns.Where(column => column.Split('.').Length == 3)], IsExternal: true);
+        HashSet<string> removedColumns = [];
         while (pending.TryDequeue(out var requested))
         {
             if (models.ContainsKey(requested) || (requested.Schema == schema.Name && excludedTables.Contains(requested.Table)))
@@ -79,8 +86,9 @@ public static class ScaffoldRunner
                 }).ToArray();
                 ISchemaReader externalReader = arguments.Provider switch
                 {
-                    "postgresql" => new PostgreSqlSchemaReader(externalGuidColumns, schemaName: requested.Schema, tableNames: [requested.Table]),
-                    "mysql" => new MySqlSchemaReader(externalGuidColumns, guidPolicy: arguments.GuidPolicy, schemaName: requested.Schema, tableNames: [requested.Table]),
+                    "postgresql" => new PostgreSqlSchemaReader(externalGuidColumns, schemaName: requested.Schema, tableNames: [requested.Table], exclusions: externalExclusions),
+                    "sqlserver" => new SqlServerSchemaReader(externalGuidColumns, schemaName: requested.Schema, tableNames: [requested.Table], exclusions: externalExclusions),
+                    "mysql" => new MySqlSchemaReader(externalGuidColumns, guidPolicy: arguments.GuidPolicy, schemaName: requested.Schema, tableNames: [requested.Table], exclusions: externalExclusions),
                     _ => throw new NotSupportedException("SQLite scaffolding reads main only; external models must be supplied to the code generator explicitly")
                 };
                 DatabaseSchema selected = await externalReader.GetSchemaAsync(session, cancellationToken);
@@ -88,12 +96,29 @@ public static class ScaffoldRunner
                 catalogs[requested.Schema] = catalog;
             }
             TableSchema model = catalog.Tables.SingleOrDefault(table => table.Name == requested.Table) ?? throw new InvalidOperationException($"The relation table {requested.Schema}.{requested.Table} does not exist");
+            model = (requested.Schema == schema.Name ? exclusions : externalExclusions).RemoveColumns(requested.Schema, model, arguments.Mode, removedColumns);
             models.Add(requested, model with { Schema = requested.Schema == schema.Name ? null : requested.Schema });
             foreach (ForeignKeySchema key in model.ForeignKeys)
             {
                 pending.Enqueue((key.ReferencedSchema ?? requested.Schema, key.ReferencedTable));
             }
         }
+
+        //rifiuto una colonna da escludere che nessun modello ha, quasi sempre un errore di battitura, e una a cui punta una foreign key
+        string? unknownColumn = exclusions.Columns.FirstOrDefault(column => !removedColumns.Contains(column) && !excludedTables.Contains(column.Split('.')[^2]));
+        if (unknownColumn != null)
+        {
+            throw new InvalidOperationException($"The column to exclude {unknownColumn} does not belong to a generated model");
+        }
+        foreach (((string modelSchema, string modelTable), TableSchema model) in models)
+        {
+            ForeignKeySchema? broken = model.ForeignKeys.FirstOrDefault(key => models.TryGetValue((key.ReferencedSchema ?? modelSchema, key.ReferencedTable), out TableSchema? referenced) && key.ReferencedColumns.Any(column => referenced.Columns.All(item => !string.Equals(item.Name, column, StringComparison.OrdinalIgnoreCase))));
+            if (broken != null)
+            {
+                throw new InvalidOperationException($"The foreign key {broken.Name} of {modelTable} refers to a column of {broken.ReferencedTable} that is left out: keep the column");
+            }
+        }
+
         //rifiuto gli override qualificati che nessun modello importato ha potuto applicare
         foreach (string guid in arguments.GuidColumns.Where(column => column.Split('.').Length == 3))
         {

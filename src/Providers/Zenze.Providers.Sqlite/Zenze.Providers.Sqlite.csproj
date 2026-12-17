@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>SQLite support for Zenze: the SQLite dialect and the Ignore form of UPDATE, on any ADO.NET driver</Description>
+    <PackageTags>$(CommonPackageTags);sqlite</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

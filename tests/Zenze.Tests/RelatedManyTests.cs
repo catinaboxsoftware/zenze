@@ -27,7 +27,10 @@ public sealed class RelatedManyTests
         ColumnSchema Int(string name, bool nullable = false) => new(name, "int", typeof(int), nullable, false, false, null, []);
         TableSchema parents = new("parents", null, [Int("id")], ["id"], []);
         TableSchema children = new("children", null, [Int("id"), Int("parent_id", true), new ColumnSchema("name", "text", typeof(string), false, false, false, null, [])], ["id"], [new ForeignKeySchema("parent", ["parent_id"], "parents", ["id"])]);
-        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Many.Data")).CreateFiles(new DatabaseSchema("shop", [parents, children]));
+        ColumnSchema Code(string name) => new(name, "character(5)", typeof(string), false, false, false, null, [], DbTypeName: "bpchar", DbTypeOwnerSchema: "pg_catalog");
+        TableSchema labels = new("labels", null, [Code("code")], ["code"], []);
+        TableSchema stickers = new("stickers", null, [Int("id"), Code("label_code")], ["id"], [new ForeignKeySchema("label", ["label_code"], "labels", ["code"])]);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Many.Data")).CreateFiles(new DatabaseSchema("shop", [parents, children, labels, stickers]));
         string generated = files.Single(file => file.RelativePath == "Crudders/Generated/ParentsCrudder.g.cs").Content;
         Assert.Contains("GetRelatedChildrenListByParentIdAsync(IEnumerable<Parents> entities", generated);
         Assert.DoesNotContain("IEnumerable<Children> entities", files.Single(file => file.RelativePath == "Crudders/Generated/ChildrenCrudder.g.cs").Content);
@@ -102,6 +105,16 @@ public sealed class RelatedManyTests
                     await smallParents.GetRelatedChildrenListByParentIdAsync(Enumerable.Range(1, 10).Select(id => new Parents { Id = id }));
                     Assert.Equal(before + 3, session.Sql.Count);
                     Assert.Equal(new[] { 4, 4, 2 }, new[] { before, before + 1, before + 2 }.Select(index => (session.RowParameters[index] ?? throw new InvalidOperationException()).Count));
+
+                    //tolgo i valori ripetuti anche da una colonna con il cast, i cui valori convertiti sono espressioni diverse tra loro
+                    DataTable stickerRows = new();
+                    stickerRows.Columns.Add("id", typeof(int));
+                    stickerRows.Columns.Add("label_code", typeof(string));
+                    TableDbSession stickerSession = new(stickerRows);
+                    await using QuerySession stickerQuerySession = new(stickerSession, MySqlDialect.Instance);
+                    LabelsCrudder labels = new CrudderFactory(stickerQuerySession).Create<LabelsCrudder>();
+                    await labels.GetRelatedStickersListByLabelCodeAsync([new Labels { Code = "A" }, new Labels { Code = "B" }, new Labels { Code = "A" }]);
+                    Assert.Contains("`related1`.`label_code` IN (@p0, @p1)", stickerSession.Sql[0]);
                 }
             }
             """;

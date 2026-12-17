@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Zenze.Ado;
 using Zenze.Queries.Dialects;
 
 namespace Zenze.Queries;
@@ -45,6 +46,16 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
     public Dictionary<string, object?> Parameters { get; } = [];
 
     /// <summary>
+    /// Gets or sets the row lock of the SELECT whose tables are being written, for the dialects that write it on each table, or null for none
+    /// </summary>
+    internal RowLock? TableLock { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the query being written is inside another one, for the dialects that do not accept every clause there
+    /// </summary>
+    internal bool IsNested { get; set; }
+
+    /// <summary>
     /// Holds the parameters already added for simple values, so that equal values share a parameter, created with the first one
     /// </summary>
     private Dictionary<object, string>? _sharedParameters;
@@ -56,25 +67,19 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
     /// With server-side prepared statements, MySQL turns each parameter into a positional "?" and no longer sees the two expressions
     /// as equal: there, group and order by the select alias instead (e.g. <c>GroupBy("s")</c>), which MySQL allows.
     /// NULL gets a parameter each time, since a database such as PostgreSQL deduces the type of a parameter from where it is used, and one NULL
-    /// shared by columns of different types would fail.
+    /// shared by columns of different types would fail; where the dialect asks for it (<see cref="SqlDialectBase.WritesNullAsLiteral"/>) it is written as <c>NULL</c>, without a parameter.
     /// </summary>
     /// <param name="value">The value to parametrize</param>
-    /// <returns>The parameter name (e.g. "@p0")</returns>
+    /// <returns>The text to write in place of the value: the parameter name (e.g. "@p0"), or <c>NULL</c> where the dialect writes it without a parameter</returns>
     public string AddParameter(object? value)
     {
         value = Dialect.ConvertParameterValue(value);
-
-        //calcolo la chiave di condivisione includendo il tipo e le parti ignorate da Equals (Kind, offset, scala); null se non condivido il valore
-        object? key = value switch
+        if (value is null or DBNull && Dialect.WritesNullAsLiteral)
         {
-            null or DBNull => null,
-            DateTime dt => (typeof(DateTime), dt.Ticks, dt.Kind),
-            DateTimeOffset dto => (typeof(DateTimeOffset), dto.Ticks, dto.Offset),
-            decimal d => (typeof(decimal), d.ToString(CultureInfo.InvariantCulture)),
-            string or char or bool or Guid or DateOnly or TimeOnly or TimeSpan or Enum
-                or sbyte or byte or short or ushort or int or uint or long or ulong or float or double => (value.GetType(), value),
-            _ => null
-        };
+            return "NULL";
+        }
+
+        object? key = GetSharingKey(value);
         if (key != null && _sharedParameters != null && _sharedParameters.TryGetValue(key, out string? shared))
         {
             return shared;
@@ -94,6 +99,23 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
         }
         return name;
     }
+
+    /// <summary>
+    /// Gets the key by which equal values share a parameter, with the type and the parts that Equals ignores (kind, offset, scale)
+    /// </summary>
+    /// <param name="value">The converted value</param>
+    /// <returns>The key, or null for a value that is not shared</returns>
+    private static object? GetSharingKey(object? value) => value switch
+    {
+        null or DBNull => null,
+        DateTime dt => (typeof(DateTime), dt.Ticks, dt.Kind),
+        DateTimeOffset dto => (typeof(DateTimeOffset), dto.Ticks, dto.Offset),
+        decimal d => (typeof(decimal), d.ToString(CultureInfo.InvariantCulture)),
+        string or char or bool or Guid or DateOnly or TimeOnly or TimeSpan or Enum
+            or sbyte or byte or short or ushort or int or uint or long or ulong or float or double => (value.GetType(), value),
+        DbParameterValue typed => GetSharingKey(typed.Value) is { } valueKey ? (typed with { Value = null }, valueKey) : null,
+        _ => null
+    };
 
     /// <summary>
     /// Adds parameters with explicit names, such as those referenced by raw query parts

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The migrations of Zenze on SQLite: the history table, each script in an immediate transaction</Description>
+    <PackageTags>$(CommonPackageTags);sqlite;migrations</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

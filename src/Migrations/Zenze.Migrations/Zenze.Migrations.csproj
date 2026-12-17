@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>Migrations for Zenze: SQL scripts applied in order to the databases registered with Zenze, with a history table, a check of the scripts already applied and a lock between instances</Description>
+    <PackageTags>$(CommonPackageTags);mysql;mariadb;postgresql;sqlite;sqlserver;migrations</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

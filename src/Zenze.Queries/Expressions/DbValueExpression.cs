@@ -5,7 +5,7 @@ namespace Zenze.Queries.Expressions;
 /// </summary>
 /// <param name="expression">The converted value to write</param>
 /// <param name="dbTypeName">The database type, without its schema</param>
-/// <param name="dbTypeOwnerSchema">The schema of the database type, or null for none</param>
+/// <param name="dbTypeOwnerSchema">The schema of the database type, or null or empty for none</param>
 internal sealed class DbValueExpression(ISqlExpression expression, string dbTypeName, string? dbTypeOwnerSchema) : IUntypedExpression
 {
     /// <summary>
@@ -19,7 +19,7 @@ internal sealed class DbValueExpression(ISqlExpression expression, string dbType
     public string DbTypeName { get; } = dbTypeName;
 
     /// <summary>
-    /// Gets the schema of the database type, or null for none
+    /// Gets the schema of the database type, or null or empty for none
     /// </summary>
     public string? DbTypeOwnerSchema { get; } = dbTypeOwnerSchema;
 

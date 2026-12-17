@@ -31,7 +31,7 @@ jobs:
       # le istruzioni di installazione del README devono funzionare con i pacchetti appena costruiti: installa il tool, genera il codice e compila un'app che usa le librerie
       - name: README instructions
         run: bash scripts/check-readme.sh "$RUNNER_TEMP/zenze-packages" "$(dotnet msbuild Directory.Build.props -getProperty:Version)"
-      # i runner di GitHub hanno Docker: Testcontainers avvia MySQL, MariaDB e PostgreSQL
+      # i runner di GitHub hanno Docker: Testcontainers avvia MySQL, MariaDB, PostgreSQL e SQL Server
       - name: Integration tests
         run: dotnet test tests/Zenze.IntegrationTests --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory coverage
       # le righe provate da almeno una delle due suite devono essere il 95% o più

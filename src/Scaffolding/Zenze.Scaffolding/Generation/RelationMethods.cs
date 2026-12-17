@@ -177,7 +177,7 @@ internal static class RelationMethods
                     pluralCode.Append("    /// <param name=\"where\">Narrows the related rows, with the conditions built on the table map of the related rows, or null for all of them</param>\n");
                     pluralCode.Append("    /// <param name=\"orderBy\">Sorts the related rows of each entity, with the columns of the table map of the related rows, before their primary key, or null for the primary key only</param>\n");
                     pluralCode.Append("    /// <param name=\"cancellationToken\">Cancels the operation</param>\n");
-                    pluralCode.Append("    /// <returns>The related entities grouped by the value of the relationship column; an entity without related rows has an empty group</returns>\n");
+                    pluralCode.Append("    /// <returns>The related entities grouped by the value of the relationship column; an entity without related rows has an empty group. The values are compared as they are read, so two values that only the database considers equal (e.g. for the case or the trailing spaces) are in different groups</returns>\n");
                     pluralCode.Append($"    public async Task<ILookup<{keyType}, {targetNames.Entity}>> {methodName}(IEnumerable<{names.Entity}> entities, Func<{targetNames.TableMap}, PredicateCollection>? where = null, Func<{targetNames.TableMap}, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>>? orderBy = null, CancellationToken cancellationToken = default)\n");
                     pluralCode.Append("    {\n");
                     pluralCode.Append("        ArgumentNullException.ThrowIfNull(entities);\n");
@@ -185,7 +185,7 @@ internal static class RelationMethods
                     pluralCode.Append("        if (sources.Exists(entity => entity is null))\n        {\n            throw new ArgumentException(\"The entities contain a null element\", nameof(entities));\n        }\n");
                     pluralCode.Append($"        {targetNames.TableMap} relatedTable = TableMapFactory.Create<{targetNames.TableMap}>(\"related1\", Table);\n");
                     pluralCode.Append($"        {targetNames.Crudder} related = new CrudderFactory(Session, TableMapFactory, Hooks).Create<{targetNames.Crudder}, {targetNames.TableMap}>(relatedTable);\n");
-                    pluralCode.Append($"        List<object?> values = [.. sources{sourceFilter}.Select(entity => Table.{names.Properties[linkPair[0]]}.GetDbValue(entity.{names.Properties[linkPair[0]]})).Distinct()];\n");
+                    pluralCode.Append($"        List<object?> values = [.. sources{sourceFilter}.Select(entity => entity.{names.Properties[linkPair[0]]}).Distinct().Select(Table.{names.Properties[linkPair[0]]}.GetDbValue)];\n");
                     pluralCode.Append("        IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? sorting = orderBy?.Invoke(relatedTable);\n");
                     pluralCode.Append($"        List<{targetNames.Entity}> rows = [];\n");
                     pluralCode.Append("        int chunkSize = Math.Max(1, Session.Dialect.MaxParameterCount / 2);\n");

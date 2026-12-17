@@ -14,6 +14,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
     <PackageReference Include="Testcontainers.MariaDb" Version="4.17.0" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -26,12 +27,14 @@
     <ProjectReference Include="..\..\src\Providers\Zenze.Providers.MySql.MySqlConnector\Zenze.Providers.MySql.MySqlConnector.csproj" />
     <ProjectReference Include="..\..\src\Providers\Zenze.Providers.PostgreSql.Npgsql\Zenze.Providers.PostgreSql.Npgsql.csproj" />
     <ProjectReference Include="..\..\src\Providers\Zenze.Providers.Sqlite.MicrosoftDataSqlite\Zenze.Providers.Sqlite.MicrosoftDataSqlite.csproj" />
+    <ProjectReference Include="..\..\src\Providers\Zenze.Providers.SqlServer.MicrosoftDataSqlClient\Zenze.Providers.SqlServer.MicrosoftDataSqlClient.csproj" />
     <ProjectReference Include="..\..\src\Migrations\Zenze.Migrations.MariaDb\Zenze.Migrations.MariaDb.csproj" />
     <ProjectReference Include="..\..\src\Zenze.Orm\Zenze.Orm.csproj" />
     <ProjectReference Include="..\..\src\Orm\Zenze.Orm.MySql\Zenze.Orm.MySql.csproj" />
     <ProjectReference Include="..\..\src\Orm\Zenze.Orm.PostgreSql\Zenze.Orm.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\Orm\Zenze.Orm.PostgreSql.Npgsql\Zenze.Orm.PostgreSql.Npgsql.csproj" />
     <ProjectReference Include="..\..\src\Orm\Zenze.Orm.Sqlite\Zenze.Orm.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\Orm\Zenze.Orm.SqlServer.MicrosoftDataSqlClient\Zenze.Orm.SqlServer.MicrosoftDataSqlClient.csproj" />
     <ProjectReference Include="..\Zenze.TestFixtures\Zenze.TestFixtures.csproj" />
     <ProjectReference Include="..\..\src\Scaffolding\Zenze.Scaffolding.MySql\Zenze.Scaffolding.MySql.csproj" />
     <ProjectReference Include="..\..\src\Zenze.Cli\Zenze.Cli.csproj" />

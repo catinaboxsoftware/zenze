@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>MariaDB support for Zenze: the MariaDB dialect (RETURNING, upsert with VALUES()) on top of Zenze.Providers.MySql, on any ADO.NET driver</Description>
+    <PackageTags>$(CommonPackageTags);mariadb</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

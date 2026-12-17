@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>PostgreSQL for Zenze with the Npgsql driver: the AddZenzePostgreSql extension, which registers the data source and the session, on top of Zenze.Providers.PostgreSql</Description>
+    <PackageTags>$(CommonPackageTags);postgresql;postgres</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

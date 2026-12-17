@@ -52,6 +52,13 @@ public abstract class MigrationStoreBase(QuerySession session, MigrationOptions 
     public abstract Task UseSchemaAsync(string schema, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Divides a script in the parts to run one after the other, in the same transaction: by default the whole script, which the database runs as it is
+    /// </summary>
+    /// <param name="sql">The text of the script</param>
+    /// <returns>The parts, in order</returns>
+    public virtual IReadOnlyList<string> GetBatches(string sql) => [sql];
+
+    /// <summary>
     /// Gets the statement that creates the history table when it is missing
     /// </summary>
     /// <returns>The statement</returns>

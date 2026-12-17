@@ -38,8 +38,8 @@ SelectQuery query = Query
 | `SqlExpression.Mod("o.id", 2)` | `MOD(o.id, @p0)` |
 | `SqlExpression.CurrentDate(), SqlExpression.CurrentTimestamp()` | `CURRENT_DATE, CURRENT_TIMESTAMP` |
 | `SqlExpression.Cast("o.total", "DECIMAL(10, 2)")` | `CAST(o.total AS DECIMAL(10, 2))` |
-| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL e MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite |
-| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL e MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite |
+| `SqlExpression.Year("o.created_at")`, `Month`, `Day`, `Hour`, `Minute`, `Second` | `YEAR(o.created_at)` in MySQL e MariaDB, `CAST(EXTRACT(YEAR FROM o.created_at) AS integer)` in PostgreSQL, `CAST(strftime('%Y', o.created_at) AS INTEGER)` in SQLite, `YEAR(o.created_at)` e `DATEPART(hour, ...)` in SQL Server |
+| `SqlExpression.Cast("o.id", SqlDataType.Text)` | `CAST(o.id AS CHAR)` in MySQL e MariaDB, `CAST(o.id AS text)` in PostgreSQL, `CAST(o.id AS TEXT)` in SQLite, `CAST(o.id AS nvarchar(max))` in SQL Server |
 | `SqlExpression.Multiply("i.price", "i.qty")` | `i.price * i.qty` |
 | `SqlExpression.Add("o.total", 10)` | `o.total + @p0` |
 | `SqlExpression.Subtract("o.total", "o.paid")` | `o.total - o.paid` |
@@ -54,7 +54,7 @@ SelectQuery query = Query
 | `SqlExpression.Raw("NOW()")` | `NOW()` |
 | `SqlExpression.Subquery(query)` | `(SELECT ...)`, una select usata come valore |
 
-Le parti di una data restituiscono un intero su ogni database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) converte a un tipo che hanno tutti i database, scritto con il suo nome: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` e `DATETIME` in MySQL e MariaDB; `text`, `bigint`, `numeric`, `date` e `timestamp` in PostgreSQL; `TEXT`, `INTEGER` e `NUMERIC` in SQLite, che scrive date e timestamp con `date(x)` e `datetime(x)`. Il cast con un nome di tipo scritto a mano, `Cast("o.total", "DECIMAL(10, 2)")`, resta per i tipi che ha un solo database.
+Le parti di una data restituiscono un intero su ogni database. `SqlDataType` (`Text`, `Integer`, `Decimal`, `Date`, `DateTime`) converte a un tipo che hanno tutti i database, scritto con il suo nome: `CHAR`, `SIGNED`, `DECIMAL(65, 30)`, `DATE` e `DATETIME` in MySQL e MariaDB; `text`, `bigint`, `numeric`, `date` e `timestamp` in PostgreSQL; `TEXT`, `INTEGER` e `NUMERIC` in SQLite, che scrive date e timestamp con `date(x)` e `datetime(x)`; `nvarchar(max)`, `bigint`, `decimal(38, 10)`, `date` e `datetime2` in SQL Server. Il cast con un nome di tipo scritto a mano, `Cast("o.total", "DECIMAL(10, 2)")`, resta per i tipi che ha un solo database.
 
 Una sottoquery in SELECT o in WHERE può riferirsi all'alias della query esterna nominando le sue colonne con esso (`AddRelation("r.task_id", "t.task_id")` dentro una sottoquery di una query su `task AS t`).
 

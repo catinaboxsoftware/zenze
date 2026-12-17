@@ -137,10 +137,7 @@ public sealed class DbSession : IDbSession
             {
                 foreach ((string name, object? value) in parameters)
                 {
-                    DbParameter parameter = command.CreateParameter();
-                    parameter.ParameterName = name;
-                    parameter.Value = value ?? DBNull.Value;
-                    command.Parameters.Add(parameter);
+                    command.Parameters.Add(SetParameter(command.CreateParameter(), name, value));
                 }
             }
 
@@ -179,10 +176,7 @@ public sealed class DbSession : IDbSession
                 command.CommandText = sql;
                 foreach ((string name, object? value) in parameters ?? new Dictionary<string, object?>())
                 {
-                    DbParameter parameter = command.CreateParameter();
-                    parameter.ParameterName = name;
-                    parameter.Value = value ?? DBNull.Value;
-                    command.Parameters.Add(parameter);
+                    command.Parameters.Add(SetParameter(command.CreateParameter(), name, value));
                 }
                 batch.BatchCommands.Add(command);
             }
@@ -475,6 +469,40 @@ public sealed class DbSession : IDbSession
             _connection?.Dispose();
             _connection = null;
         }
+    }
+
+    /// <summary>
+    /// Sets the name and the value of a parameter, with its type when the value has one (<see cref="DbParameterValue"/>), otherwise deduced by the driver
+    /// </summary>
+    /// <param name="parameter">The parameter created by the driver</param>
+    /// <param name="name">The parameter name</param>
+    /// <param name="value">The value, or null for NULL</param>
+    /// <returns>The same parameter</returns>
+    private static DbParameter SetParameter(DbParameter parameter, string name, object? value)
+    {
+        parameter.ParameterName = name;
+        if (value is not DbParameterValue typed)
+        {
+            parameter.Value = value ?? DBNull.Value;
+            return parameter;
+        }
+
+        //imposto il tipo prima del valore, così il driver non lo deduce, e solo le misure indicate
+        parameter.DbType = typed.DbType;
+        parameter.Value = typed.Value ?? DBNull.Value;
+        if (typed.Size is { } size)
+        {
+            parameter.Size = size;
+        }
+        if (typed.Precision is { } precision)
+        {
+            parameter.Precision = precision;
+        }
+        if (typed.Scale is { } scale)
+        {
+            parameter.Scale = scale;
+        }
+        return parameter;
     }
 
     /// <summary>

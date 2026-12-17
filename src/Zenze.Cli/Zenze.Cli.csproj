@@ -6,13 +6,14 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Description>The zenze command line tool: generates entities, table maps and crudders from the schema of a MySQL, MariaDB, PostgreSQL or SQLite database, and applies its migration scripts</Description>
+    <Description>The zenze command line tool: generates entities, table maps and crudders from the schema of a MySQL, MariaDB, PostgreSQL, SQLite or SQL Server database, and applies its migration scripts</Description>
     <PackageId>Zenze.Tool</PackageId>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>zenze</ToolCommandName>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
@@ -30,6 +31,9 @@
     <ProjectReference Include="..\Migrations\Zenze.Migrations.MySql\Zenze.Migrations.MySql.csproj" />
     <ProjectReference Include="..\Migrations\Zenze.Migrations.PostgreSql\Zenze.Migrations.PostgreSql.csproj" />
     <ProjectReference Include="..\Migrations\Zenze.Migrations.Sqlite\Zenze.Migrations.Sqlite.csproj" />
+    <ProjectReference Include="..\Providers\Zenze.Providers.SqlServer\Zenze.Providers.SqlServer.csproj" />
+    <ProjectReference Include="..\Scaffolding\Zenze.Scaffolding.SqlServer\Zenze.Scaffolding.SqlServer.csproj" />
+    <ProjectReference Include="..\Migrations\Zenze.Migrations.SqlServer\Zenze.Migrations.SqlServer.csproj" />
   </ItemGroup>
 
 </Project>

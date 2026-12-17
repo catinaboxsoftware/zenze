@@ -22,7 +22,7 @@ public sealed class MigrationOptions
 
     /// <summary>
     /// Gets or sets the name of the lock that keeps two instances from migrating the same database at once (on MySQL and MariaDB a server-wide named lock,
-    /// on PostgreSQL an advisory lock); <c>zenze_migration</c> by default
+    /// on PostgreSQL an advisory lock, on SQL Server an application lock of the database); <c>zenze_migration</c> by default
     /// </summary>
     public string LockName { get; set; } = "zenze_migration";
 

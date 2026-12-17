@@ -182,10 +182,11 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <summary>
     /// Updates the existing row with the new values when a row conflicts on a unique key (upsert)
     /// </summary>
-    /// <param name="keyColumns">The columns of the unique key that detects the conflict; required by standard SQL, ignored by MySQL, which checks every unique key</param>
+    /// <param name="keyColumns">The columns of the unique key that detects the conflict; required by standard SQL and SQL Server, ignored by MySQL, which checks every unique key</param>
     /// <param name="updateColumns">The columns updated with the new values, at least one</param>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentException">Thrown when no column to update is given</exception>
+    [OverloadResolutionPriority(1)]
     public InsertQuery OnConflictUpdate(string[] keyColumns, params string[] updateColumns)
     {
         if (updateColumns.Length == 0) throw new ArgumentException("At least one column to update is required", nameof(updateColumns));
@@ -194,11 +195,30 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     }
 
     /// <summary>
+    /// Updates the existing row with the new values when a row conflicts on a unique key, as <see cref="OnConflictUpdate(string[], string[])"/>, with mapped columns
+    /// (e.g. <c>OnConflictUpdate([p.Code], p.Quantity, p.Price)</c>: when a row with the same code exists, its quantity and price are updated)
+    /// </summary>
+    /// <param name="keyColumns">The mapped columns of the unique key that detects the conflict; required by standard SQL and SQL Server, ignored by MySQL, which checks every unique key</param>
+    /// <param name="updateColumns">The mapped columns updated with the new values, at least one; only their names are written</param>
+    /// <returns>The updated query</returns>
+    /// <exception cref="ArgumentException">Thrown when no column to update is given or a column is null</exception>
+    public InsertQuery OnConflictUpdate(IColumnMap[] keyColumns, params IColumnMap[] updateColumns)
+    {
+        if (updateColumns.Length == 0 || updateColumns.Any(column => column is null))
+        {
+            throw new ArgumentException("At least one column to update is required, and none can be null", nameof(updateColumns));
+        }
+        _conflict = new InsertConflict(GetKeyNames(keyColumns), [.. updateColumns.Select(column => column.Name)]);
+        return Self;
+    }
+
+    /// <summary>
     /// Keeps the existing row, without errors, when a row conflicts on a unique key; other errors are still raised
     /// </summary>
-    /// <param name="keyColumns">The columns of the unique key that detects the conflict, optional; ignored by MySQL, which checks every unique key</param>
+    /// <param name="keyColumns">The columns of the unique key that detects the conflict, optional except on SQL Server; ignored by MySQL, which checks every unique key</param>
     /// <returns>The updated query</returns>
     /// <remarks>With <see cref="Select(IQuery, string[])"/> on MySQL, a source query reading the target table itself must give it an alias, otherwise the table name is ambiguous.</remarks>
+    [OverloadResolutionPriority(1)]
     public InsertQuery OnConflictIgnore(params string[] keyColumns)
     {
         _conflict = new InsertConflict(keyColumns, []);
@@ -206,9 +226,21 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     }
 
     /// <summary>
+    /// Keeps the existing row, without errors, when a row conflicts on a unique key, as <see cref="OnConflictIgnore(string[])"/>, with mapped columns (e.g. <c>OnConflictIgnore(p.Code)</c>)
+    /// </summary>
+    /// <param name="keyColumns">The mapped columns of the unique key that detects the conflict; only their names are written; required by SQL Server, ignored by MySQL, which checks every unique key</param>
+    /// <returns>The updated query</returns>
+    /// <exception cref="ArgumentException">Thrown when a column is null</exception>
+    public InsertQuery OnConflictIgnore(params IColumnMap[] keyColumns)
+    {
+        _conflict = new InsertConflict(GetKeyNames(keyColumns), []);
+        return Self;
+    }
+
+    /// <summary>
     /// Skips the rows the database would refuse, with the native form of the database: <c>INSERT IGNORE</c> on MySQL and MariaDB, which also turns other errors
     /// into warnings, <c>INSERT OR IGNORE</c> on SQLite, which also skips NOT NULL and CHECK violations, <c>ON CONFLICT DO NOTHING</c> on PostgreSQL,
-    /// which skips only the unique key and exclusion constraint conflicts. To skip only the unique key conflicts on every database, use <see cref="OnConflictIgnore"/>.
+    /// which skips only the unique key and exclusion constraint conflicts; SQL Server has no such form and refuses it. To skip only the unique key conflicts on every database, use <see cref="OnConflictIgnore(string[])"/>.
     /// It cannot be combined with OnConflictUpdate or OnConflictIgnore. It adds the <see cref="IgnoreModifier"/>.
     /// </summary>
     /// <returns>The updated query</returns>
@@ -216,7 +248,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
 
     /// <summary>
     /// Adds columns of the inserted rows that the query returns, as with RETURNING (e.g. the generated key, <c>RETURNING id</c>), read as rows or as a scalar.
-    /// Supported by PostgreSQL, MariaDB and SQLite; refused by the dialects of the databases without RETURNING, such as MySQL.
+    /// Supported by PostgreSQL, MariaDB, SQLite and SQL Server; refused by the dialects of the databases without RETURNING, such as MySQL.
     /// </summary>
     /// <param name="columnNames">The column names, at least one</param>
     /// <returns>The updated query</returns>
@@ -240,6 +272,10 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         _returningColumns.AddRange(columns.Select(column => new ColumnReference(column)));
         return Self;
     }
+
+    /// <inheritdoc />
+    /// <remarks>Null when the query returns rows, which are the count</remarks>
+    internal override ITableMap? ChangedTable => _returningColumns.Count == 0 ? _table : null;
 
     /// <inheritdoc />
     private protected override void AppendQuery(QueryBuildContext ctx)
@@ -268,8 +304,15 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
             rows.Add([.. columns.Select(column => rowValues[column])]);
         }
 
-        //scrivo la destinazione e le colonne
+        //lascio scrivere l'intero INSERT al dialetto che ne ha una forma propria
         AppendHeader(ctx);
+        List<string> returningColumns = [.. _returningColumns.Select(column => column.GetName())];
+        if (ctx.Dialect.AppendInsert(ctx, new InsertStatement(tableName, _table, columns, rows, _source, _conflict, returningColumns, Modifiers, Hints)))
+        {
+            return;
+        }
+
+        //scrivo la destinazione e le colonne
         ctx.Sql.Append("INSERT ");
         AppendHints(ctx);
 
@@ -298,8 +341,16 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
 
         if (conflict != null) ctx.Dialect.AppendInsertConflict(ctx, tableName, conflict, columns, fromSelect: _source != null);
 
-        if (_returningColumns.Count > 0) ctx.Dialect.AppendReturning(ctx, [.. _returningColumns.Select(column => column.GetName())]);
+        if (returningColumns.Count > 0) ctx.Dialect.AppendReturning(ctx, returningColumns);
     }
+
+    /// <summary>
+    /// Gets the names of the mapped columns of a unique key
+    /// </summary>
+    /// <param name="keyColumns">The mapped columns</param>
+    /// <returns>The column names</returns>
+    /// <exception cref="ArgumentException">Thrown when a column is null</exception>
+    private static string[] GetKeyNames(IColumnMap[] keyColumns) => keyColumns.Any(column => column is null) ? throw new ArgumentException("A column of the key cannot be null", nameof(keyColumns)) : [.. keyColumns.Select(column => column.Name)];
 
     /// <summary>
     /// Adds values to the current row, or to a new row when there is none, after checking that no column is repeated

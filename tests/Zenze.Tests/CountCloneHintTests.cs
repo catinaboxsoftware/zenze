@@ -137,4 +137,15 @@ public sealed class CountCloneHintTests
         Assert.Throws<ArgumentException>(() => new OptimizerHint("BAD NAME"));
         Assert.Equal("INDEX(`o``x` `i`)", OptimizerHint.Index("o`x", "i").ToString());
     }
+
+    /// <summary>
+    /// A modifier added to a copy of a query does not change the original.
+    /// </summary>
+    [Fact]
+    public void CloneDoesNotShareTheModifiers()
+    {
+        SelectQuery query = new SelectQuery().Select("a").From("t");
+        query.Clone().AddModifier(IgnoreModifier.Instance);
+        Assert.EndsWith("FROM `t`", query.GetQuery(MySqlDialect.Instance).query);
+    }
 }

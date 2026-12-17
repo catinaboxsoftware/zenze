@@ -17,12 +17,13 @@ public sealed class ScaffoldArgumentsTests
     [Fact]
     public void ReadsTheOptions()
     {
-        ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--connection", "Server=db", "--output", "Data", "--namespace", "Shop.Data", "--provider", "Postgres", "--guid", "users.code", "--guid", "orders.code", "--singularize", "--entity-suffix", "Row", "--entity-suffix-policy", "all", "--entity-name", "utenti=Utente", "--exclude-table", "_migration", "--exclude-table", "audit"], "Server=env");
+        ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--connection", "Server=db", "--output", "Data", "--namespace", "Shop.Data", "--provider", "Postgres", "--guid", "users.code", "--guid", "orders.code", "--singularize", "--entity-suffix", "Row", "--entity-suffix-policy", "all", "--entity-name", "utenti=Utente", "--exclude-table", "_migration", "--exclude-table", "audit", "--exclude-column", "stores.position", "--exclude-column", "dbo.sites.area"], "Server=env");
 
         Assert.Equal(("Server=db", "Data", "Shop.Data", "postgresql", true, "Row", EntitySuffixPolicy.All, GuidPolicy.Manual), (arguments.ConnectionString, arguments.OutputDirectory, arguments.Namespace, arguments.Provider, arguments.Singularize, arguments.EntitySuffix, arguments.EntitySuffixPolicy, arguments.GuidPolicy));
         Assert.Equal(new[] { "users.code", "orders.code" }, arguments.GuidColumns);
         Assert.Equal("Utente", arguments.EntityNames["utenti"]);
         Assert.Equal(new[] { "_migration", "audit" }, arguments.ExcludedTables);
+        Assert.Equal(new[] { "stores.position", "dbo.sites.area" }, arguments.ExcludedColumns);
 
         //senza opzioni prendo la connessione dell'ambiente, la policy manuale dei GUID e il suffisso Entity solo sui nomi in conflitto
         ScaffoldArguments defaults = ScaffoldArguments.Parse(["scaffold", "--provider", "mariadb", "--output", "Data", "--namespace", "Shop.Data", "--guid-policy", "auto"], "Server=env");
@@ -72,5 +73,6 @@ public sealed class ScaffoldArgumentsTests
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "Shop.1Data"], "Server=env"));
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--entity-name", "a=1bad"], "Server=env"));
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--exclude-table"], "Server=env"));
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--exclude-column", "position"], "Server=env"));
     }
 }

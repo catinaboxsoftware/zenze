@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="Zenze.Orm.MySql" />
     <InternalsVisibleTo Include="Zenze.Orm.PostgreSql" />
     <InternalsVisibleTo Include="Zenze.Orm.Sqlite" />
+    <InternalsVisibleTo Include="Zenze.Orm.SqlServer" />
     <InternalsVisibleTo Include="Zenze.IntegrationTests" />
   </ItemGroup>
 

@@ -12,13 +12,14 @@ namespace Zenze.Scaffolding.PostgreSql;
 /// Reads the schema of a PostgreSQL database from the system catalog, for the current schema of the session (the first of the search_path, usually <c>public</c>):
 /// the tables (also partitioned, not the views) with their comments, columns, primary keys and foreign keys including references to other schemas.
 /// Identity and serial columns are auto-increment, generated columns are generated, domains take the type of their base type, enumeration types give the values of the column.
-/// The columns whose type refuses a text parameter (enumerations, json, jsonb, xml, and arrays and domains of them) get the type the generated code casts the values to.
+/// The columns whose type refuses a text parameter (enumerations, json, jsonb, xml) or compares it as text (citext, character), and arrays and domains of them, get the type the generated code casts the values to.
 /// The .NET types of the columns come from <see cref="PostgreSqlTypes.GetClrType"/>.
 /// </summary>
 /// <param name="guidColumns">The columns asked as GUIDs, as <c>[schema.]table.column</c>: only <c>uuid</c> columns, which are read as <see cref="Guid"/> anyway</param>
 /// <param name="schemaName">The physical schema to read, or null for the current schema</param>
 /// <param name="tableNames">The physical tables to read, or null for every base table</param>
-public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null) : ISchemaReader
+/// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
+public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null) : ISchemaReader
 {
     /// <summary>
     /// The columns holding GUIDs, as <c>[schema.]table.column</c>
@@ -85,11 +86,26 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
                 string typeName = reader.GetString(3);
                 bool isEnum = reader.GetChar(4) == 'e';
                 bool isArray = reader.GetBoolean(5);
-                Type clrType = PostgreSqlTypes.GetClrType(typeName, isEnum, isArray, fullType, requestedGuidColumns.Contains($"{table}.{name}"));
+                bool isGuid = requestedGuidColumns.Contains($"{table}.{name}");
+                Type clrType = SchemaExclusions.GetClrType(exclusions, schema, table, name, isGuid, () => PostgreSqlTypes.GetClrType(typeName, isEnum, isArray, fullType, isGuid));
                 long typeOid = reader.GetInt64(10);
                 IReadOnlyList<string> values = isEnum && !isArray ? [.. enumValues.Where(value => value.Type == typeOid).Select(value => value.Value)] : [];
-                string? dbTypeName = PostgreSqlTypes.IsCastNeeded(typeName, isEnum) ? reader.GetString(12) + (isArray ? "[]" : "") : null;
-                return (table, new ColumnSchema(name, fullType, clrType, reader.GetBoolean(6), reader.GetBoolean(7), reader.GetBoolean(8), SchemaComposer.GetText(reader, 9), values, DbTypeName: dbTypeName, DbTypeOwnerSchema: dbTypeName != null && !reader.GetBoolean(11) ? reader.GetString(13) : null, IsUpdatedOnUpdate: reader.GetBoolean(8), IsSetOnInsert: reader.GetBoolean(6) || reader.GetBoolean(14) || reader.GetBoolean(7) || reader.GetBoolean(8)));
+
+                //converto char(n), anche in un dominio, a bpchar senza lunghezza, perché un cast al dominio taglierebbe in silenzio un valore troppo lungo
+                bool isCharacter = typeName == "bpchar";
+                string castType = isCharacter ? "pg_catalog.bpchar" : reader.GetString(12);
+
+                //citext appartiene all'estensione, che è una sola per tutti gli schemi: come per bpchar ne scrivo il nome completo, che né un alias né il resolver dei tenant cambiano
+                bool isExtension = castType == "citext";
+                if (isExtension)
+                {
+                    castType = $"\"{reader.GetString(13).Replace("\"", "\"\"")}\".citext";
+                }
+                string? dbTypeName = PostgreSqlTypes.IsCastNeeded(typeName, isEnum) ? castType + (isArray ? "[]" : "") : null;
+
+                //gli altri tipi seguono lo schema della mappa se stanno in quello della tabella
+                string? dbTypeOwnerSchema = dbTypeName == null ? null : isCharacter || isExtension ? "" : reader.GetBoolean(11) ? null : reader.GetString(13);
+                return (table, new ColumnSchema(name, fullType, clrType, reader.GetBoolean(6), reader.GetBoolean(7), reader.GetBoolean(8), SchemaComposer.GetText(reader, 9), values, DbTypeName: dbTypeName, DbTypeOwnerSchema: dbTypeOwnerSchema, IsUpdatedOnUpdate: reader.GetBoolean(8), IsSetOnInsert: reader.GetBoolean(6) || reader.GetBoolean(14) || reader.GetBoolean(7) || reader.GetBoolean(8)));
             },
             parameters,
             cancellationToken

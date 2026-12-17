@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Mapping;
+using Zenze.Queries.Tables;
 
 namespace Zenze.Queries;
 
@@ -71,6 +73,9 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
         return Self;
     }
 
+    /// <inheritdoc />
+    internal override ITableMap? ChangedTable => Tables.Count == 0 ? null : Tables[0].TableMap;
+
     /// <summary>
     /// Gets whether the query changes more tables, through joins or more tables
     /// </summary>
@@ -90,13 +95,43 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     }
 
     /// <summary>
+    /// Gets whether the changed table is named alone after the keyword, with the tables in a FROM clause, because the query has joins, an alias or a hint that the database does not accept there
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <returns>True if the target and the tables are written apart</returns>
+    private protected bool IsTargetSeparate(QueryBuildContext ctx) => !ctx.Dialect.CanAliasUpdateAndDelete && (IsMultiTable || Tables[0].Hint != null || (Tables[0].Alias ?? Tables[0].TableMap?.Alias) != null);
+
+    /// <summary>
+    /// Writes the changed table, the first, by its alias or its name
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    private protected void AppendTarget(QueryBuildContext ctx)
+    {
+        Table target = Tables[0];
+        string? alias = target.Alias ?? target.TableMap?.Alias;
+        ctx.Sql.Append(alias != null ? ctx.Dialect.WrapAlias(alias) : ctx.Dialect.WrapTableName(target.TableMap?.QualifiedName ?? target.TableName ?? string.Empty));
+    }
+
+    /// <summary>
+    /// Writes the maximum number of rows right after the keyword, where the database has it there, for a single table without ORDER BY
+    /// </summary>
+    /// <param name="ctx">The build context</param>
+    /// <returns>True if the limit was written</returns>
+    private protected bool AppendTop(QueryBuildContext ctx) => _limit is { } limit && _orderByColumns.Count == 0 && !IsMultiTable && ctx.Dialect.AppendTop(ctx, limit);
+
+    /// <summary>
     /// Writes ORDER BY and LIMIT, if set
     /// </summary>
     /// <param name="ctx">The build context</param>
+    /// <param name="isTop">Whether the limit was already written by <see cref="AppendTop"/></param>
     /// <exception cref="NotSupportedException">Thrown when the database does not support ORDER BY and LIMIT in UPDATE and DELETE</exception>
     /// <exception cref="InvalidOperationException">Thrown when the query changes more tables, where ORDER BY and LIMIT are not allowed</exception>
-    private protected void AppendOrderAndLimit(QueryBuildContext ctx)
+    private protected void AppendOrderAndLimit(QueryBuildContext ctx, bool isTop)
     {
+        if (isTop)
+        {
+            return;
+        }
         if (_orderByColumns.Count == 0 && _limit == null) return;
         if (!ctx.Dialect.CanLimitUpdateAndDelete) throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support ORDER BY and LIMIT in UPDATE and DELETE");
         if (IsMultiTable) throw new InvalidOperationException("ORDER BY and LIMIT are allowed only in UPDATE and DELETE on a single table");

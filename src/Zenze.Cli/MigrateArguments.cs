@@ -8,7 +8,7 @@ namespace Zenze.Cli;
 /// The arguments of the <c>zenze migrate</c> command
 /// </summary>
 /// <param name="ConnectionString">The connection string of the database to migrate</param>
-/// <param name="Provider">The database: <c>mysql</c>, <c>mariadb</c>, <c>postgresql</c> or <c>sqlite</c></param>
+/// <param name="Provider">The database: <c>mysql</c>, <c>mariadb</c>, <c>postgresql</c>, <c>sqlite</c> or <c>sqlserver</c></param>
 /// <param name="Directory">The directory of the scripts</param>
 /// <param name="Schema">The schema the scripts run in, or null for the one of the connection</param>
 /// <param name="TableName">The history table</param>
@@ -27,9 +27,10 @@ public sealed record MigrateArguments(string ConnectionString, string Provider, 
 
         Options:
           --connection <string>     The connection string; by default the ZENZE_CONNECTION environment variable
-          --provider <name>         The database, required: mysql, mariadb, postgresql or sqlite
+          --provider <name>         The database, required: mysql, mariadb, postgresql, sqlite or sqlserver
           --directory <directory>   The directory of the scripts, required
-          --schema <schema>         The schema the scripts run in (the database on MySQL and MariaDB); by default the one of the connection
+          --schema <schema>         The schema the scripts run in (the database on MySQL and MariaDB); by default the one of the connection;
+                                    refused on SQLite and SQL Server
           --table <name>            The history table (default _zenze_migration)
           --lock-name <name>        The name of the lock between instances (default zenze_migration)
           --lock-timeout <seconds>  How long to wait for the lock held by another instance (default 30)
@@ -72,7 +73,8 @@ public sealed record MigrateArguments(string ConnectionString, string Provider, 
                         "mariadb" => "mariadb",
                         "postgresql" or "postgres" => "postgresql",
                         "sqlite" => "sqlite",
-                        _ => throw new ArgumentException($"The provider {value} is not supported: use mysql, mariadb, postgresql or sqlite")
+                        "sqlserver" or "mssql" => "sqlserver",
+                        _ => throw new ArgumentException($"The provider {value} is not supported: use mysql, mariadb, postgresql, sqlite or sqlserver")
                     };
                     break;
                 case "--directory":
@@ -97,7 +99,7 @@ public sealed record MigrateArguments(string ConnectionString, string Provider, 
 
         //verifico le opzioni obbligatorie
         if (String.IsNullOrWhiteSpace(connectionString)) throw new ArgumentException("The connection string is missing: pass --connection or set ZENZE_CONNECTION");
-        if (provider == null) throw new ArgumentException("The option --provider is missing: use mysql, mariadb, postgresql or sqlite");
+        if (provider == null) throw new ArgumentException("The option --provider is missing: use mysql, mariadb, postgresql, sqlite or sqlserver");
         if (String.IsNullOrWhiteSpace(directory)) throw new ArgumentException("The option --directory is missing");
         return new MigrateArguments(connectionString, provider, directory, String.IsNullOrWhiteSpace(schema) ? null : schema, tableName, lockName, lockTimeout);
     }

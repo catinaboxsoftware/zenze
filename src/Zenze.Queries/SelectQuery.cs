@@ -47,7 +47,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <summary>
     /// Row lock, or null for none
     /// </summary>
-    private (LockMode Mode, LockWait Wait)? _lock;
+    private RowLock? _lock;
     /// <summary>
     /// Common table expressions of the WITH clause
     /// </summary>
@@ -64,6 +64,11 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// Grouping sets, which replace the GROUP BY columns
     /// </summary>
     private List<List<GroupByColumn>> _groupingSets = [];
+
+    /// <summary>
+    /// Gets whether the query is sorted, for the dialects that write a sorted query combined with another one in a different form (e.g. SQL Server)
+    /// </summary>
+    public bool IsSorted => _orderByColumns.Count > 0;
 
     /// <summary>
     /// Adds a table to the FROM clause of the query, with an optional alias
@@ -185,6 +190,10 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
 
         if (_ctes.Count > 0)
         {
+            if (ctx.IsNested && !ctx.Dialect.CanNestWith)
+            {
+                throw new NotSupportedException($"{ctx.Dialect.GetType().Name} accepts a WITH clause only at the start of a statement: add the common table expression to the outer query, or write it as a subquery in From");
+            }
             ctx.Sql.Append(ctx.Dialect.GetWithKeyword(_recursiveCtes)).Append(' ');
             AppendList(ctx, _ctes);
             ctx.Sql.Append(' ');
@@ -195,13 +204,21 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
         AppendHints(ctx);
         if (_distinct) ctx.Sql.Append("DISTINCT ");
         AppendModifiers(ctx, QueryKind.Select);
+
+        //scrivo il limite subito dopo SELECT dove il database lo vuole lì, se vale per tutta la query: senza righe da saltare, o con zero righe da leggere, e senza query combinate
+        bool isTop = _limit is { } limit && (_offset == null || limit == 0) && _setOperations.Count == 0 && ctx.Dialect.AppendTop(ctx, limit);
         if (_selectColumns.Count == 0) ctx.Sql.Append('*');
         else AppendList(ctx, _selectColumns);
 
         if (Tables.Count > 0 || Joins.Count > 0)
         {
             ctx.Sql.Append(" FROM ");
+
+            //do alle tabelle il lock di questa query, per i dialetti che lo scrivono su ognuna, e rimetto quello della query che la contiene
+            RowLock? outerLock = ctx.TableLock;
+            ctx.TableLock = _lock;
             AppendTablesAndJoins(ctx);
+            ctx.TableLock = outerLock;
         }
 
         AppendWhere(ctx);
@@ -252,7 +269,12 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
             AppendList(ctx, _orderByColumns);
         }
 
-        if (_limit != null || _offset != null) ctx.Dialect.AppendPaging(ctx, _limit, _offset, hasOrderBy: _orderByColumns.Count > 0);
+        if (_orderByColumns.Count > 0 && _limit == null && _offset == null && ctx.IsNested && !ctx.Dialect.CanSortSubqueries)
+        {
+            //dove il database accetta l'ordine di una sottoquery solo con la paginazione, la scrivo senza saltare righe
+            ctx.Dialect.AppendPaging(ctx, null, 0, hasOrderBy: true);
+        }
+        if (!isTop && (_limit != null || _offset != null)) ctx.Dialect.AppendPaging(ctx, _limit, _offset, hasOrderBy: _orderByColumns.Count > 0);
 
         if (_lock is { } lockInfo) ctx.Dialect.AppendLock(ctx, lockInfo.Mode, lockInfo.Wait);
     }
@@ -470,7 +492,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <returns>The updated query</returns>
     public SelectQuery ForUpdate(LockWait wait = LockWait.Wait)
     {
-        _lock = (LockMode.Update, wait);
+        _lock = new RowLock(LockMode.Update, wait);
         return Self;
     }
 
@@ -481,7 +503,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <returns>The updated query</returns>
     public SelectQuery ForShare(LockWait wait = LockWait.Wait)
     {
-        _lock = (LockMode.Share, wait);
+        _lock = new RowLock(LockMode.Share, wait);
         return Self;
     }
 

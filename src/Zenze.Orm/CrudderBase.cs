@@ -118,12 +118,12 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <summary>
     /// Gets whether the database can supply values during insertion
     /// </summary>
-    private bool IsReadAfterInsert => Table.Columns.Any(column => column.IsSetOnInsert);
+    private bool IsReadAfterInsert => Table.HasTriggers || Table.Columns.Any(column => column.IsSetOnInsert);
 
     /// <summary>
     /// Gets whether the database can change values during an update
     /// </summary>
-    private bool IsReadAfterUpdate => Table.Columns.Any(column => column.IsUpdatedOnUpdate);
+    private bool IsReadAfterUpdate => Table.HasTriggers || Table.Columns.Any(column => column.IsUpdatedOnUpdate);
 
     /// <summary>
     /// Reads a GUID stored as text (e.g. a MySQL <c>char(36)</c>) for the generated code, whether the driver returns it as a <see cref="Guid"/> or as text
@@ -337,7 +337,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
         {
             selectQuery.OrderBy(column, direction);
         }
-        foreach (IColumnMap column in Table.PrimaryKey)
+
+        //aggiungo la chiave come ultimo ordine, senza le colonne già usate per ordinare, che SQL Server non accetta due volte
+        foreach (IColumnMap column in Table.PrimaryKey.Where(key => orderBy?.Any(item => ReferenceEquals(item.Column, key)) != true))
         {
             selectQuery.OrderBy(column);
         }
@@ -409,31 +411,43 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows inserted</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on the entity</exception>
-    public Task<int> InsertAsync(TEntity entity, CancellationToken cancellationToken = default) => InsertEntityAsync(entity, false, cancellationToken);
+    public Task<int> InsertAsync(TEntity entity, CancellationToken cancellationToken = default) => InsertEntityAsync(entity, null, cancellationToken);
 
     /// <summary>
-    /// Inserts an entity as <see cref="InsertAsync"/> does, skipping the row when the database refuses it, with the native form of the database:
+    /// Inserts an entity as <see cref="InsertAsync(TEntity, CancellationToken)"/> does, skipping the row when the database refuses it, with the native form of the database:
     /// <c>INSERT IGNORE</c> on MySQL and MariaDB, which skips the rows that conflict on a unique key or break a foreign key or a CHECK, and turns other errors (e.g. a value too long) into warnings, adjusting the value;
-    /// <c>INSERT OR IGNORE</c> on SQLite, which also skips NOT NULL and CHECK violations; <c>ON CONFLICT DO NOTHING</c> on PostgreSQL, which skips only the unique key and exclusion constraint conflicts.
+    /// <c>INSERT OR IGNORE</c> on SQLite, which also skips NOT NULL and CHECK violations; <c>ON CONFLICT DO NOTHING</c> on PostgreSQL, which skips only the unique key and exclusion constraint conflicts. SQL Server has no such form and refuses it.
     /// When the row is skipped nothing is read back, the changes of the entity stay marked and the hooks do not run.
     /// </summary>
     /// <param name="entity">The entity</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows inserted: 0 when the row is skipped</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on the entity</exception>
-    public Task<int> InsertIgnoreAsync(TEntity entity, CancellationToken cancellationToken = default) => InsertEntityAsync(entity, true, cancellationToken);
+    public Task<int> InsertIgnoreAsync(TEntity entity, CancellationToken cancellationToken = default) => InsertEntityAsync(entity, IgnoreModifier.Instance, cancellationToken);
 
     /// <summary>
-    /// Inserts an entity and reads its row back, for <see cref="InsertAsync"/>, <see cref="InsertIgnoreAsync"/> and the insert of more entities one at a time
+    /// Inserts an entity as <see cref="InsertAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that writes the value of an identity column
     /// </summary>
     /// <param name="entity">The entity</param>
-    /// <param name="isIgnore">Whether the rows the database refuses are skipped</param>
+    /// <param name="modifier">The modifier</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <param name="caller">The public method for the tags, such as the extension of a provider package</param>
+    /// <returns>The number of rows inserted</returns>
+    internal Task<int> InsertAsync(TEntity entity, IQueryModifier modifier, CancellationToken cancellationToken, string caller) => InsertEntityAsync(entity, modifier, cancellationToken, caller);
+
+    /// <summary>
+    /// Inserts an entity and reads its row back, for <see cref="InsertAsync(TEntity, CancellationToken)"/>, <see cref="InsertIgnoreAsync"/> and the insert of more entities one at a time
+    /// </summary>
+    /// <param name="entity">The entity</param>
+    /// <param name="modifier">The modifier of the statement, such as the one that skips the rows the database refuses, or null for none</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <param name="caller">The public method, filled in by the compiler, used for the tag</param>
     /// <returns>The number of rows inserted</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on the entity</exception>
-    private Task<int> InsertEntityAsync(TEntity entity, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
+    private Task<int> InsertEntityAsync(TEntity entity, IQueryModifier? modifier, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
+        bool isIgnore = modifier is IgnoreModifier;
+
         //tolgo la chiave auto-increment impostata a 0, così la genera il database su ogni database (MySQL la genera, PostgreSQL scriverebbe 0)
         List<(IColumnMap Column, object? Value)> values = [.. GetInsertValues(entity).Where(IsWritten)];
         bool isKeyGenerated = GeneratedKeyColumn != null && !values.Any(value => ReferenceEquals(value.Column, GeneratedKeyColumn));
@@ -441,7 +455,10 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
         //costruisco la query con le sole colonne impostate e preparo per gli hook le colonne scritte, prima che la rilettura azzeri le modifiche
         if (values.Count == 0) throw new InvalidOperationException("No column is set on the entity, besides an auto-increment key at 0: set at least one before inserting it");
         InsertQuery insertQuery = AddCallerTag(new InsertQuery().Into(Table).Values([.. values.Select(value => (value.Column.Name, value.Value))]), caller);
-        if (isIgnore) insertQuery.Ignore();
+        if (modifier != null)
+        {
+            insertQuery.AddModifier(modifier);
+        }
         IReadOnlyList<ColumnChange> changes = Hooks.Count == 0 ? [] : [.. GetColumnChanges(entity).Where(change => values.Any(value => ReferenceEquals(value.Column, change.Column))).Select(change => change with { OldValue = null })];
         return RunWriteAsync(async ct =>
         {
@@ -516,7 +533,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     }
 
     /// <summary>
-    /// Inserts more entities as <see cref="InsertAsync"/> does, one INSERT for each entity, reading each row back and running the hooks, in a transaction.
+    /// Inserts more entities as <see cref="InsertAsync(TEntity, CancellationToken)"/> does, one INSERT for each entity, reading each row back and running the hooks, in a transaction.
     /// Where the driver supports batches the statements go in one round trip for every 500 entities, as EF Core does: with RETURNING where the database has it,
     /// otherwise with a select by primary key after each INSERT, with <c>LAST_INSERT_ID()</c> for the generated key. Every entity is checked before writing; if a later batch or a hook fails,
     /// the transaction is rolled back but the entities of the batches already written keep the values read back. For the fastest insert without read back use <see cref="BulkInsertAsync"/>.
@@ -559,7 +576,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             {
                 foreach (TEntity entity in list)
                 {
-                    inserted += await InsertEntityAsync(entity, isIgnore, ct, caller);
+                    inserted += await InsertEntityAsync(entity, isIgnore ? IgnoreModifier.Instance : null, ct, caller);
                 }
                 return;
             }
@@ -678,9 +695,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     private Task<int> BulkInsertEntitiesAsync(IEnumerable<TEntity> entities, bool isIgnore, CancellationToken cancellationToken, [CallerMemberName] string caller = "") =>
         BulkWriteAsync(entities, async (session, columns, rows, ct) =>
         {
-            //divido ogni gruppo nei limiti dei parametri di un comando
+            //divido ogni gruppo nei limiti dei parametri e delle righe di un comando
             int inserted = 0;
-            foreach (object?[][] chunk in rows.Chunk(Math.Max(1, session.Dialect.MaxParameterCount / columns.Count)))
+            foreach (object?[][] chunk in rows.Chunk(Math.Clamp(session.Dialect.MaxParameterCount / columns.Count, 1, session.Dialect.MaxInsertRowCount)))
             {
                 InsertQuery insertQuery = new InsertQuery().Into(Table).Rows(chunk, row => [.. columns.Select((column, index) => (column.Name, row[index]))]);
                 if (isIgnore) insertQuery.Ignore();
@@ -771,7 +788,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
         return RunWriteAsync(async ct =>
         {
             //dove il driver esegue batch e l'update può aver cambiato colonne che non ho scritto, mando l'update e la select della riga in un solo giro, senza transazione perché il batch gira su una connessione sola
-            if (IsReadAfterUpdate && !isIgnore && Session.CanBatch)
+            //se il driver conta anche le righe scritte dai trigger eseguo invece l'update da solo, perché la sessione ne chieda il conteggio al database
+            bool isCountedByDatabase = Table.HasTriggers && Session.Dialect.OwnRowCountSql != null;
+            if (IsReadAfterUpdate && !isIgnore && !isCountedByDatabase && Session.CanBatch)
             {
                 SelectQuery rowQuery = AddCallerTag(new SelectQuery().Select([.. Table.Columns.Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
                 int affected;
@@ -1122,7 +1141,10 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     private async Task RunHooksAsync(CrudderAction action, TEntity entity, IReadOnlyList<ColumnChange> changes, CancellationToken cancellationToken)
     {
         if (Hooks.Count == 0) return;
-        CrudderChange change = new(action, Table, entity, GetPrimaryKeyValues(entity), changes);
+
+        //do agli hook i valori della chiave senza il cast con cui vanno nel database, che è un'espressione e non un valore
+        object?[] keyValues = [.. GetPrimaryKeyValues(entity).Select(value => value is DbValueExpression { Expression: ValueExpression converted } ? converted.Value : value)];
+        CrudderChange change = new(action, Table, entity, keyValues, changes);
         foreach (ICrudderHook hook in Hooks)
         {
             await hook.OnWrittenAsync(change, Session, cancellationToken);

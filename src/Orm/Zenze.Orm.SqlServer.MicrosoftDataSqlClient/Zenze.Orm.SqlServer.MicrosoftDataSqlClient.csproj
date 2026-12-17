@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>The crudder extensions of Zenze for SQL Server that need the Microsoft.Data.SqlClient driver: BulkCopyAsync, which loads entities with SqlBulkCopy, on top of Zenze.Orm.SqlServer</Description>
+    <PackageTags>$(CommonPackageTags);sqlserver;mssql;sqlbulkcopy;bulk-insert</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zenze.Orm.SqlServer\Zenze.Orm.SqlServer.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The crudder extensions of Zenze for PostgreSQL that need the Npgsql driver: BulkCopyAsync, which loads entities with the binary COPY, on top of Zenze.Orm.PostgreSql</Description>
+    <PackageTags>$(CommonPackageTags);postgresql;postgres;npgsql;bulk-insert;copy</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

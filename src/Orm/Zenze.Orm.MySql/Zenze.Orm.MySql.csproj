@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>The crudder extensions of Zenze for MySQL and MariaDB: update and delete that skip the refused rows (IGNORE)</Description>
+    <PackageTags>$(CommonPackageTags);mysql;mariadb</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
