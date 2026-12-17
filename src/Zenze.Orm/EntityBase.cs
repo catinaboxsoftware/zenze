@@ -8,7 +8,7 @@ namespace Zenze.Orm;
 /// Implements entity copying, hydration and entity-owned bitmap change tracking
 /// </summary>
 /// <typeparam name="TSelf">The concrete entity type with a public parameterless constructor</typeparam>
-public abstract class EntityBase<TSelf> : IEntity<TSelf> where TSelf : EntityBase<TSelf>, new()
+public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSelf : EntityBase<TSelf>, new()
 {
     /// <summary>
     /// Holds the physical table name independently of schema and alias
@@ -94,6 +94,28 @@ public abstract class EntityBase<TSelf> : IEntity<TSelf> where TSelf : EntityBas
         }
         _originalValues = null;
         _isStored = true;
+    }
+
+    /// <inheritdoc />
+    bool IEntityState.IsStored => _isStored;
+
+    /// <inheritdoc />
+    Action IEntityState.CreateRestore()
+    {
+        TSelf values = Clone(includePrimaryKey: true);
+        ulong changedColumns = _changedColumns;
+        ulong[]? additionalChangedColumns = _additionalChangedColumns?.AsSpan().ToArray();
+        object?[]? originalValues = _originalValues?.AsSpan().ToArray();
+        bool isStored = _isStored;
+        return () =>
+        {
+            //rimetto i valori e poi il tracciamento, che la copia dei valori avrebbe cambiato
+            values.CopyTo((TSelf)this, includePrimaryKey: true);
+            _changedColumns = changedColumns;
+            _additionalChangedColumns = additionalChangedColumns;
+            _originalValues = originalValues;
+            _isStored = isStored;
+        };
     }
 
     /// <summary>

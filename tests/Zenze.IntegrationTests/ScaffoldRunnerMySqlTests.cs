@@ -152,4 +152,24 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
             await RunRootAsync("DROP DATABASE IF EXISTS zenze_scaffold_types");
         }
     }
+
+    /// <summary>
+    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
+    {
+        string connectionString = await CreateDatabaseAsync("zenze_writes", "SELECT 1");
+        try
+        {
+            await using MySqlDataSource source = new(connectionString);
+            await using QuerySession session = new(source, MySqlDialect.Instance);
+            await GeneratedWritesScenario.RunAsync(session, "mysql", connectionString, "INT AUTO_INCREMENT PRIMARY KEY", "INT AS (qty * 2) VIRTUAL", "DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
+            await GeneratedReadsScenario.RunAsync(session, "mysql", connectionString, "JSON");
+        }
+        finally
+        {
+            await RunRootAsync("DROP DATABASE IF EXISTS zenze_writes");
+        }
+    }
 }

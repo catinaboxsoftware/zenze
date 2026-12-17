@@ -9,7 +9,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.Sqlite;
 
 /// <summary>
-/// Reads the schema of the <c>main</c> database of a SQLite connection: the tables (not the views, the virtual tables and the internal <c>sqlite_</c> tables)
+/// Reads the schema of the <c>main</c> database of a SQLite connection: the tables and the views asked for (not the virtual tables and the internal <c>sqlite_</c> tables)
 /// with their columns, primary keys and foreign keys. SQLite has no comments nor enumerations.
 /// A single <c>INTEGER PRIMARY KEY</c> column of a table with rowid is auto-increment, since it is the rowid, unless SQLite gives the key an index (e.g. <c>INTEGER PRIMARY KEY DESC</c>);
 /// the generated columns (VIRTUAL or STORED) are generated. The GUID columns are written and read as <see cref="Guid"/>, which Microsoft.Data.Sqlite stores as uppercase text.
@@ -19,7 +19,8 @@ namespace Zenze.Scaffolding.Sqlite;
 /// <param name="guidColumns">The columns holding GUIDs, as <c>[schema.]table.column</c>, read as <see cref="Guid"/> with <see cref="GuidPolicy.Manual"/>; they must be declared with a type that can hold a GUID</param>
 /// <param name="guidPolicy">Which columns that can hold a GUID are read as <see cref="Guid"/>: <see cref="GuidPolicy.Manual"/> by default</param>
 /// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
-public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, SchemaExclusions? exclusions = null) : ISchemaReader
+/// <param name="viewNames">The views to read, <c>*</c> for all, or null for none</param>
+public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
     /// The name SQLite gives to the database of the connection
@@ -38,13 +39,16 @@ public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, 
     {
         HashSet<string> requestedGuidColumns = new(SchemaComposer.GetGuidColumns(_guidColumns, MAIN), StringComparer.OrdinalIgnoreCase);
 
-        //leggo le tabelle ordinarie del database principale, indicando quelle la cui chiave primaria ha un indice: le tabelle senza rowid e quelle con una chiave che non è il rowid (anche INTEGER PRIMARY KEY DESC), che quindi il database non genera
-        List<(string Name, bool HasKeyIndex)> tables = await session.GetRowsAsync
+        Dictionary<string, object?> parameters = [];
+        string viewFilterQuery = SchemaComposer.GetViewFilter("t.type = 'table'", "t.name", viewNames, parameters);
+
+        //leggo le viste richieste e le tabelle ordinarie del database principale, indicando quelle la cui chiave primaria ha un indice: le tabelle senza rowid e quelle con una chiave che non è il rowid (anche INTEGER PRIMARY KEY DESC), che quindi il database non genera
+        List<(string Name, bool HasKeyIndex, bool IsView)> tables = await session.GetRowsAsync
         (
-            $"SELECT t.name, EXISTS (SELECT 1 FROM pragma_index_list(t.name, t.schema) AS i WHERE i.origin = 'pk') FROM pragma_table_list AS t "
-                + $"WHERE t.schema = '{MAIN}' AND t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY t.name",
-            reader => (reader.GetString(0), reader.GetInt64(1) != 0),
-            null,
+            $"SELECT t.name, EXISTS (SELECT 1 FROM pragma_index_list(t.name, t.schema) AS i WHERE i.origin = 'pk'), t.type = 'view' FROM pragma_table_list AS t "
+                + $"WHERE t.schema = '{MAIN}' AND t.type IN ('table', 'view') AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'" + viewFilterQuery + " ORDER BY t.name",
+            reader => (reader.GetString(0), reader.GetInt64(1) != 0, reader.GetInt64(2) != 0),
+            parameters,
             cancellationToken
         );
 
@@ -52,9 +56,9 @@ public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, 
         List<(string Table, string Name, string Type, bool NotNull, int KeyPosition, bool IsGenerated, bool HasDefault)> rawColumns = await session.GetRowsAsync
         (
             $"SELECT t.name, c.name, c.type, c.\"notnull\", c.pk, c.hidden, c.dflt_value FROM pragma_table_list AS t, pragma_table_xinfo(t.name, t.schema) AS c "
-                + $"WHERE t.schema = '{MAIN}' AND t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY t.name, c.cid",
+                + $"WHERE t.schema = '{MAIN}' AND t.type IN ('table', 'view') AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'" + viewFilterQuery + " ORDER BY t.name, c.cid",
             reader => (reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3) != 0, (int)reader.GetInt64(4), reader.GetInt64(5) is 2 or 3, !reader.IsDBNull(6)),
-            null,
+            parameters,
             cancellationToken
         );
 
@@ -75,7 +79,10 @@ public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, 
         List<(string Table, ColumnSchema Column)> columns = [.. rawColumns.Select(column =>
         {
             bool isGuid = requestedGuidColumns.Contains($"{column.Table}.{column.Name}");
-            Type clrType = SchemaExclusions.GetClrType(exclusions, MAIN, column.Table, column.Name, isGuid, () => SqliteTypes.GetClrType(column.Type, guidPolicy, isGuid));
+
+            //di una colonna calcolata di una vista SQLite dà solo l'affinità, e INT vuol dire un intero di qualsiasi misura
+            string type = column.Type == "INT" && tables.Single(table => table.Name == column.Table).IsView ? "INTEGER" : column.Type;
+            Type clrType = SchemaExclusions.GetClrType(exclusions, MAIN, column.Table, column.Name, isGuid, () => SqliteTypes.GetClrType(type, guidPolicy, isGuid));
             bool isRowid = column.KeyPosition > 0 && string.Equals(column.Type.Trim(), "INTEGER", StringComparison.OrdinalIgnoreCase)
                 && !tables.Single(table => table.Name == column.Table).HasKeyIndex && primaryKeys.Count(key => key.Table == column.Table) == 1;
             bool isNullable = !column.NotNull && column.KeyPosition == 0;
@@ -98,6 +105,6 @@ public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, 
 
         //verifico le colonne GUID richieste e compongo le tabelle
         SchemaComposer.CheckGuidColumns(requestedGuidColumns, columns, MAIN);
-        return SchemaComposer.CreateSchema(MAIN, [.. tables.Select(table => (table.Name, (string?)null))], columns, primaryKeys, foreignKeys);
+        return SchemaComposer.MarkViews(SchemaComposer.CreateSchema(MAIN, [.. tables.Select(table => (table.Name, (string?)null))], columns, primaryKeys, foreignKeys), tables.Where(table => table.IsView).Select(table => table.Name));
     }
 }

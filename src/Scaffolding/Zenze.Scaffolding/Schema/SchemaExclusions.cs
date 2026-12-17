@@ -71,7 +71,7 @@ public sealed record SchemaExclusions(IReadOnlyList<string> Tables, IReadOnlyLis
             {
                 throw new InvalidOperationException($"The column {excluded} cannot be left out: it belongs to a foreign key");
             }
-            if (mode == ScaffoldMode.Orm && !column.IsSetOnInsert)
+            if (mode == ScaffoldMode.Orm && !column.IsSetOnInsert && !table.IsView)
             {
                 throw new InvalidOperationException($"The column {excluded} cannot be left out: it does not accept NULL and has no default, so the generated code could not insert a row. Give it a default,{(IsExternal ? "" : " leave out the table,")} or generate only the maps with --mode query");
             }

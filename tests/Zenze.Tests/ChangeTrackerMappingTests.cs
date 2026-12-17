@@ -97,7 +97,7 @@ public sealed class ChangeTrackerMappingTests
     {
         Assembly assembly = typeof(CodeGenerator).Assembly;
         string[] resources = assembly.GetManifestResourceNames().Where(name => name.EndsWith(".cs", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(4, resources.Length);
+        Assert.Equal(6, resources.Length);
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(), reference => reference.Name is "Zenze.TestFixtures" or "Zenze.Scaffolding.Templates");
         foreach (string resource in resources)
         {

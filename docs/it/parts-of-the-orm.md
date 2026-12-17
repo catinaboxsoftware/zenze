@@ -34,7 +34,7 @@ public partial class User
 
 - **Tracciamento delle modifiche.** Ogni setter segna la sua colonna. Un insert scrive solo le colonne impostate, così le altre prendono il **default del database**; un update scrive solo le colonne modificate. `MarkAllColumnsChanged()` segna tutte le colonne (ad esempio per inserire una copia di una entity letta dal database). Il crudder identifica le colonne tracciate attraverso le mappe; l’entity possiede la corrispondenza fra nome e bit, indipendentemente dall’ordine delle colonne nel crudder o nella mappa.
 - **Valori originali.** Dopo una lettura o una scrittura, il setter conserva il valore precedente alla prima modifica; gli hook ricevono il valore vecchio e quello nuovo.
-- **Colonne generate** (`AS (...)`): hanno un setter internal; solo il crudder le imposta, con il valore letto dal database.
+- **Colonne generate** (`AS (...)`): hanno un setter internal; solo il crudder le imposta, con il valore letto dal database. Una `rowversion` ne ha uno pubblico, per rimettere il valore arrivato da un form.
 - **Colonne ENUM**: diventano un'enumerazione in `UserEnums`, nel namespace `Enums` (ad esempio `UserEnums.Status.Active`), con la conversione da e verso il testo salvato nel database.
 - **Tipi**: `tinyint(1)` è `bool`, gli interi unsigned sono tipi unsigned (PostgreSQL non li ha: dopo una migrazione una colonna `INT UNSIGNED` diventa `integer` o `bigint`, e lo scaffold del nuovo database genera `int` o `long`), `date` è `DateOnly`, `uuid` è `Guid`; un `char(36)` o `binary(16)` di MySQL o MariaDB è un `Guid` come dice `--guid-policy` (per default solo se indicato con `--guid`).
 
@@ -52,6 +52,7 @@ Le mappe delle colonne contengono anche il comportamento del database usato da `
 | `IsAutoIncrement` | Il database assegna un numero incrementale quando la colonna è omessa nell’insert. |
 | `IsSetOnInsert` | Il database può fornire un valore all’insert: default, NULL implicito, auto-increment o valore calcolato. |
 | `IsUpdatedOnUpdate` | Il database può aggiornare automaticamente il valore tramite un calcolo o `ON UPDATE`. |
+| `IsConcurrencyToken` | La colonna cambia a ogni update: il crudder la usa per rifiutare la modifica di una riga cambiata da altri (vedi [Righe modificate da altri](#righe-modificate-da-altri)). |
 
 Una colonna con `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` ha `IsGenerated = false`, `IsSetOnInsert = true` e `IsUpdatedOnUpdate = true`; rimane scrivibile esplicitamente. Le colonne calcolate implicano entrambi i flag sugli effetti, mentre auto-increment implica `IsSetOnInsert`. I default vengono letti dal catalogo del database, compresi quelli dei domini PostgreSQL. Gli effetti dei trigger richiedono metadati espliciti sulle colonne nello schema fornito al generatore.
 
@@ -88,6 +89,7 @@ I metodi `List` accettano anche `where`, `orderBy` e `limit`: `where` e `orderBy
 | `SelectFirstAsync(orderBy, lockMode, lockWait)`, `SelectFirstWhereAsync(where, orderBy, lockMode, lockWait)` | la prima riga (`LIMIT 1`), nello stesso ordine delle letture sopra, o null |
 | `ExistsAsync()`, `ExistsWhereAsync(where)` | `SELECT` della chiave con `LIMIT 1`: se c'è almeno una riga, anche con condizioni |
 | `SelectDistinctAllAsync`, `SelectDistinctWhereAsync` | lo stesso con `SELECT DISTINCT` |
+| `SelectStreamingAllAsync(limit, offset, orderBy)`, `SelectStreamingWhereAsync(where, limit, offset, orderBy)` | le stesse letture, una entity alla volta con `await foreach` (vedi [Una riga alla volta](#una-riga-alla-volta)) |
 | `SelectQueryAsync(query)` | esegue la tua `SelectQuery` e ne legge le righe come entity, trovando le colonne per nome |
 | `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT chiave)` |
 | `InsertAsync(entity)` | `INSERT` delle colonne impostate, poi rilegge la chiave, i default e le colonne generate (con `RETURNING` dove c'è, altrimenti con `LAST_INSERT_ID()` e una select per chiave, in una transazione) |
@@ -95,6 +97,7 @@ I metodi `List` accettano anche `where`, `orderBy` e `limit`: `where` e `orderBy
 | `BulkInsertAsync(entities)` | `INSERT` su più righe, il più veloce, senza rilettura e senza hook |
 | `BulkInsertUnnestAsync(entities)` (`Zenze.Orm.PostgreSql`) | un solo `INSERT ... SELECT unnest(...)` con un array per colonna, senza il limite di 65.535 parametri; niente colonne array, senza rilettura e senza hook |
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql.Npgsql`) | `COPY` binario di PostgreSQL, più veloce di `BulkInsertAsync` per migliaia di righe; non salta le righe rifiutate, senza rilettura e senza hook |
+| `UpsertAsync(entity, keyColumns, updateColumns)`, `BulkUpsertAsync(entities, keyColumns, updateColumns)` | inserisce, o aggiorna la riga con la stessa chiave (vedi [Upsert](#upsert)) |
 | `UpdateAsync(entity)`, `UpdateManyAsync` | `UPDATE` delle colonne modificate per chiave primaria; non esegue nulla se non è cambiato nulla |
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | lo stesso, saltando le righe che il database rifiuta, come lo fa il database (vedi sotto); una riga saltata non viene riletta, tiene le sue modifiche (tranne con `BulkInsertIgnoreAsync`) e non esegue hook |
 | `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` (`Zenze.Orm.MySql`; `Zenze.Orm.Sqlite` ha quelli di update) | lo stesso, saltando le righe che il database rifiuta con `UPDATE IGNORE` e `DELETE IGNORE` (MySQL, MariaDB) o `UPDATE OR IGNORE` (SQLite); dove il database non ha quell'istruzione (PostgreSQL, SQL Server, e `DELETE` su SQLite) lo rifiuta con `NotSupportedException` quando la query viene costruita |
@@ -141,3 +144,184 @@ public sealed class UserQueries(CrudderFactory crudders)
 Una join verso le tabelle figlie restituisce una entity per ogni riga collegata: usa i metodi `Distinct` per leggere ogni entity una volta sola.
 
 **Hook.** I crudder eseguono gli hook registrati dopo ogni scrittura di una entity: vedi [Hook](hooks.md#hook).
+
+## Una riga alla volta
+
+Per un'esportazione o un report con molte righe, `SelectStreamingAllAsync` e `SelectStreamingWhereAsync` leggono una entity alla volta con `await foreach`, senza tenerle tutte in memoria:
+
+```csharp
+// scrive su un file ogni ordine pagato, tenendone in memoria uno alla volta
+public sealed class OrderExport(CrudderFactory crudders)
+{
+    public async Task WriteAsync(TextWriter writer, CancellationToken cancellationToken)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        await foreach (Order order in orders.SelectStreamingWhereAsync(orders.Table.Status.EqualTo("paid"), cancellationToken: cancellationToken))
+        {
+            await writer.WriteLineAsync($"{order.Id};{order.Total}");
+        }
+    }
+
+    // per modificare le righe leggile invece a blocchi: tra uno e l'altro la connessione è libera
+    public async Task ArchiveAsync(CancellationToken cancellationToken)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        int lastId = 0;
+        while (true)
+        {
+            List<Order> block = await orders.SelectWhereAsync(orders.Table.Id.GreaterThan(lastId), limit: 1000, cancellationToken: cancellationToken);
+            if (block.Count == 0)
+            {
+                return;
+            }
+            foreach (Order order in block)
+            {
+                order.Status = "archived";
+            }
+            await orders.UpdateManyAsync(block, cancellationToken);
+            lastId = block[^1].Id;
+        }
+    }
+}
+```
+
+- La query parte quando comincia il ciclo, e riparte a ogni ciclo sullo stesso risultato. Un filtro LINQ sul risultato scarta righe che il database ha già mandato: metti le condizioni nel metodo.
+- **Finché il ciclo non finisce la sessione non esegue altro**: un altro comando, un commit o un rollback lancia una `InvalidOperationException` su ogni database (con una tua classe di sessione, l'errore del driver). Usa un'altra sessione dentro il ciclo, o i blocchi dell'esempio.
+- Uscire prima dal ciclo annulla la query. In una transazione no, perché PostgreSQL renderebbe la transazione inutilizzabile: il driver legge le righe rimaste, quindi chiedi solo quelle che ti servono con `limit`.
+- Sotto qualche decina di migliaia di righe la lista è più semplice e libera subito la connessione.
+- Per le tue classi e il tuo SQL, la sessione ha `GetRowsStreamingAsync` (vedi [Righe in oggetti](parts-of-zenze.md#righe-in-oggetti)).
+
+## Upsert
+
+`UpsertAsync` inserisce una entity oppure, quando esiste già una riga con la stessa chiave, la aggiorna, in una sola istruzione:
+
+```csharp
+// salva un utente cercato per email, che ha un indice univoco: uno nuovo viene inserito, uno esistente aggiornato
+public sealed class UserImport(CrudderFactory crudders)
+{
+    public async Task<User> SaveAsync(string email, string name)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        User user = new() { Email = email, Name = name };
+        await users.UpsertAsync(user, [users.Table.Email]);
+        return user;   // con la chiave e i valori della riga nel database
+    }
+
+    // aggiorna solo il nome degli utenti che esistono già
+    public Task<int> SaveAllAsync(IEnumerable<User> imported)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        return users.BulkUpsertAsync(imported, [users.Table.Email], [users.Table.Name]);
+    }
+}
+```
+
+- Senza colonne della chiave usa la chiave primaria; quando deve ancora generarla il database (una chiave auto-increment a 0, o una chiave con un default non impostata sulla entity) è un inserimento. Su MySQL la chiave che viene da un default non viene riletta, come con `InsertAsync`. Le colonne della chiave devono avere una chiave primaria o un indice univoco. MySQL e MariaDB non le usano per trovare la riga: aggiornano quella in conflitto su una qualsiasi chiave univoca. Quando è un'altra riga, MariaDB la rilegge sulla entity, mentre su MySQL la entity tiene i suoi valori.
+- Vengono scritte le colonne impostate sulla entity, come con un insert. Una entity letta dal database non ne ha: chiama prima `MarkAllColumnsChanged()`.
+- Imposta tutte le colonne di una chiave composta, anche quelle con un default: se ne manca una è un inserimento.
+- Con altre colonne come chiave, la chiave auto-increment è lasciata al database, e una riga esistente tiene la sua.
+- La riga viene riletta e gli hook girano con `CrudderAction.Upsert`, perché non tutti i database dicono se hanno inserito o aggiornato. `BulkUpsertAsync` non fa né l'uno né l'altro, e scrive molte righe per istruzione; non dargli due volte la stessa chiave: PostgreSQL e SQL Server la rifiutano nella stessa istruzione. Quando la chiave l'ha generata il database, rileggi le righe prima di un altro upsert delle stesse entity, che non la conoscono.
+- Una chiave identity di SQL Server, e una `GENERATED ALWAYS AS IDENTITY` di PostgreSQL, non si possono scrivere, quindi usa le colonne di un'altra chiave univoca.
+
+## Righe modificate da altri
+
+Due persone aprono lo stesso ordine ed entrambe lo salvano: senza un controllo, la seconda sovrascrive la prima senza saperlo. Lo impedisce una **colonna di concorrenza**, che cambia a ogni update. La scegli quando generi il codice:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --concurrency-column version
+```
+
+`UpdateAsync` e `DeleteAsync` cercano allora la riga con la sua chiave **e** il valore di quella colonna sulla entity. Se non la trovano, perché nel frattempo è stata modificata o cancellata, non scrivono nulla e lanciano una `ConcurrencyException`:
+
+```csharp
+// aggiorna un ordine, a meno che qualcun altro l'abbia modificato dopo la lettura
+public sealed class OrderEditor(CrudderFactory crudders)
+{
+    public async Task<bool> SetStatusAsync(Order order, string status)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        order.Status = status;
+        try
+        {
+            await orders.UpdateAsync(order);
+            return true;
+        }
+        catch (ConcurrencyException)
+        {
+            await orders.RefreshAsync(order);   // l'ordine com'è adesso, da mostrare di nuovo
+            return false;
+        }
+    }
+}
+```
+
+| Colonna | Chi la cambia |
+|---|---|
+| un intero che non accetta NULL (`version INT NOT NULL DEFAULT 1`) | il crudder, che aggiunge 1 a ogni update |
+| `rowversion` su SQL Server | il database; usata senza chiederlo |
+| `ON UPDATE CURRENT_TIMESTAMP(6)` su MySQL e MariaDB | il database; senza il `(6)` due modifiche nello stesso secondo sembrano uguali |
+
+- **Form web.** Manda il valore con il form e impostalo sulla entity prima dell'update (`order.Version = form.Version`): è il valore con cui viene cercata la riga, come la chiave.
+- `UpdateManyAsync` e `DeleteManyAsync` annullano tutto alla prima riga modificata da altri; l'eccezione la riporta in `Entity`, e le altre entity tornano com'erano, quindi puoi ripetere la chiamata dopo `RefreshAsync` su quella. Quando annulli una tua transazione, rileggi le sue entity.
+- Il controllo conta le righe aggiornate: non usare `SET NOCOUNT ON` su SQL Server, né `UseAffectedRows=true` con MySqlConnector.
+- Lo controllano solo questi metodi. Le query scritte a mano, `DeleteWhereAsync` e i caricamenti massivi no, e una query deve aggiungere da sé 1 alla versione. `UpsertAsync` rifiuta una tabella la cui versione è incrementata dal crudder. Le varianti `Ignore` la controllano ma restituiscono 0 invece di lanciare l'eccezione.
+
+## Viste
+
+Lo scaffold lascia fuori le viste, a meno che tu le chieda con `--view`, per nome o con `*` per tutte. Una vista riceve una classe per le sue righe, una mappa e un **reader**, che ha le letture di un crudder e nessuna scrittura:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --singularize --view active_users
+```
+
+```csharp
+// legge una pagina degli utenti attivi di un paese dalla vista active_users
+public sealed class ActiveUserList(CrudderFactory crudders)
+{
+    public Task<List<ActiveUser>> GetAsync(string country)
+    {
+        ActiveUserReader users = crudders.Create<ActiveUserReader>();
+        return users.SelectWhereAsync(
+            users.Table.Country.EqualTo(country),
+            limit: 50,
+            orderBy: [(users.Table.Name, SortDirection.Ascending)]);
+    }
+}
+```
+
+- Il reader sta nel namespace `Readers`, e lo crea la stessa factory. Ha i metodi `Select`, `SelectStreaming`, `Exists` e `Count`, le join e i batch.
+- Una vista non ha una chiave primaria, quindi le righe hanno un ordine solo se lo indichi con `orderBy`: senza, le pagine non sono stabili e SQL Server rifiuta `offset`. `CountDistinctAsync` e i metodi `SelectDistinct` confrontano tutte le colonne, cosa che PostgreSQL rifiuta con quelle `json` e SQL Server con quelle `xml`.
+- PostgreSQL e SQLite non dicono quali colonne di una vista non sono mai NULL, quindi lì ogni proprietà accetta null. Su SQLite una colonna calcolata ha bisogno di un tipo: scrivila con `CAST`. Gli interi di una vista di SQLite sono `long`, anche quando la tabella ha un `INT`.
+- Le viste materializzate di PostgreSQL sono comprese. Per togliere alcune viste da `*` usa `--exclude-table`. Si possono generare solo le viste dello schema della connessione.
+
+## Oggetti in una colonna JSON
+
+Una colonna con testo JSON è una `string`. Con `--json-column` è un oggetto di un tuo tipo, scritto con il suo namespace:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --singularize --json-column users.address=Shop.Models.Address
+```
+
+```csharp
+// cambia la città dell'indirizzo, che è una colonna JSON di users
+public sealed class AddressBook(CrudderFactory crudders)
+{
+    public async Task MoveAsync(int userId, string city)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        User? user = await users.SelectByPrimaryKeyAsync(userId);
+        if (user?.Address == null)
+        {
+            return;
+        }
+        user.Address.City = city;
+        user.Address = user.Address;   // una modifica dentro l'oggetto non viene vista: assegnalo di nuovo
+        await users.UpdateAsync(user);
+    }
+}
+```
+
+- Si può leggere così ogni colonna che contiene testo, anche `json`, `jsonb` e `nvarchar(max)`, ma non una di una chiave. Funzionano i tipi generici: `--json-column "users.tags=System.Collections.Generic.List<string>"`.
+- La proprietà accetta sempre null, anche su una colonna `NOT NULL`, dove è il database a rifiutarlo.
+- I nomi vengono scritti in camelCase e letti senza distinguere le maiuscole. Si cambia per tutta l'applicazione con `JsonColumn.Options`, una volta all'avvio; con Native AOT dagli il contesto generato per i tuoi tipi.
+- Non confrontare la colonna con un oggetto: PostgreSQL lo rifiuta su `json`, e MySQL non trova nulla. Per guardare dentro il JSON scrivi la funzione del tuo database con `SqlExpression.Func` o testo SQL.

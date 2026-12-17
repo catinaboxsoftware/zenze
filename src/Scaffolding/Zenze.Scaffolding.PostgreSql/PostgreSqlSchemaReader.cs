@@ -10,7 +10,7 @@ namespace Zenze.Scaffolding.PostgreSql;
 
 /// <summary>
 /// Reads the schema of a PostgreSQL database from the system catalog, for the current schema of the session (the first of the search_path, usually <c>public</c>):
-/// the tables (also partitioned, not the views) with their comments, columns, primary keys and foreign keys including references to other schemas.
+/// the tables (also partitioned) and the views asked for, also materialized, with their comments, columns, primary keys and foreign keys including references to other schemas.
 /// Identity and serial columns are auto-increment, generated columns are generated, domains take the type of their base type, enumeration types give the values of the column.
 /// The columns whose type refuses a text parameter (enumerations, json, jsonb, xml) or compares it as text (citext, character), and arrays and domains of them, get the type the generated code casts the values to.
 /// The .NET types of the columns come from <see cref="PostgreSqlTypes.GetClrType"/>.
@@ -19,7 +19,8 @@ namespace Zenze.Scaffolding.PostgreSql;
 /// <param name="schemaName">The physical schema to read, or null for the current schema</param>
 /// <param name="tableNames">The physical tables to read, or null for every base table</param>
 /// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
-public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null) : ISchemaReader
+/// <param name="viewNames">The views to read, <c>*</c> for all, or null for none</param>
+public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
     /// The columns holding GUIDs, as <c>[schema.]table.column</c>
@@ -46,14 +47,16 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
         }
         string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND c.relname IN ({string.Join(", ", tableParameters)})";
 
+        string viewFilterQuery = SchemaComposer.GetViewFilter("c.relkind IN ('r', 'p')", "c.relname", viewNames, parameters);
+
         HashSet<string> requestedGuidColumns = new(SchemaComposer.GetGuidColumns(_guidColumns, schema), StringComparer.OrdinalIgnoreCase);
 
-        //leggo le tabelle, anche partizionate, escludendo le viste
-        List<(string Name, string? Comment)> tables = await session.GetRowsAsync
+        //leggo le tabelle, anche partizionate, e le viste richieste
+        List<(string Name, string? Comment, bool IsView)> tables = await session.GetRowsAsync
         (
-            "SELECT c.relname, obj_description(c.oid, 'pg_class') FROM pg_class AS c INNER JOIN pg_namespace AS n ON n.oid = c.relnamespace "
-                + "WHERE n.nspname = @schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition" + tableFilterQuery + " ORDER BY c.relname",
-            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1)),
+            "SELECT c.relname, obj_description(c.oid, 'pg_class'), c.relkind IN ('v', 'm') FROM pg_class AS c INNER JOIN pg_namespace AS n ON n.oid = c.relnamespace "
+                + "WHERE n.nspname = @schema AND c.relkind IN ('r', 'p', 'v', 'm') AND NOT c.relispartition" + viewFilterQuery + tableFilterQuery + " ORDER BY c.relname",
+            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1), reader.GetBoolean(2)),
             parameters,
             cancellationToken
         );
@@ -77,7 +80,7 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
                 + "INNER JOIN pg_type AS t ON t.oid = a.atttypid LEFT JOIN pg_type AS et ON et.oid = t.typelem AND t.typcategory = 'A' "
                 + "INNER JOIN pg_namespace AS tn ON tn.oid = COALESCE(et.typnamespace, t.typnamespace) INNER JOIN resolved AS rs ON rs.oid = COALESCE(et.oid, t.oid) INNER JOIN pg_type AS bt ON bt.oid = rs.base "
                 + "LEFT JOIN pg_attrdef AS d ON d.adrelid = a.attrelid AND d.adnum = a.attnum "
-                + "WHERE n.nspname = @schema AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped" + tableFilterQuery + " ORDER BY c.relname, a.attnum",
+                + "WHERE n.nspname = @schema AND c.relkind IN ('r', 'p', 'v', 'm') AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped" + viewFilterQuery + tableFilterQuery + " ORDER BY c.relname, a.attnum",
             reader =>
             {
                 string table = reader.GetString(0);
@@ -137,6 +140,6 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
 
         //verifico le colonne GUID richieste e compongo le tabelle
         SchemaComposer.CheckGuidColumns(requestedGuidColumns, columns, schema);
-        return SchemaComposer.CreateSchema(schema, tables, columns, primaryKeys, foreignKeys);
+        return SchemaComposer.MarkViews(SchemaComposer.CreateSchema(schema, [.. tables.Select(table => (table.Name, table.Comment))], columns, primaryKeys, foreignKeys), tables.Where(table => table.IsView).Select(table => table.Name));
     }
 }

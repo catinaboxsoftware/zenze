@@ -27,7 +27,7 @@ public static class ScaffoldRunner
     /// <param name="arguments">The arguments of the command</param>
     /// <param name="output">Where the report is written (e.g. the console)</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <returns>The exit code: 0 when the code is written</returns>
+    /// <returns>The exit code: 0 when the code is written or, with <c>--check</c>, when it matches the database; 1 when it does not</returns>
     public static async Task<int> RunAsync(ScaffoldArguments arguments, TextWriter output, CancellationToken cancellationToken = default)
     {
         IReadOnlyList<IReadOnlyList<TableRelation>> customRelations = arguments.CustomRelationsFile == null ? [] : await TableRelationMapping.ReadAsync(arguments.CustomRelationsFile, cancellationToken);
@@ -36,10 +36,10 @@ public static class ScaffoldRunner
         SchemaExclusions exclusions = new(arguments.ExcludedTables ?? [], arguments.ExcludedColumns ?? []);
         ISchemaReader reader = arguments.Provider switch
         {
-            "postgresql" => new PostgreSqlSchemaReader(arguments.GuidColumns, exclusions: exclusions),
-            "sqlite" => new SqliteSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions),
-            "sqlserver" => new SqlServerSchemaReader(arguments.GuidColumns, exclusions: exclusions),
-            _ => new MySqlSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions: exclusions)
+            "postgresql" => new PostgreSqlSchemaReader(arguments.GuidColumns, exclusions: exclusions, viewNames: arguments.Views),
+            "sqlite" => new SqliteSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions, arguments.Views),
+            "sqlserver" => new SqlServerSchemaReader(arguments.GuidColumns, exclusions: exclusions, viewNames: arguments.Views),
+            _ => new MySqlSchemaReader(arguments.GuidColumns, arguments.GuidPolicy, exclusions: exclusions, viewNames: arguments.Views)
         };
         await using DbDataSource dataSource = source;
         await using QuerySession session = new(dataSource, dialect);
@@ -49,7 +49,18 @@ public static class ScaffoldRunner
         IReadOnlyList<string> excludedTables = arguments.ExcludedTables ?? [];
         string[] unknownTables = [.. excludedTables.Where(excluded => schema.Tables.All(table => table.Name != excluded))];
         if (unknownTables.Length > 0) throw new InvalidOperationException($"The tables to exclude {string.Join(", ", unknownTables)} are not in the database {schema.Name}");
+        string[] unknownViews = [.. (arguments.Views ?? []).Where(view => view != SchemaComposer.ALL_VIEWS && !schema.Tables.Any(table => table.IsView && table.Name == view))];
+        if (unknownViews.Length > 0)
+        {
+            throw new InvalidOperationException($"The views {string.Join(", ", unknownViews)} are not in the database {schema.Name}");
+        }
         schema = schema with { Tables = [.. schema.Tables.Where(table => !excludedTables.Contains(table.Name))] };
+
+        //rifiuto una vista senza colonne, che il database non riesce più a leggere, invece di generare una classe vuota
+        if (schema.Tables.FirstOrDefault(table => table.IsView && table.Columns.Count == 0) is { } brokenView)
+        {
+            throw new InvalidOperationException($"The database gives no columns for the view {brokenView.Name}, probably because a table it reads no longer exists: fix the view, or leave it out with --exclude-table {brokenView.Name}");
+        }
 
         //raccolgo i modelli delle tabelle esterne effettivamente usate dalle chiavi e dai percorsi dichiarati
         Dictionary<string, DatabaseSchema> catalogs = new() { [schema.Name] = schema };
@@ -129,15 +140,27 @@ public static class ScaffoldRunner
                 throw new InvalidOperationException($"The GUID column {guid} does not belong to a generated model");
             }
         }
-        schema = schema with { Tables = models.Values.ToArray() };
+        schema = JsonColumns.Mark(ConcurrencyColumns.Mark(schema with { Tables = models.Values.ToArray() }, arguments.ConcurrencyColumns ?? []), arguments.JsonColumns ?? new Dictionary<string, string>());
 
         //genero e scrivo il codice
         ScaffoldingOptions options = new(arguments.Namespace, arguments.Singularize, arguments.EntitySuffix, arguments.EntityNames, arguments.EntitySuffixPolicy, arguments.Mode, customRelations, arguments.SchemaAliases);
         IReadOnlyList<GeneratedFile> files = new CodeGenerator(options).CreateFiles(schema);
+        if (arguments.IsCheck)
+        {
+            //confronto il codice con quello appena generato, senza scrivere nulla
+            (IReadOnlyList<string> outdated, IReadOnlyList<string> obsolete) = await GeneratedFileWriter.CompareAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
+            foreach (string change in outdated.Select(path => $"  to write {path}").Concat(obsolete.Select(path => $"  to delete {path}")))
+            {
+                await output.WriteLineAsync(change);
+            }
+            bool isUpToDate = outdated.Count == 0 && obsolete.Count == 0;
+            await output.WriteLineAsync(isUpToDate ? $"The code in {Path.GetFullPath(arguments.OutputDirectory)} matches the database {schema.Name}" : $"The code in {Path.GetFullPath(arguments.OutputDirectory)} does not match the database {schema.Name}: run the same command without --check");
+            return isUpToDate ? 0 : 1;
+        }
         (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.WriteAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
 
         //riporto i nomi scelti per le tabelle, da controllare alla prima generazione, e i file scritti e cancellati
-        await output.WriteLineAsync($"Database {schema.Name}: {schema.Tables.Count} tables");
+        await output.WriteLineAsync($"Database {schema.Name}: {schema.Tables.Count(table => !table.IsView)} tables" + (schema.Tables.Any(table => table.IsView) ? $" and {schema.Tables.Count(table => table.IsView)} views" : ""));
         foreach (TableSchema table in schema.Tables)
         {
             TableNames names = new(table, options, schema.Name);
@@ -150,7 +173,7 @@ public static class ScaffoldRunner
         }
 
         //in modalità query non tocco entità e crudder di una generazione precedente per l'ORM, ma li segnalo: senza Zenze.Orm non compilano
-        string[] ormFolders = [.. new[] { "Entities", "Crudders" }.Where(folder => Directory.Exists(Path.Combine(arguments.OutputDirectory, folder)))];
+        string[] ormFolders = [.. new[] { "Entities", "Crudders", "Readers" }.Where(folder => Directory.Exists(Path.Combine(arguments.OutputDirectory, folder)))];
         if (arguments.Mode == ScaffoldMode.Query && ormFolders.Length > 0) await output.WriteLineAsync($"The {(ormFolders.Length == 1 ? "folder" : "folders")} {string.Join(" and ", ormFolders)} of a previous ORM generation {(ormFolders.Length == 1 ? "was" : "were")} left as {(ormFolders.Length == 1 ? "it is" : "they are")}: delete {(ormFolders.Length == 1 ? "it" : "them")} if the ORM is no longer used");
         return 0;
     }

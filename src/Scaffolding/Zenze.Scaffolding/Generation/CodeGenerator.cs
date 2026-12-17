@@ -12,7 +12,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.Generation;
 
 /// <summary>
-/// Generates the code of the tables of a database schema: for each table the entity, the enumerations of its ENUM columns, the table map and the crudder;
+/// Generates the code of the tables of a database schema: for each table the entity, the enumerations of its ENUM columns, the table map and the crudder, and for each view the class of its rows, the map and the reader;
 /// in <see cref="ScaffoldMode.Query"/> only the table map and the enumerations.
 /// Common structure comes from complete, compiled C# templates; the SchemaMembers region is replaced with members derived from the database schema.
 /// Compilation tests validate the completed source, independently of the concrete fixtures used to test the ORM.
@@ -39,7 +39,7 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
         if (options.Namespace.Split('.').Contains("System")) throw new ArgumentException($"The namespace {options.Namespace} has a System segment, which hides the .NET types written by the generated code", nameof(schema));
 
         //rifiuto le tabelle senza chiave primaria, che Zenze richiede su ogni tabella: il crudder legge e scrive le righe per chiave
-        string[] tablesWithoutKey = [.. schema.Tables.Where(table => table.PrimaryKey.Count == 0).Select(table => table.Name)];
+        string[] tablesWithoutKey = [.. schema.Tables.Where(table => table.PrimaryKey.Count == 0 && !table.IsView).Select(table => table.Name)];
         if (tablesWithoutKey.Length > 0) throw new InvalidOperationException($"The tables {string.Join(", ", tablesWithoutKey)} have no primary key, which Zenze needs on every table: add one, or leave the table out");
         string entityTemplate = GetTemplate("Template.cs");
         string enumsTemplate = GetTemplate("TemplateEnums.cs");
@@ -48,6 +48,7 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
         string entitiesNamespace = options.Namespace + ".Entities";
         string tableMapsNamespace = options.Namespace + ".TableMaps";
         string cruddersNamespace = options.Namespace + ".Crudders";
+        string readersNamespace = options.Namespace + ".Readers";
         string enumsNamespace = options.Namespace + ".Enums";
         bool isOrm = options.Mode == ScaffoldMode.Orm;
 
@@ -70,23 +71,29 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
             string tableLiteral = SymbolDisplay.FormatLiteral(table.Name, true);
             string tableText = SecurityElement.Escape(table.Name);
 
+            //il crudder confronta una sola colonna di concorrenza
+            if (table.Columns.Count(column => column.IsConcurrencyToken) > 1)
+            {
+                throw new InvalidOperationException($"The table {table.Name} has more than one concurrency column: {string.Join(", ", table.Columns.Where(column => column.IsConcurrencyToken).Select(column => column.Name))}. Choose one");
+            }
+
             //preparo per ogni colonna la proprietà, il suo tipo, come leggerla dal lettore e come scriverne il valore nel database
             var columns = table.Columns.Select((column, index) =>
             {
                 string property = names.Properties[column.Name];
                 bool isEnum = column.EnumValues.Count > 0;
-                string valueType = isEnum ? $"{names.Enums}.{property}" : CSharpTypes.GetName(column.ClrType);
+                string valueType = column.JsonType ?? (isEnum ? $"{names.Enums}.{property}" : CSharpTypes.GetName(column.ClrType));
                 string ordinal = CodeNames.GetCamelCase(property + "Ordinal");
                 bool isTextGuid = column.IsTextGuid && column.ClrType == typeof(Guid);
-                string read = isEnum ? $"{names.Enums}.Get{property}(row.GetString({ordinal}))" : isTextGuid ? $"GetTextGuid(row, {ordinal})" : column.IsTextGuid ? $"GetGuidText(row, {ordinal})" : $"row.{CSharpTypes.GetReaderMethod(column.ClrType)}({ordinal})";
+                string read = column.JsonType != null ? $"JsonColumn.GetValue<{column.JsonType}?>(row.GetString({ordinal}))" : isEnum ? $"{names.Enums}.Get{property}(row.GetString({ordinal}))" : isTextGuid ? $"GetTextGuid(row, {ordinal})" : column.IsTextGuid ? $"GetGuidText(row, {ordinal})" : $"row.{CSharpTypes.GetReaderMethod(column.ClrType)}({ordinal})";
                 //converto il valore nel crudder con la colonna della mappa, che sa come lo scrive il database: testo dell'enumerazione, GUID come testo, cast
-                bool hasConversion = isEnum || isTextGuid || column.DbTypeName != null;
+                bool hasConversion = column.JsonType != null || isEnum || isTextGuid || column.DbTypeName != null;
                 string dbValue = hasConversion ? $"Table.{property}.GetDbValue(entity.{property})" : $"entity.{property}";
                 string doc = (column.Comment != null ? SecurityElement.Escape(column.Comment) : $"The <c>{SecurityElement.Escape(column.Name)}</c> column").ReplaceLineEndings("\n").Replace("\n", "\n    /// ");
                 string parameter = CodeNames.GetCamelCase(property == "CancellationToken" ? property + "Value" : property);
                 //preparo la conversione della colonna verso il valore del database, che il crudder chiama con GetDbValue: testo dell'enumerazione, GUID come testo, cast
                 string mapValue = column.IsNullable ? "value.GetValueOrDefault()" : "value";
-                string toDbValue = isEnum ? (column.IsNullable ? $", value => {names.Enums}.GetDbValue({mapValue})" : $", {names.Enums}.GetDbValue") : isTextGuid ? $", value => {mapValue}.ToString()" : "";
+                string toDbValue = column.JsonType != null ? ", JsonColumn.GetDbValue" : isEnum ? (column.IsNullable ? $", value => {names.Enums}.GetDbValue({mapValue})" : $", {names.Enums}.GetDbValue") : isTextGuid ? $", value => {mapValue}.ToString()" : "";
                 string? typeOwner = string.IsNullOrEmpty(column.DbTypeOwnerSchema) ? column.DbTypeOwnerSchema : SchemaAliasMapping.GetGeneratedName(column.DbTypeOwnerSchema, options.SchemaAliases);
                 string ownerLiteral = typeOwner == null ? "" : SymbolDisplay.FormatLiteral(typeOwner, true);
                 string mapOwner = typeOwner == null ? "" : typeOwner.Length == 0 ? ", \"\"" : $", typeSchemas == null ? {ownerLiteral} : typeSchemas[{ownerLiteral}]";
@@ -96,15 +103,29 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
                     + (column.IsGenerated ? ", isGenerated: true" : "")
                     + (column.IsAutoIncrement ? ", isAutoIncrement: true" : "")
                     + (column.IsSetOnInsert || column.IsNullable ? ", isSetOnInsert: true" : "")
-                    + (column.IsUpdatedOnUpdate ? ", isUpdatedOnUpdate: true" : "");
-                return (Column: column, IsTextGuid: isTextGuid, HasConversion: hasConversion, Index: index, Property: property, IsEnum: isEnum, ValueType: valueType, Type: column.IsNullable ? valueType + "?" : valueType, Ordinal: ordinal, Parameter: parameter, Read: column.IsNullable ? $"row.IsDBNull({ordinal}) ? null : {read}" : read, DbValue: dbValue, Doc: doc, MapConversion: mapConversion + mapFlags);
+                    + (column.IsUpdatedOnUpdate ? ", isUpdatedOnUpdate: true" : "")
+                    + (column.IsConcurrencyToken ? ", isConcurrencyToken: true" : "");
+                //il testo JSON può essere null anche in una colonna obbligatoria, quindi la proprietà lo accetta sempre
+                bool isNullable = column.IsNullable || column.JsonType != null;
+                return (Column: column, IsNullable: isNullable, IsTextGuid: isTextGuid, HasConversion: hasConversion, Index: index, Property: property, IsEnum: isEnum, ValueType: valueType, Type: isNullable ? valueType + "?" : valueType, Ordinal: ordinal, Parameter: parameter, Read: isNullable ? $"row.IsDBNull({ordinal}) ? null : {read}" : read, DbValue: dbValue, Doc: doc, MapConversion: mapConversion + mapFlags);
             }).ToList();
             var primaryKey = table.PrimaryKey.Select(name => columns.First(column => column.Column.Name == name)).ToList();
             var generatedKey = columns.FirstOrDefault(column => column.Column.IsAutoIncrement);
             bool hasGeneratedKey = columns.Any(column => column.Column.IsAutoIncrement);
             var enumColumns = columns.Where(column => column.IsEnum).ToList();
 
-            if (isOrm)
+            if (isOrm && table.IsView)
+            {
+                //una riga di una vista si legge soltanto: non ha tracciamento né chiave
+                string rowDoc = ($"Row of the view <c>{tableText}</c>" + (table.Comment != null ? ": " + SecurityElement.Escape(table.Comment) : "")).ReplaceLineEndings("\n").Replace("\n", "\n/// ");
+                files.Add(new GeneratedFile($"Entities/Generated/{names.Entity}.g.cs", CreateFile(GetTemplate("TemplateRow.cs"), entitiesNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// {rowDoc}\n/// </summary>\n", new Dictionary<string, string> { ["TemplateRow"] = names.Entity },
+                    [.. columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public {column.Type} {column.Property} {{ get; init; }}" + (column.IsNullable ? "" : column.ValueType == "string" ? " = string.Empty;" : column.ValueType == "byte[]" ? " = [];" : "") + "\n")]), IsUserFile: false));
+                files.Add(new GeneratedFile($"Entities/{names.Entity}.cs", $"namespace {entitiesNamespace};\n\npublic partial class {names.Entity}\n{{\n}}\n", IsUserFile: true));
+                files.Add(new GeneratedFile($"Readers/Generated/{names.Crudder}.g.cs", CreateFile(GetTemplate("TemplateReader.cs"), readersNamespace, hasEnums ? [entitiesNamespace, tableMapsNamespace, enumsNamespace] : [entitiesNamespace, tableMapsNamespace], $"/// <summary>\n/// Reader of the view <c>{tableText}</c>: reads its rows\n/// </summary>\n", new Dictionary<string, string> { ["TemplateRow"] = names.Entity, ["TemplateTableMap"] = names.TableMap, ["TemplateReader"] = names.Crudder },
+                    [$"\n    /// <inheritdoc />\n    protected override Func<DbDataReader, {names.Entity}> CreateRowReader(DbDataReader reader)\n    {{\n" + string.Join("", columns.Select(column => $"        int {column.Ordinal} = reader.GetOrdinal(Table.{column.Property}.Name);\n")) + $"        return row => new {names.Entity} {{ {string.Join(", ", columns.Select(column => $"{column.Property} = {column.Read}"))} }};\n    }}\n"]), IsUserFile: false));
+                files.Add(new GeneratedFile($"Readers/{names.Crudder}.cs", $"namespace {readersNamespace};\n\npublic partial class {names.Crudder}\n{{\n}}\n", IsUserFile: true));
+            }
+            else if (isOrm)
             {
                 //genero soltanto i metadati, le proprietà e la copia tipizzata; il tracker risiede nella base comune
                 string entityDoc = ($"Entity of the table <c>{tableText}</c>" + (table.Comment != null ? ": " + SecurityElement.Escape(table.Comment) : "")).ReplaceLineEndings("\n").Replace("\n", "\n/// ");
@@ -112,7 +133,7 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
                 entityMembers.Add($"\n    /// <summary>\n    /// Maps physical column names to the tracking positions owned by this entity\n    /// </summary>\n    private static readonly Dictionary<string, int> COLUMN_ORDINALS = new(StringComparer.Ordinal)\n    {{\n{string.Join("", columns.Select(column => $"        [{SymbolDisplay.FormatLiteral(column.Column.Name, true)}] = {column.Index},\n"))}    }};\n");
                 entityMembers.Add($"\n    /// <summary>\n    /// Creates the entity with its physical table and entity-owned column metadata\n    /// </summary>\n    public {names.Entity}() : base({tableLiteral}, COLUMN_ORDINALS)\n    {{\n    }}\n");
                 entityMembers.Add($"\n    /// <inheritdoc />\n    public override void CopyTo({names.Entity} entity, bool includePrimaryKey = false)\n    {{\n        if (includePrimaryKey)\n        {{\n{string.Join("", primaryKey.Select(column => $"            entity.{column.Property} = {column.Property};\n"))}        }}\n{string.Join("", columns.Where(column => !table.PrimaryKey.Contains(column.Column.Name)).Select(column => $"        entity.{column.Property} = {column.Property};\n"))}    }}\n");
-                entityMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public {column.Type} {column.Property} " + (column.Column.IsGenerated ? "{ get; internal set; }" : $"{{ get => field; set => SetColumn(ref field, value, {column.Index}); }}") + (column.Column.IsNullable ? "" : column.ValueType == "string" ? " = string.Empty;" : column.ValueType == "byte[]" ? " = [];" : "") + "\n"));
+                entityMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public {column.Type} {column.Property} " + (column.Column.IsGenerated ? column.Column.IsConcurrencyToken ? "{ get; set; }" : "{ get; internal set; }" : $"{{ get => field; set => SetColumn(ref field, value, {column.Index}); }}") + (column.IsNullable ? "" : column.ValueType == "string" ? " = string.Empty;" : column.ValueType == "byte[]" ? " = [];" : "") + "\n"));
                 files.Add(new GeneratedFile($"Entities/Generated/{names.Entity}.g.cs", CreateFile(entityTemplate, entitiesNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// {entityDoc}\n/// </summary>\n", renames, entityMembers), IsUserFile: false));
                 files.Add(new GeneratedFile($"Entities/{names.Entity}.cs", $"namespace {entitiesNamespace};\n\npublic partial class {names.Entity}\n{{\n}}\n", IsUserFile: true));
             }
@@ -146,9 +167,9 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
             mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IEnumerable<IColumnMap> GetColumns() => [{string.Join(", ", columns.Select(column => column.Property))}];\n");
             mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [{string.Join(", ", primaryKey.Select(column => column.Property))}];\n");
             mapMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public ColumnMap<{column.Type}> {column.Property} {{ get; }}\n"));
-            files.Add(new GeneratedFile($"TableMaps/{names.TableMap}.g.cs", CreateFile(tableMapTemplate, tableMapsNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// Map of the table <c>{tableText}</c>, used to write queries\n/// </summary>\n", renames, mapMembers), IsUserFile: false));
+            files.Add(new GeneratedFile($"TableMaps/{names.TableMap}.g.cs", CreateFile(tableMapTemplate, tableMapsNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// Map of the {(table.IsView ? "view" : "table")} <c>{tableText}</c>, used to write queries\n/// </summary>\n", renames, mapMembers), IsUserFile: false));
 
-            if (isOrm)
+            if (isOrm && !table.IsView)
             {
                 //genero la lettura, il getter dei valori e la chiave numerica; la base applica i metadati della mappa
                 IReadOnlyList<string> relatedMethods = RelationMethods.Create(table, schema, options, relationPaths);

@@ -26,6 +26,6 @@ An honest comparison: what each one does best and what Zenze does not do. The pe
 | Speed | baseline | close to plain ADO.NET | reads like Dapper; writes 4–20% slower than Dapper on database servers (they read the row back); up to 50% less time than EF Core tuned on MySQL, MariaDB and SQLite writes; see [Performance](performance.md#performance) |
 | Maturity and ecosystem | very mature, large ecosystem, tools and documentation | very mature, very widespread | young (0.x): the API may still change, small community, documented by this README |
 
-**When Zenze is not the right choice.** You want LINQ, navigation properties or lazy loading (Zenze is a micro ORM: joins are written explicitly); you need Oracle; you rely on in-memory tests; you need optimistic concurrency built in; you want to map JSON columns to objects automatically; you need a library with years of production use behind it.
+**When Zenze is not the right choice.** You want LINQ, navigation properties or lazy loading (Zenze is a micro ORM: joins are written explicitly); you need Oracle; you rely on in-memory tests; you need a library with years of production use behind it.
 
 **When Zenze fits.** You want to write and read the SQL that runs, with names checked by the compiler; your team or your DBA reviews the queries; you work on MySQL, MariaDB, PostgreSQL, SQLite or SQL Server and want their features; you want typed CRUD without a context, with changes written column by column; you need schemas or tenants chosen at runtime.

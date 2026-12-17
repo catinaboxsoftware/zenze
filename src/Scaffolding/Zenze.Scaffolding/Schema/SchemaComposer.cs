@@ -61,6 +61,55 @@ public static class SchemaComposer
     public static string? GetText(DbDataReader reader, int ordinal) => reader.IsDBNull(ordinal) || reader.GetString(ordinal).Length == 0 ? null : reader.GetString(ordinal);
 
     /// <summary>
+    /// The name that asks for every view
+    /// </summary>
+    public const string ALL_VIEWS = "*";
+
+    /// <summary>
+    /// Writes the condition that keeps the tables and the views asked for, adding the names as parameters
+    /// </summary>
+    /// <param name="isTable">The SQL condition true for a table</param>
+    /// <param name="name">The SQL expression of the name</param>
+    /// <param name="viewNames">The views to read, <see cref="ALL_VIEWS"/> for all, or null for none</param>
+    /// <param name="parameters">Receives the parameters</param>
+    /// <returns>The condition, starting with AND</returns>
+    public static string GetViewFilter(string isTable, string name, IReadOnlyList<string>? viewNames, IDictionary<string, object?> parameters)
+    {
+        if (viewNames == null || viewNames.Count == 0)
+        {
+            return $" AND {isTable}";
+        }
+        if (viewNames.Contains(ALL_VIEWS))
+        {
+            return "";
+        }
+        for (int i = 0; i < viewNames.Count; i++)
+        {
+            parameters["@view" + i] = viewNames[i];
+        }
+        return $" AND ({isTable} OR {name} IN ({string.Join(", ", viewNames.Select((_, i) => "@view" + i))}))";
+    }
+
+    /// <summary>
+    /// Marks the views of a schema: their columns are only read, so they lose what matters to a write
+    /// </summary>
+    /// <param name="schema">The schema</param>
+    /// <param name="viewNames">The names that are views</param>
+    /// <returns>The schema with the views marked</returns>
+    public static DatabaseSchema MarkViews(DatabaseSchema schema, IEnumerable<string> viewNames)
+    {
+        HashSet<string> views = [.. viewNames];
+        return schema with
+        {
+            Tables = [.. schema.Tables.Select(table => !views.Contains(table.Name) ? table : table with
+            {
+                IsView = true,
+                Columns = [.. table.Columns.Select(column => column with { IsAutoIncrement = false, IsGenerated = false, IsUpdatedOnUpdate = false, IsSetOnInsert = true, IsConcurrencyToken = false })]
+            })]
+        };
+    }
+
+    /// <summary>
     /// Creates the schema from the rows read from the catalog of the database: each table gets its columns, its primary key and its foreign keys, grouped by constraint
     /// </summary>
     /// <param name="database">The database (or schema) name</param>

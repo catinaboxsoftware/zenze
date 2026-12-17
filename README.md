@@ -160,8 +160,8 @@ public sealed class OrderReports(QuerySession session)
             .OrderBy(o.CreatedAt, SortDirection.Descending)
             .Limit(20);
 
-        // each row is read into the DTO by a function, by column position
-        return await session.GetRowsAsync(query, reader => new OrderRow(reader.GetInt32(0), reader.GetDecimal(1), reader.GetString(2)));
+        // each row is read into the DTO, matching the columns by name
+        return await session.GetRowsAsync<OrderRow>(query);
     }
 }
 ```
@@ -172,10 +172,82 @@ INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id`
 WHERE `o`.`status` = @p0 ORDER BY `o`.`created_at` DESC LIMIT 20
 ```
 
+The columns can move without breaking the reading. For full control, or with Native AOT, write the function that reads each row yourself: `GetRowsAsync(query, reader => new OrderRow(...))` (see [The parts of Zenze](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/parts-of-zenze.md)).
+
+A search with optional filters, where the query depends on the request:
+
+```csharp
+// the filters of a search page, each one optional
+public sealed record OrderFilter(string? Email, decimal? MinTotal, IReadOnlyList<string>? Statuses);
+
+// an order without a customer has a null Customer, because the join is a LEFT JOIN
+public sealed record FoundOrder(int Id, decimal Total, string? Customer);
+
+public sealed class OrderSearch(QuerySession session)
+{
+    public async Task<List<FoundOrder>> SearchAsync(OrderFilter filter, int page)
+    {
+        OrderTableMap o = new("o");
+        UserTableMap u = new("u");
+
+        // the conditions are added only for the filters given
+        PredicateCollection where = new();
+        if (filter.Email != null)
+        {
+            where.AddLike(u.Email, $"%{LikePattern.Escape(filter.Email, '\\')}%", '\\');
+        }
+        if (filter.MinTotal is { } minTotal)
+        {
+            where.AddComparison(o.Total, minTotal, Operator.GreaterThanOrEqual);
+        }
+        if (filter.Statuses != null)
+        {
+            where.AddComparison(o.Status, filter.Statuses, Operator.In);   // an empty list finds no rows, instead of writing an invalid IN ()
+        }
+
+        SelectQuery query = Query
+            .Select(o.Id, o.Total, u.Email.As("customer"))
+            .From(o)
+            .LeftJoin(u, u.Id, o.UserId)
+            .Where(where)   // without conditions no WHERE is written
+            .OrderBy(o.Id)
+            .Limit(50)
+            .Offset(page * 50);
+        return await session.GetRowsAsync<FoundOrder>(query);
+    }
+}
+```
+
+Subqueries, common table expressions, window functions and upserts are in [the query API](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/query-api-select.md).
+
+## How fast it is
+
+Reading and writing on PostgreSQL, with the time and the memory of each operation; in bold the results within 5% of the fastest:
+
+| | Zenze | Dapper | ADO.NET | EF Core tuned | EF Core |
+|---|---|---|---|---|---|
+| One row by key | 52.4 µs · 9.2 KB | **48.7 µs** · 3.5 KB | **47.5 µs** · 2.5 KB | 52.5 µs · 4.8 KB | 74.4 µs · 58.1 KB |
+| 100 rows | **79.2 µs** · 33.5 KB | **77.6 µs** · 35.0 KB | **76.2 µs** · 22.6 KB | 89.0 µs · 43.0 KB | 115 µs · 98.5 KB |
+| 10,000 rows | **2.63 ms** · 2.6 MB | 3.17 ms · 3.2 MB | **2.61 ms** · 2.1 MB | 3.42 ms · 3.9 MB | 3.49 ms · 4.0 MB |
+| Insert | 57.0 µs · 13.4 KB | 54.9 µs · 3.3 KB | **51.2 µs** · 2.7 KB | 58.2 µs · 15.1 KB | 78.5 µs · 65.0 KB |
+| Update | 103 µs · 20.5 KB | **86.3 µs** · 5.2 KB | **84.7 µs** · 4.2 KB | 100 µs · 16.1 KB | 121 µs · 68.8 KB |
+
+Zenze reads about as fast as Dapper and plain ADO.NET, and writes a little slower because it reads the row back, with its key and defaults. *EF Core tuned* uses pooled contexts and compiled queries. One machine and a short run: see [Performance](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/performance.md) for the other databases, the method and how to run it yourself.
+
+---
+
+## Roadmap
+
+- **1.0**: a review of the whole public API, then only use in real applications until it needs no changes.
+- **After 1.0**: Zenze is complete by choice. Fixes, updated packages, new versions of .NET and of the databases; what the community asks for is considered case by case.
+- **Not planned**: LINQ, lazy loading and navigation properties. In Zenze you write the SQL and you can read it.
+
 ---
 
 ## Documentation
 
+- [Changelog](https://github.com/catinaboxsoftware/zenze/blob/main/CHANGELOG.md)
+- [Guide for AI assistants](https://github.com/catinaboxsoftware/zenze/blob/main/llms.txt), also printed by `zenze guide`
 - [The parts of Zenze: Ado, Queries and Orm](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/parts-of-zenze.md)
 - [The parts of the Orm: Entity, TableMap and Crudder](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/parts-of-the-orm.md)
 - [Sessions and transactions](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/sessions-and-transactions.md)

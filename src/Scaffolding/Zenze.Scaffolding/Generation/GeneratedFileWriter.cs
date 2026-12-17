@@ -18,7 +18,7 @@ public static class GeneratedFileWriter
     /// <summary>
     /// The folders that contain only generated files (<c>.g.cs</c>) in the ORM mode, relative to the output directory
     /// </summary>
-    private static readonly string[] ORM_FOLDERS = ["Entities/Generated", "Enums", "TableMaps", "Crudders/Generated"];
+    private static readonly string[] ORM_FOLDERS = ["Entities/Generated", "Enums", "TableMaps", "Crudders/Generated", "Readers/Generated"];
 
     /// <summary>
     /// The folders that contain only generated files in the query mode: the folders of the entities and the crudders are left as they are
@@ -47,21 +47,51 @@ public static class GeneratedFileWriter
         }
 
         //cancello i file generati che questa generazione non produce più, come quelli di una tabella eliminata, ma non tutti quando non ne produce nessuno (per esempio un database sbagliato)
-        if (files.Count == 0) return (written, []);
-        HashSet<string> generated = new(files.Select(file => file.RelativePath), StringComparer.OrdinalIgnoreCase);
-        List<string> deleted = [];
-        foreach (string folder in mode == ScaffoldMode.Orm ? ORM_FOLDERS : QUERY_FOLDERS)
+        List<string> deleted = files.Count == 0 ? [] : [.. GetObsoleteFiles(directory, files, mode)];
+        foreach (string relativePath in deleted)
         {
-            string folderPath = Path.Combine(directory, folder.Replace('/', Path.DirectorySeparatorChar));
-            if (!Directory.Exists(folderPath)) continue;
-            foreach (string path in Directory.GetFiles(folderPath, "*.g.cs"))
-            {
-                string relativePath = Path.GetRelativePath(directory, path).Replace(Path.DirectorySeparatorChar, '/');
-                if (generated.Contains(relativePath)) continue;
-                File.Delete(path);
-                deleted.Add(relativePath);
-            }
+            File.Delete(Path.Combine(directory, relativePath.Replace('/', Path.DirectorySeparatorChar)));
         }
         return (written, deleted);
+    }
+
+    /// <summary>
+    /// Compares the files of a directory with the ones just generated, without writing: the parts written by hand do not count, nor do the line endings, which Git can change
+    /// </summary>
+    /// <param name="directory">The output directory</param>
+    /// <param name="files">The files, with paths relative to the directory</param>
+    /// <param name="mode">The mode the files were generated with, which says the folders whose old generated files count</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <returns>The paths of the files to write, missing or different, and of the ones to delete, relative to the directory; both empty when the code is up to date</returns>
+    public static async Task<(IReadOnlyList<string> Outdated, IReadOnlyList<string> Obsolete)> CompareAsync(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode = ScaffoldMode.Orm, CancellationToken cancellationToken = default)
+    {
+        List<string> outdated = [];
+        foreach (GeneratedFile file in files.Where(file => !file.IsUserFile))
+        {
+            string path = Path.Combine(directory, file.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path) || (await File.ReadAllTextAsync(path, cancellationToken)).ReplaceLineEndings("\n") != file.Content.ReplaceLineEndings("\n"))
+            {
+                outdated.Add(file.RelativePath);
+            }
+        }
+        return (outdated, GetObsoleteFiles(directory, files, mode));
+    }
+
+    /// <summary>
+    /// Gets the generated files of a directory that a generation no longer produces, such as the ones of a table that no longer exists
+    /// </summary>
+    /// <param name="directory">The output directory</param>
+    /// <param name="files">The files of the generation</param>
+    /// <param name="mode">The mode of the generation</param>
+    /// <returns>The paths, relative to the directory</returns>
+    private static IReadOnlyList<string> GetObsoleteFiles(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode)
+    {
+        HashSet<string> generated = new(files.Select(file => file.RelativePath), StringComparer.OrdinalIgnoreCase);
+        return [.. (mode == ScaffoldMode.Orm ? ORM_FOLDERS : QUERY_FOLDERS)
+            .Select(folder => Path.Combine(directory, folder.Replace('/', Path.DirectorySeparatorChar)))
+            .Where(Directory.Exists)
+            .SelectMany(folder => Directory.GetFiles(folder, "*.g.cs"))
+            .Select(path => Path.GetRelativePath(directory, path).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(path => !generated.Contains(path))];
     }
 }

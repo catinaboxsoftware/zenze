@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// A table of the database
+/// A table or a view of the database
 /// </summary>
 /// <param name="Name">The table name</param>
 /// <param name="Comment">The table comment, or null if empty</param>
@@ -12,4 +12,5 @@ namespace Zenze.Scaffolding.Schema;
 /// <param name="ForeignKeys">The foreign keys of the table, ordered by name</param>
 /// <param name="Schema">The owning schema of an additional model, or null for the root database schema</param>
 /// <param name="HasTriggers">Whether the table has triggers, read on the databases where they change how the rows are read back and counted (SQL Server)</param>
-public sealed record TableSchema(string Name, string? Comment, IReadOnlyList<ColumnSchema> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKeySchema> ForeignKeys, string? Schema = null, bool HasTriggers = false);
+/// <param name="IsView">Whether it is a view, which has no primary key and is only read</param>
+public sealed record TableSchema(string Name, string? Comment, IReadOnlyList<ColumnSchema> Columns, IReadOnlyList<string> PrimaryKey, IReadOnlyList<ForeignKeySchema> ForeignKeys, string? Schema = null, bool HasTriggers = false, bool IsView = false);

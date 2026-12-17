@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Queries;
@@ -8,7 +9,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.MySql;
 
 /// <summary>
-/// Reads the schema of a MySQL database from information_schema: the base tables (not the views) with their comments, columns, primary keys
+/// Reads the schema of a MySQL database from information_schema: the base tables and the views asked for, with their comments, columns, primary keys
 /// and foreign keys, including references to other databases.
 /// The .NET types of the columns come from <see cref="MySqlTypes.GetClrType"/>.
 /// </summary>
@@ -17,7 +18,8 @@ namespace Zenze.Scaffolding.MySql;
 /// <param name="schemaName">The physical schema to read, or null for the current database</param>
 /// <param name="tableNames">The physical tables to read, or null for every base table</param>
 /// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
-public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null) : ISchemaReader
+/// <param name="viewNames">The views to read, <c>*</c> for all, or null for none</param>
+public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
     /// The columns holding GUIDs, as <c>[schema.]table.column</c>
@@ -43,23 +45,25 @@ public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, G
         }
         string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND TABLE_NAME IN ({string.Join(", ", tableParameters)})";
 
+        string viewFilterQuery = SchemaComposer.GetViewFilter("t.TABLE_TYPE = 'BASE TABLE'", "t.TABLE_NAME", viewNames, parameters);
+
         HashSet<string> requestedGuidColumns = new(SchemaComposer.GetGuidColumns(_guidColumns, database), StringComparer.OrdinalIgnoreCase);
 
-        //leggo le tabelle, escludendo le viste
-        List<(string Name, string? Comment)> tables = await session.GetRowsAsync
+        //leggo le tabelle e le viste richieste
+        List<(string Name, string? Comment, bool IsView)> tables = await session.GetRowsAsync
         (
-            "SELECT TABLE_NAME, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = @schema AND TABLE_TYPE = 'BASE TABLE'" + tableFilterQuery + " ORDER BY TABLE_NAME",
-            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1)),
+            "SELECT t.TABLE_NAME, t.TABLE_COMMENT, t.TABLE_TYPE FROM information_schema.TABLES AS t WHERE t.TABLE_SCHEMA = @schema AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW')" + viewFilterQuery + tableFilterQuery.Replace("TABLE_NAME", "t.TABLE_NAME") + " ORDER BY t.TABLE_NAME",
+            reader => (reader.GetString(0), reader.GetString(2) == "VIEW" ? null : SchemaComposer.GetText(reader, 1), reader.GetString(2) == "VIEW"),
             parameters,
             cancellationToken
         );
 
-        //leggo le colonne delle sole tabelle, perché il tipo di una colonna di una vista non deve fermare la lettura
+        //leggo le colonne delle sole tabelle e delle viste richieste, perché il tipo di una colonna di un'altra vista non deve fermare la lettura
         List<(string Table, ColumnSchema Column)> columns = await session.GetRowsAsync
         (
             "SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.COLUMN_TYPE, c.IS_NULLABLE, c.EXTRA, c.COLUMN_COMMENT, c.COLUMN_DEFAULT FROM information_schema.COLUMNS AS c "
-                + "INNER JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE' "
-                + "WHERE c.TABLE_SCHEMA = @schema" + tableFilterQuery.Replace("TABLE_NAME", "c.TABLE_NAME") + " ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
+                + "INNER JOIN information_schema.TABLES AS t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW') "
+                + "WHERE c.TABLE_SCHEMA = @schema" + viewFilterQuery + tableFilterQuery.Replace("TABLE_NAME", "c.TABLE_NAME") + " ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
             reader =>
             {
                 string table = reader.GetString(0);
@@ -97,6 +101,6 @@ public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, G
 
         //verifico le colonne GUID richieste e compongo le tabelle
         SchemaComposer.CheckGuidColumns(requestedGuidColumns, columns, database);
-        return SchemaComposer.CreateSchema(database, tables, columns, primaryKeys, foreignKeys);
+        return SchemaComposer.MarkViews(SchemaComposer.CreateSchema(database, [.. tables.Select(table => (table.Name, table.Comment))], columns, primaryKeys, foreignKeys), tables.Where(table => table.IsView).Select(table => table.Name));
     }
 }

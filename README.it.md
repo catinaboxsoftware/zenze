@@ -160,8 +160,8 @@ public sealed class OrderReports(QuerySession session)
             .OrderBy(o.CreatedAt, SortDirection.Descending)
             .Limit(20);
 
-        // ogni riga viene letta nel DTO da una funzione, per posizione della colonna
-        return await session.GetRowsAsync(query, reader => new OrderRow(reader.GetInt32(0), reader.GetDecimal(1), reader.GetString(2)));
+        // ogni riga viene letta nel DTO, abbinando le colonne per nome
+        return await session.GetRowsAsync<OrderRow>(query);
     }
 }
 ```
@@ -172,10 +172,82 @@ INNER JOIN `users` AS `u` ON `u`.`id` = `o`.`user_id`
 WHERE `o`.`status` = @p0 ORDER BY `o`.`created_at` DESC LIMIT 20
 ```
 
+Le colonne possono cambiare posto senza rompere la lettura. Per il controllo completo, o con Native AOT, scrivi tu la funzione che legge ogni riga: `GetRowsAsync(query, reader => new OrderRow(...))` (vedi [Le parti di Zenze](docs/it/parts-of-zenze.md)).
+
+Una ricerca con filtri facoltativi, dove la query dipende dalla richiesta:
+
+```csharp
+// i filtri di una pagina di ricerca, tutti facoltativi
+public sealed record OrderFilter(string? Email, decimal? MinTotal, IReadOnlyList<string>? Statuses);
+
+// un ordine senza cliente ha Customer null, perché la join è una LEFT JOIN
+public sealed record FoundOrder(int Id, decimal Total, string? Customer);
+
+public sealed class OrderSearch(QuerySession session)
+{
+    public async Task<List<FoundOrder>> SearchAsync(OrderFilter filter, int page)
+    {
+        OrderTableMap o = new("o");
+        UserTableMap u = new("u");
+
+        // le condizioni si aggiungono solo per i filtri indicati
+        PredicateCollection where = new();
+        if (filter.Email != null)
+        {
+            where.AddLike(u.Email, $"%{LikePattern.Escape(filter.Email, '\\')}%", '\\');
+        }
+        if (filter.MinTotal is { } minTotal)
+        {
+            where.AddComparison(o.Total, minTotal, Operator.GreaterThanOrEqual);
+        }
+        if (filter.Statuses != null)
+        {
+            where.AddComparison(o.Status, filter.Statuses, Operator.In);   // una lista vuota non trova righe, invece di scrivere un IN () non valido
+        }
+
+        SelectQuery query = Query
+            .Select(o.Id, o.Total, u.Email.As("customer"))
+            .From(o)
+            .LeftJoin(u, u.Id, o.UserId)
+            .Where(where)   // senza condizioni non viene scritto nessun WHERE
+            .OrderBy(o.Id)
+            .Limit(50)
+            .Offset(page * 50);
+        return await session.GetRowsAsync<FoundOrder>(query);
+    }
+}
+```
+
+Subquery, common table expression, window function e upsert sono nell'[API delle query](docs/it/query-api-select.md).
+
+## Quanto è veloce
+
+Letture e scritture su PostgreSQL, con il tempo e la memoria di ogni operazione; in grassetto i risultati entro il 5% del più veloce:
+
+| | Zenze | Dapper | ADO.NET | EF Core tuned | EF Core |
+|---|---|---|---|---|---|
+| Una riga per chiave | 52,4 µs · 9,2 KB | **48,7 µs** · 3,5 KB | **47,5 µs** · 2,5 KB | 52,5 µs · 4,8 KB | 74,4 µs · 58,1 KB |
+| 100 righe | **79,2 µs** · 33,5 KB | **77,6 µs** · 35,0 KB | **76,2 µs** · 22,6 KB | 89,0 µs · 43,0 KB | 115 µs · 98,5 KB |
+| 10.000 righe | **2,63 ms** · 2,6 MB | 3,17 ms · 3,2 MB | **2,61 ms** · 2,1 MB | 3,42 ms · 3,9 MB | 3,49 ms · 4,0 MB |
+| Insert | 57,0 µs · 13,4 KB | 54,9 µs · 3,3 KB | **51,2 µs** · 2,7 KB | 58,2 µs · 15,1 KB | 78,5 µs · 65,0 KB |
+| Update | 103 µs · 20,5 KB | **86,3 µs** · 5,2 KB | **84,7 µs** · 4,2 KB | 100 µs · 16,1 KB | 121 µs · 68,8 KB |
+
+Zenze legge più o meno alla velocità di Dapper e di ADO.NET puro, e scrive un po' più lentamente perché rilegge la riga, con la sua chiave e i suoi default. *EF Core tuned* usa contesti riutilizzati e query precompilate. Una sola macchina e un'esecuzione breve: vedi [Prestazioni](docs/it/performance.md) per gli altri database, il metodo e come eseguirlo da te.
+
+---
+
+## Roadmap
+
+- **1.0**: revisione di tutta l'API pubblica, poi solo uso in applicazioni vere finché non servono più modifiche.
+- **Dopo la 1.0**: Zenze è completo per scelta. Correzioni, pacchetti aggiornati, nuove versioni di .NET e dei database; le richieste della community si valutano caso per caso.
+- **Non previsti**: LINQ, lazy loading e navigation property. In Zenze l'SQL si scrive e si legge.
+
 ---
 
 ## Documentazione
 
+- [Changelog](CHANGELOG.md) (in inglese)
+- [Guida per gli assistenti AI](llms.txt) (in inglese), stampata anche da `zenze guide`
 - [Le parti di Zenze: Ado, Queries e Orm](docs/it/parts-of-zenze.md)
 - [Le parti dell'Orm: Entity, TableMap e Crudder](docs/it/parts-of-the-orm.md)
 - [Sessioni e transazioni](docs/it/sessions-and-transactions.md)

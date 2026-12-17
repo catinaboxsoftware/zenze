@@ -20,7 +20,8 @@ namespace Zenze.Queries.Mapping;
 /// <param name="isAutoIncrement">Whether the database generates an incremental number on insert</param>
 /// <param name="isSetOnInsert">Whether the database can assign a default value on insert</param>
 /// <param name="isUpdatedOnUpdate">Whether the database can assign a value on update</param>
-public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, object?>? toDbValue = null, string? dbTypeName = null, string? dbTypeOwnerSchema = null, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false) : IColumnMap, ITypedExpression<T>
+/// <param name="isConcurrencyToken">Whether the crudders use the column to refuse the update and the delete of a row changed after it was read</param>
+public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, object?>? toDbValue = null, string? dbTypeName = null, string? dbTypeOwnerSchema = null, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false, bool isConcurrencyToken = false) : IColumnMap, ITypedExpression<T>
 {
     /// <inheritdoc />
     public ITableMap OwningTable { get; } = owningTable;
@@ -42,6 +43,9 @@ public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, obj
 
     /// <inheritdoc />
     public bool IsUpdatedOnUpdate { get; } = isUpdatedOnUpdate || isGenerated;
+
+    /// <inheritdoc />
+    public bool IsConcurrencyToken { get; } = isConcurrencyToken;
 
 
     /// <inheritdoc />

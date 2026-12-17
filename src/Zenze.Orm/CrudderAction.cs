@@ -18,5 +18,10 @@ public enum CrudderAction
     /// <summary>
     /// The row was deleted
     /// </summary>
-    Delete
+    Delete,
+
+    /// <summary>
+    /// The row was inserted or updated by an upsert: the databases do not all say which of the two
+    /// </summary>
+    Upsert
 }

@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Threading.Tasks;
 using Xunit;
 using Zenze.Cli;
 using Zenze.Scaffolding.Generation;
@@ -74,5 +76,47 @@ public sealed class ScaffoldArgumentsTests
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--entity-name", "a=1bad"], "Server=env"));
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--exclude-table"], "Server=env"));
         Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--output", "Data", "--namespace", "N", "--exclude-column", "position"], "Server=env"));
+    }
+
+    /// <summary>
+    /// The concurrency columns are read with or without table and schema, the check needs no value, and a name with empty or too many parts is refused.
+    /// </summary>
+    [Fact]
+    public void ReadsTheConcurrencyColumnsAndTheCheck()
+    {
+        string[] required = ["scaffold", "--provider", "sqlite", "--connection", "c", "--output", "o", "--namespace", "N"];
+        ScaffoldArguments arguments = ScaffoldArguments.Parse([.. required, "--concurrency-column", "version", "--check", "--concurrency-column", "s.t.c"], null);
+        Assert.True(arguments.IsCheck);
+        Assert.Equal(new[] { "version", "s.t.c" }, arguments.ConcurrencyColumns);
+        Assert.False(ScaffoldArguments.Parse(required, null).IsCheck);
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse([.. required, "--concurrency-column", "t..c"], null));
+        Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse([.. required, "--concurrency-column", "a.b.c.d"], null));
+    }
+
+    /// <summary>
+    /// The views and the JSON columns are read with their type, also generic, and what is not the name of a type or of a column is refused.
+    /// </summary>
+    [Fact]
+    public void ReadsTheViewsAndTheJsonColumns()
+    {
+        string[] required = ["scaffold", "--provider", "sqlite", "--connection", "c", "--output", "o", "--namespace", "N"];
+        ScaffoldArguments arguments = ScaffoldArguments.Parse([.. required, "--view", "a", "--view", "*", "--json-column", "t.c=System.Collections.Generic.Dictionary<string, Shop.Tag[]>", "--json-column", "s.t.d=Shop.Tag[]"], null);
+        Assert.Equal(new[] { "a", "*" }, arguments.Views);
+        Assert.Equal("System.Collections.Generic.Dictionary<string, Shop.Tag[]>", arguments.JsonColumns?["t.c"]);
+        foreach (string wrong in new[] { "t.c", "c=Shop.Tag", "t.c=", "t.c=Shop.Tag?", "t.c=Shop.Tag>(null); evil(", "t.c=Shop Tag", "t.c=System.Collections.Generic.List<>", "t.c=Shop.Tag//x", "t..c=Shop.Tag" })
+        {
+            Assert.Throws<ArgumentException>(() => ScaffoldArguments.Parse([.. required, "--json-column", wrong], null));
+        }
+    }
+
+    /// <summary>
+    /// The guide command writes the guide for the AI assistants embedded in the tool.
+    /// </summary>
+    [Fact]
+    public async Task WritesTheGuide()
+    {
+        StringWriter output = new();
+        Assert.Equal(0, await GuideCommand.RunAsync(output));
+        Assert.StartsWith("# Zenze", output.ToString());
     }
 }

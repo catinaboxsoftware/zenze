@@ -56,6 +56,11 @@ public sealed class DbSession : IDbSession
     private bool _disposed;
 
     /// <summary>
+    /// Gets or sets whether a loop is reading rows one at a time on the connection, which is busy until it ends
+    /// </summary>
+    internal bool IsStreaming { get; set; }
+
+    /// <summary>
     /// The actions to run after the commit of the current transaction, in order
     /// </summary>
     private readonly List<Func<CancellationToken, Task>> _afterCommitActions = [];
@@ -197,6 +202,7 @@ public sealed class DbSession : IDbSession
     /// <inheritdoc />
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
+        CheckNotStreaming();
         if (_transactionManager != null)
         {
             if (InTransaction) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
@@ -213,6 +219,8 @@ public sealed class DbSession : IDbSession
     /// <inheritdoc />
     public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
     {
+        //lo controllo prima di tutto, perché un commit rifiutato dal driver farebbe dimenticare alla sessione una transazione ancora aperta
+        CheckNotStreaming();
         DbTransaction? transaction = _transactionManager != null ? null : GetOwnedTransaction();
         if (_transactionManager != null && !_ownsManagedTransaction) throw new InvalidOperationException("The transaction belongs to the caller, who commits it");
         Func<CancellationToken, Task>[] afterCommitActions = [.. _afterCommitActions];
@@ -251,6 +259,7 @@ public sealed class DbSession : IDbSession
     /// <inheritdoc />
     public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
     {
+        CheckNotStreaming();
         DbTransaction? transaction = _transactionManager != null ? null : GetOwnedTransaction();
         if (_transactionManager != null && !_ownsManagedTransaction) throw new InvalidOperationException("The transaction belongs to the caller, who rolls it back");
         _afterCommitActions.Clear();
@@ -511,10 +520,12 @@ public sealed class DbSession : IDbSession
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The open connection</returns>
     /// <exception cref="ObjectDisposedException">Thrown when the session has been disposed</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the connection broke during a transaction</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the connection broke during a transaction, or a loop is reading rows one at a time on it</exception>
     private async Task<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        CheckNotStreaming();
         _connection ??= (_dataSource ?? throw new InvalidOperationException("The session has no connection")).CreateConnection();
 
         //chiudo una connessione interrotta prima di riaprirla, perché i provider non riaprono una connessione in stato Broken
@@ -532,6 +543,18 @@ public sealed class DbSession : IDbSession
             if (!_ownsConnection) _openedExternalConnection = true;
         }
         return _connection;
+    }
+
+    /// <summary>
+    /// Refuses to use the connection while a loop is reading rows one at a time on it, on every database, also where the driver would allow it
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when a loop is reading rows</exception>
+    private void CheckNotStreaming()
+    {
+        if (IsStreaming)
+        {
+            throw new InvalidOperationException("The session is reading rows one at a time and its connection is busy until the loop ends: use another session inside the loop, or read the rows in blocks with a limit");
+        }
     }
 
     /// <summary>

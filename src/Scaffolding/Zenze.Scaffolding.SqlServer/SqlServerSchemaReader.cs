@@ -9,7 +9,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.SqlServer;
 
 /// <summary>
-/// Reads the schema of a SQL Server database from the system catalog, for the default schema of the user (usually <c>dbo</c>): the tables (not the views nor the history tables of the temporal ones)
+/// Reads the schema of a SQL Server database from the system catalog, for the default schema of the user (usually <c>dbo</c>): the tables and the views asked for (not the history tables of the temporal ones)
 /// with their descriptions (<c>MS_Description</c>), columns, primary keys, foreign keys including references to other schemas, and whether they have triggers, also through a foreign key that changes another table in cascade.
 /// Identity columns are auto-increment; computed columns, <c>rowversion</c> and the period columns of temporal tables are generated; a column of an alias type takes its system type.
 /// The columns whose parameters need a type other than the one deduced from the value get it from <see cref="SqlServerTypes.GetParameterType"/>
@@ -18,7 +18,8 @@ namespace Zenze.Scaffolding.SqlServer;
 /// <param name="schemaName">The physical schema to read, or null for the default one of the user</param>
 /// <param name="tableNames">The physical tables to read, or null for every table</param>
 /// <param name="exclusions">The tables and the columns left out of the generated code, whose types are not mapped, or null for none</param>
-public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null) : ISchemaReader
+/// <param name="viewNames">The views to read, <c>*</c> for all, or null for none</param>
+public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
     /// The columns holding GUIDs, as <c>[schema.]table.column</c>
@@ -42,8 +43,8 @@ public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = nul
             tableParameters.Add(parameter);
         }
         string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND t.name IN ({string.Join(", ", tableParameters)})";
-        string tablesSourceQuery = "sys.tables AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id ";
-        string tablesConditionQuery = "WHERE s.name = @schema AND t.is_ms_shipped = 0 AND t.temporal_type <> 1" + tableFilterQuery;
+        string tablesSourceQuery = "(SELECT object_id, schema_id, name, is_ms_shipped, 0 AS is_view FROM sys.tables WHERE temporal_type <> 1 UNION ALL SELECT object_id, schema_id, name, is_ms_shipped, 1 FROM sys.views) AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id ";
+        string tablesConditionQuery = "WHERE s.name = @schema AND t.is_ms_shipped = 0" + SchemaComposer.GetViewFilter("t.is_view = 0", "t.name", viewNames, parameters) + tableFilterQuery;
 
         HashSet<string> requestedGuidColumns = new(SchemaComposer.GetGuidColumns(_guidColumns, schema), StringComparer.OrdinalIgnoreCase);
 
@@ -60,11 +61,11 @@ public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = nul
         }
 
         //leggo le tabelle con la descrizione
-        List<(string Name, string? Comment, bool HasTriggers)> tables = await session.GetRowsAsync
+        List<(string Name, string? Comment, bool HasTriggers, bool IsView)> tables = await session.GetRowsAsync
         (
-            "SELECT t.name, CAST(p.value AS nvarchar(max)), t.object_id FROM " + tablesSourceQuery
+            "SELECT t.name, CAST(p.value AS nvarchar(max)), t.object_id, t.is_view FROM " + tablesSourceQuery
                 + "LEFT JOIN sys.extended_properties AS p ON p.class = 1 AND p.major_id = t.object_id AND p.minor_id = 0 AND p.name = 'MS_Description' " + tablesConditionQuery + " ORDER BY t.name",
-            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1), triggeredTables.Contains(reader.GetInt32(2))),
+            reader => (reader.GetString(0), SchemaComposer.GetText(reader, 1), triggeredTables.Contains(reader.GetInt32(2)), reader.GetInt32(3) == 1),
             parameters,
             cancellationToken
         );
@@ -93,7 +94,7 @@ public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = nul
                 string? parameterType = reader.GetBoolean(11) ? null : SqlServerTypes.GetParameterType(typeName);
 
                 //lo schema vuoto dice che il nome del tipo è completo: né un alias né il resolver dei tenant lo cambiano
-                return (table, new ColumnSchema(name, fullType, clrType, isNullable, isIdentity, isGenerated, SchemaComposer.GetText(reader, 10), [], IsUpdatedOnUpdate: isGenerated, DbTypeName: parameterType, DbTypeOwnerSchema: parameterType == null ? null : "", IsSetOnInsert: isNullable || isIdentity || isGenerated || reader.GetBoolean(9)));
+                return (table, new ColumnSchema(name, fullType, clrType, isNullable, isIdentity, isGenerated, SchemaComposer.GetText(reader, 10), [], IsUpdatedOnUpdate: isGenerated, DbTypeName: parameterType, DbTypeOwnerSchema: parameterType == null ? null : "", IsSetOnInsert: isNullable || isIdentity || isGenerated || reader.GetBoolean(9), IsConcurrencyToken: fullType == "rowversion"));
             },
             parameters,
             cancellationToken
@@ -124,6 +125,6 @@ public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = nul
         SchemaComposer.CheckGuidColumns(requestedGuidColumns, columns, schema);
         DatabaseSchema composed = SchemaComposer.CreateSchema(schema, [.. tables.Select(table => (table.Name, table.Comment))], columns, primaryKeys, foreignKeys);
         HashSet<string> tablesWithTriggers = [.. tables.Where(table => table.HasTriggers).Select(table => table.Name)];
-        return composed with { Tables = [.. composed.Tables.Select(table => table with { HasTriggers = tablesWithTriggers.Contains(table.Name) })] };
+        return SchemaComposer.MarkViews(composed with { Tables = [.. composed.Tables.Select(table => table with { HasTriggers = tablesWithTriggers.Contains(table.Name) })] }, tables.Where(table => table.IsView).Select(table => table.Name));
     }
 }

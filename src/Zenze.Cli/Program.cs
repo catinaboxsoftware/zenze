@@ -9,8 +9,19 @@ using Zenze.Migrations;
 //mostro l'uso dei comandi quando è chiesto
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
-    await Console.Out.WriteLineAsync(args.FirstOrDefault() == "migrate" ? MigrateArguments.USAGE : ScaffoldArguments.USAGE + Environment.NewLine + MigrateArguments.USAGE);
+    await Console.Out.WriteLineAsync(args.FirstOrDefault() switch
+    {
+        "migrate" => MigrateArguments.USAGE,
+        "guide" => GuideCommand.USAGE,
+        _ => string.Join(Environment.NewLine + Environment.NewLine, ScaffoldArguments.USAGE, MigrateArguments.USAGE, GuideCommand.USAGE)
+    });
     return args.Length == 0 ? 2 : 0;
+}
+
+//scrivo la guida per gli assistenti AI, che non ha argomenti
+if (args[0] == "guide")
+{
+    return await GuideCommand.RunAsync(Console.Out);
 }
 
 //leggo gli argomenti del comando, mostrando l'uso quando sono sbagliati, poi lo eseguo riportando gli errori del database, dello schema e dei file senza lo stack

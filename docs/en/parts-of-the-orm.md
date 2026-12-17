@@ -34,7 +34,7 @@ public partial class User
 
 - **Change tracking.** Every setter marks its column. An insert writes only the columns you set, so the others take the **default of the database**; an update writes only the changed columns. `MarkAllColumnsChanged()` marks every column (e.g. to insert a copy of an entity read from the database). The crudder identifies tracked columns through their maps; the entity owns the name-to-bit mapping, independently of column order in the crudder or map.
 - **Original values.** After a read or a write, the setter keeps the value before the first change; the hooks receive old and new values.
-- **Generated columns** (`AS (...)`) have an internal setter: only the crudder sets them, with the value read from the database.
+- **Generated columns** (`AS (...)`) have an internal setter: only the crudder sets them, with the value read from the database. A `rowversion` has a public one, to put back the value that came from a form.
 - **ENUM columns** become an enumeration in `UserEnums`, in the `Enums` namespace (e.g. `UserEnums.Status.Active`), with the conversion from and to the text stored in the database.
 - **Types**: `tinyint(1)` is `bool`, unsigned integers are unsigned types (PostgreSQL has none: after a migration an `INT UNSIGNED` column becomes `integer` or `bigint`, and the scaffold of the new database generates `int` or `long`), `date` is `DateOnly`, `uuid` is `Guid`; a MySQL or MariaDB `char(36)` or `binary(16)` is a `Guid` as `--guid-policy` says (by default only when listed with `--guid`).
 
@@ -52,6 +52,7 @@ Column maps also carry the database behavior used by `CrudderBase`:
 | `IsAutoIncrement` | The database assigns an incremental number when the column is omitted on insert. |
 | `IsSetOnInsert` | The database can supply an insert value: a default, implicit NULL, auto-increment or calculated value. |
 | `IsUpdatedOnUpdate` | The database can update the value automatically through a calculation or `ON UPDATE`. |
+| `IsConcurrencyToken` | The column changes at every update: the crudder uses it to refuse the change of a row changed by someone else (see [Rows changed by someone else](#rows-changed-by-someone-else)). |
 
 A column with `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` has `IsGenerated = false`, `IsSetOnInsert = true` and `IsUpdatedOnUpdate = true`; it remains explicitly writable. Calculated columns imply both value-effect flags, and auto-increment implies `IsSetOnInsert`. Default values are read from the database catalog, including PostgreSQL domain defaults. Trigger effects require explicit column metadata in the schema supplied to the generator.
 
@@ -88,6 +89,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `SelectFirstAsync(orderBy, lockMode, lockWait)`, `SelectFirstWhereAsync(where, orderBy, lockMode, lockWait)` | the first row (`LIMIT 1`), in the same order as the reads above, or null |
 | `ExistsAsync()`, `ExistsWhereAsync(where)` | `SELECT` of the key with `LIMIT 1`: whether a row exists, or matches |
 | `SelectDistinctAllAsync`, `SelectDistinctWhereAsync` | the same with `SELECT DISTINCT` |
+| `SelectStreamingAllAsync(limit, offset, orderBy)`, `SelectStreamingWhereAsync(where, limit, offset, orderBy)` | the same reads, one entity at a time with `await foreach` (see [One row at a time](#one-row-at-a-time)) |
 | `SelectQueryAsync(query)` | runs your `SelectQuery` and reads its rows as entities, finding the columns by name |
 | `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT key)` |
 | `InsertAsync(entity)` | `INSERT` of the columns set, then reads back the key, the defaults and the generated columns (with `RETURNING` where available, otherwise `LAST_INSERT_ID()` and a select by key, in a transaction) |
@@ -95,6 +97,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `BulkInsertAsync(entities)` | multi-row `INSERT`s, the fastest, without reading back and without hooks |
 | `BulkInsertUnnestAsync(entities)` (`Zenze.Orm.PostgreSql`) | one `INSERT ... SELECT unnest(...)` with an array for each column, without the limit of 65,535 parameters; no array columns, no read back, no hooks |
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql.Npgsql`) | binary `COPY` of PostgreSQL, faster than `BulkInsertAsync` for thousands of rows; no skipping of refused rows, no read back, no hooks |
+| `UpsertAsync(entity, keyColumns, updateColumns)`, `BulkUpsertAsync(entities, keyColumns, updateColumns)` | inserts, or updates the row with the same key (see [Upsert](#upsert)) |
 | `UpdateAsync(entity)`, `UpdateManyAsync` | `UPDATE` of the changed columns by primary key; nothing runs when nothing changed |
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
 | `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` (`Zenze.Orm.MySql`; `Zenze.Orm.Sqlite` has the update ones) | the same, skipping the rows the database refuses with `UPDATE IGNORE` and `DELETE IGNORE` (MySQL, MariaDB) or `UPDATE OR IGNORE` (SQLite); where the database has no such statement (PostgreSQL, SQL Server, and `DELETE` on SQLite) it refuses it with `NotSupportedException` when the query is built |
@@ -141,3 +144,184 @@ public sealed class UserQueries(CrudderFactory crudders)
 A join towards children returns an entity for each related row: use the `Distinct` methods to read each entity once.
 
 **Hooks.** The crudders run the registered hooks after every write of an entity: see [Hooks](hooks.md#hooks).
+
+## One row at a time
+
+For an export or a report of many rows, `SelectStreamingAllAsync` and `SelectStreamingWhereAsync` read one entity at a time with `await foreach`, without keeping them all in memory:
+
+```csharp
+// writes every paid order to a file, keeping one in memory at a time
+public sealed class OrderExport(CrudderFactory crudders)
+{
+    public async Task WriteAsync(TextWriter writer, CancellationToken cancellationToken)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        await foreach (Order order in orders.SelectStreamingWhereAsync(orders.Table.Status.EqualTo("paid"), cancellationToken: cancellationToken))
+        {
+            await writer.WriteLineAsync($"{order.Id};{order.Total}");
+        }
+    }
+
+    // to change the rows, read them in blocks instead: between one and the next the connection is free
+    public async Task ArchiveAsync(CancellationToken cancellationToken)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        int lastId = 0;
+        while (true)
+        {
+            List<Order> block = await orders.SelectWhereAsync(orders.Table.Id.GreaterThan(lastId), limit: 1000, cancellationToken: cancellationToken);
+            if (block.Count == 0)
+            {
+                return;
+            }
+            foreach (Order order in block)
+            {
+                order.Status = "archived";
+            }
+            await orders.UpdateManyAsync(block, cancellationToken);
+            lastId = block[^1].Id;
+        }
+    }
+}
+```
+
+- The query runs when the loop starts, and runs again at every loop on the same result. A LINQ filter on the result discards rows the database has already sent: put the conditions in the method.
+- **Until the loop ends the session runs nothing else**: another command, a commit or a rollback throws an `InvalidOperationException` on every database (with a session class of yours, the error of the driver). Use another session inside the loop, or the blocks of the example.
+- Leaving the loop early cancels the query. In a transaction it does not, since PostgreSQL would make the transaction unusable: the driver reads the remaining rows, so ask for the ones you need with `limit`.
+- For less than some tens of thousands of rows the list is simpler and frees the connection at once.
+- For your own classes and SQL, the session has `GetRowsStreamingAsync` (see [Rows onto objects](parts-of-zenze.md#rows-onto-objects)).
+
+## Upsert
+
+`UpsertAsync` inserts an entity or, when a row with the same key exists, updates it, in one statement:
+
+```csharp
+// saves a user found by email, which has a unique index: a new one is inserted, an existing one is updated
+public sealed class UserImport(CrudderFactory crudders)
+{
+    public async Task<User> SaveAsync(string email, string name)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        User user = new() { Email = email, Name = name };
+        await users.UpsertAsync(user, [users.Table.Email]);
+        return user;   // with the key and the values of the row in the database
+    }
+
+    // updates only the name of the users that exist already
+    public Task<int> SaveAllAsync(IEnumerable<User> imported)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        return users.BulkUpsertAsync(imported, [users.Table.Email], [users.Table.Name]);
+    }
+}
+```
+
+- Without key columns it uses the primary key; when the database still has to generate it (an auto-increment key at 0, or a key with a default not set on the entity) it is an insert. On MySQL the key that comes from a default is not read back, as with `InsertAsync`. The key columns need a primary key or a unique index on them. MySQL and MariaDB do not use them to find the row: they update the one in conflict on any unique key. When that is another row, MariaDB reads it back on the entity, while on MySQL the entity keeps its own values.
+- The columns set on the entity are written, as by an insert. An entity read from the database has none set: call `MarkAllColumnsChanged()` first.
+- Set every column of a composite key, also the ones with a default: without one of them it is an insert.
+- With other key columns the auto-increment key is left to the database, and an existing row keeps its own.
+- The row is read back and the hooks run with `CrudderAction.Upsert`, since not every database says whether it inserted or updated. `BulkUpsertAsync` does neither, and writes many rows for each statement; do not give it the same key twice: PostgreSQL and SQL Server refuse it within a statement. When the database generated the key, read the rows again before another upsert of the same entities, which do not know it.
+- An identity key of SQL Server, and a `GENERATED ALWAYS AS IDENTITY` one of PostgreSQL, cannot be written, so use the columns of another unique key.
+
+## Rows changed by someone else
+
+Two people open the same order, and both save it: without a check, the second one overwrites the first without knowing. A **concurrency column**, which changes at every update, prevents it. Choose it when you generate the code:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --concurrency-column version
+```
+
+`UpdateAsync` and `DeleteAsync` then look for the row with its key **and** the value of that column on the entity. When they do not find it, because the row was changed or deleted in the meantime, they write nothing and throw a `ConcurrencyException`:
+
+```csharp
+// updates an order, unless someone else changed it after it was read
+public sealed class OrderEditor(CrudderFactory crudders)
+{
+    public async Task<bool> SetStatusAsync(Order order, string status)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+        order.Status = status;
+        try
+        {
+            await orders.UpdateAsync(order);
+            return true;
+        }
+        catch (ConcurrencyException)
+        {
+            await orders.RefreshAsync(order);   // the order as it is now, to show it again
+            return false;
+        }
+    }
+}
+```
+
+| Column | Who changes it |
+|---|---|
+| an integer that does not accept NULL (`version INT NOT NULL DEFAULT 1`) | the crudder, which adds 1 at every update |
+| `rowversion` on SQL Server | the database; used without asking for it |
+| `ON UPDATE CURRENT_TIMESTAMP(6)` on MySQL and MariaDB | the database; without the `(6)` two changes in the same second look the same |
+
+- **Web forms.** Send the value with the form and set it on the entity before the update (`order.Version = form.Version`): it is the value the row is looked for with, as the key is.
+- `UpdateManyAsync` and `DeleteManyAsync` undo everything at the first row changed by someone else; the exception has it in `Entity`, and the other entities go back as they were, so you can repeat the call after `RefreshAsync` on that one. When you roll back a transaction of yours, read its entities again.
+- The check counts the rows updated: do not use `SET NOCOUNT ON` on SQL Server, nor `UseAffectedRows=true` with MySqlConnector.
+- Only these methods check it. Queries written by hand, `DeleteWhereAsync` and the bulk loads do not, and a query must add 1 to the version itself. `UpsertAsync` refuses a table whose version the crudder increments. The `Ignore` variants check it but return 0 instead of throwing.
+
+## Views
+
+The scaffold leaves the views out, unless you ask for them with `--view`, by name or with `*` for all. A view gets a class for its rows, a map and a **reader**, which has the reads of a crudder and no writes:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --singularize --view active_users
+```
+
+```csharp
+// reads a page of the active users of a country from the view active_users
+public sealed class ActiveUserList(CrudderFactory crudders)
+{
+    public Task<List<ActiveUser>> GetAsync(string country)
+    {
+        ActiveUserReader users = crudders.Create<ActiveUserReader>();
+        return users.SelectWhereAsync(
+            users.Table.Country.EqualTo(country),
+            limit: 50,
+            orderBy: [(users.Table.Name, SortDirection.Ascending)]);
+    }
+}
+```
+
+- The reader is in the `Readers` namespace, and the same factory creates it. It has the `Select`, `SelectStreaming`, `Exists` and `Count` methods, the joins and the batches.
+- A view has no primary key, so the rows have an order only if you give one with `orderBy`: without it the pages are not stable, and SQL Server refuses `offset`. `CountDistinctAsync` and the `SelectDistinct` methods compare all the columns, which PostgreSQL refuses with `json` ones and SQL Server with `xml` ones.
+- PostgreSQL and SQLite do not say which columns of a view are never NULL, so there every property accepts null. On SQLite a calculated column needs a type: write it with `CAST`. The integers of a SQLite view are `long`, also when the table has an `INT`.
+- The materialized views of PostgreSQL are included. To leave some views out of `*`, use `--exclude-table`. Only the views in the schema of the connection can be generated.
+
+## Objects in a JSON column
+
+A column with JSON text is a `string`. With `--json-column` it is an object of a type of yours, written with its namespace:
+
+```bash
+zenze scaffold --provider mysql --output Data/Shop --namespace Shop.Data --singularize --json-column users.address=Shop.Models.Address
+```
+
+```csharp
+// changes the city of the address, which is a JSON column of users
+public sealed class AddressBook(CrudderFactory crudders)
+{
+    public async Task MoveAsync(int userId, string city)
+    {
+        UserCrudder users = crudders.Create<UserCrudder>();
+        User? user = await users.SelectByPrimaryKeyAsync(userId);
+        if (user?.Address == null)
+        {
+            return;
+        }
+        user.Address.City = city;
+        user.Address = user.Address;   // a change inside the object is not seen: assign it again
+        await users.UpdateAsync(user);
+    }
+}
+```
+
+- Every column that holds text can be read this way, also `json`, `jsonb` and `nvarchar(max)`, but not one of a key. Generic types work: `--json-column "users.tags=System.Collections.Generic.List<string>"`.
+- The property always accepts null, also on a `NOT NULL` column, where the database refuses the null.
+- The names are written in camelCase and read ignoring the case. Change it for the whole application with `JsonColumn.Options`, once at the start; with Native AOT give it the context generated for your types.
+- Do not compare the column with an object: PostgreSQL refuses it on `json`, and MySQL finds nothing. To look inside the JSON write the function of your database with `SqlExpression.Func` or SQL text.

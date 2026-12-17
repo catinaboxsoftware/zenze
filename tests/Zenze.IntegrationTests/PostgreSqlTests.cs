@@ -590,4 +590,18 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         await ExclusionScenario.RunAsync(session, "postgresql", connectionString, "point");
         await ExclusionScenario.RunExternalAsync(session, "postgresql", connectionString, "point");
     }
+
+    /// <summary>
+    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
+    {
+        string connectionString = new NpgsqlConnectionStringBuilder(db.ConnectionString) { SearchPath = "wr_scaffold" }.ConnectionString;
+        await using NpgsqlDataSource dataSource = NpgsqlDataSource.Create(connectionString);
+        await using QuerySession session = new(dataSource, PostgreSqlDialect.Instance);
+        await session.ExecuteAsync("CREATE SCHEMA wr_scaffold");
+        await GeneratedWritesScenario.RunAsync(session, "postgresql", connectionString, "INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "INT GENERATED ALWAYS AS (qty * 2) STORED");
+        await GeneratedReadsScenario.RunAsync(session, "postgresql", connectionString, "jsonb");
+    }
 }

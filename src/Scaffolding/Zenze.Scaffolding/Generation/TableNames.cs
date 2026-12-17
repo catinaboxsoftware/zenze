@@ -15,7 +15,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.Generation;
 
 /// <summary>
-/// The C# names generated for a table: the entity, its enumerations, its table map, its crudder and the property of each column
+/// The C# names generated for a table: the entity, its enumerations, its table map, its crudder (or the reader of a view) and the property of each column
 /// </summary>
 public sealed class TableNames
 {
@@ -35,7 +35,7 @@ public sealed class TableNames
         .SelectMany(assembly => assembly.GetExportedTypes())
         .Where(type => !type.IsNested && type.Namespace != null && IMPORTED_NAMESPACES.Contains(type.Namespace))
         .Select(type => type.Name.Split('`')[0])
-        .Concat(["System", "Microsoft", "Zenze", "Entities", "TableMaps", "Crudders", "Enums", "CopyTo", "Clone", "Hydrate"])];
+        .Concat(["System", "Microsoft", "Zenze", "Entities", "TableMaps", "Crudders", "Readers", "Enums", "CopyTo", "Clone", "Hydrate"])];
 
     /// <summary>
     /// Names of members of the generated classes and of <see cref="object"/>: a column with one of these names gets the <c>Column</c> suffix
@@ -65,13 +65,13 @@ public sealed class TableNames
         if (entity.Length == 0) throw new ArgumentException($"The table {table.Name} has no letters or digits for a C# name: choose it in EntityNames", nameof(table));
         string[] namespaceParts = options.Namespace.Split('.');
         //aggiungo il suffisso a un nome in conflitto con un tipo usato dal codice generato o con il namespace, e rifiuto un suffisso che non risolve il conflitto
-        Func<string, bool> isClashing = name => new[] { name, name + "Enums", name + "TableMap", name + "Crudder" }.Any(typeName => RESERVED_TYPE_NAMES.Contains(typeName) || namespaceParts.Contains(typeName));
+        Func<string, bool> isClashing = name => new[] { name, name + "Enums", name + "TableMap", name + (table.IsView ? "Reader" : "Crudder") }.Any(typeName => RESERVED_TYPE_NAMES.Contains(typeName) || namespaceParts.Contains(typeName));
         if (isClashing(entity)) entity += options.EntitySuffix;
         if (isClashing(entity)) throw new ArgumentException($"The entity name {entity} of the table {table.Name} clashes with a .NET type used by the generated code or with the namespace: choose another entity suffix, or the name with EntityNames", nameof(options));
         Entity = entity;
         Enums = entity + "Enums";
         TableMap = entity + "TableMap";
-        Crudder = entity + "Crudder";
+        Crudder = entity + (table.IsView ? "Reader" : "Crudder");
 
         //scelgo il nome della proprietà di ogni colonna, evitando i nomi delle classi generate, i membri riservati e i nomi già usati
         Dictionary<string, string> properties = [];
@@ -120,7 +120,7 @@ public sealed class TableNames
     public string TableMap { get; }
 
     /// <summary>
-    /// Gets the name of the crudder
+    /// Gets the name of the crudder, or of the reader of a view
     /// </summary>
     public string Crudder { get; }
 

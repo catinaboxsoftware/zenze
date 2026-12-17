@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis.CSharp;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
+using static Zenze.Scaffolding.Schema.JsonColumns;
 
 namespace Zenze.Cli;
 
@@ -25,7 +26,11 @@ namespace Zenze.Cli;
 /// <param name="ExcludedColumns">The columns left out of the generated code, as <c>[schema.]table.column</c>, or null for none</param>
 /// <param name="CustomRelationsFile">The optional JSON file containing ordered relation paths</param>
 /// <param name="SchemaAliases">The exact physical-to-generated schema mappings, or null for none</param>
-public sealed record ScaffoldArguments(string ConnectionString, string OutputDirectory, string Namespace, string Provider, IReadOnlyList<string> GuidColumns, GuidPolicy GuidPolicy, bool Singularize, string EntitySuffix, EntitySuffixPolicy EntitySuffixPolicy, IReadOnlyDictionary<string, string> EntityNames, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<string>? ExcludedTables = null, IReadOnlyList<string>? ExcludedColumns = null, string? CustomRelationsFile = null, IReadOnlyDictionary<string, string>? SchemaAliases = null)
+/// <param name="ConcurrencyColumns">The columns the crudders use to refuse the update of a row changed after it was read, as <c>[schema.]table.column</c> or the name alone, or null for none</param>
+/// <param name="IsCheck">Whether to compare the code with the database without writing it</param>
+/// <param name="Views">The views to generate for reading, <c>*</c> for all, or null for none</param>
+/// <param name="JsonColumns">The type each column with JSON text is read and written as, by <c>[schema.]table.column</c>, or null for none</param>
+public sealed record ScaffoldArguments(string ConnectionString, string OutputDirectory, string Namespace, string Provider, IReadOnlyList<string> GuidColumns, GuidPolicy GuidPolicy, bool Singularize, string EntitySuffix, EntitySuffixPolicy EntitySuffixPolicy, IReadOnlyDictionary<string, string> EntityNames, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<string>? ExcludedTables = null, IReadOnlyList<string>? ExcludedColumns = null, string? CustomRelationsFile = null, IReadOnlyDictionary<string, string>? SchemaAliases = null, IReadOnlyList<string>? ConcurrencyColumns = null, bool IsCheck = false, IReadOnlyList<string>? Views = null, IReadOnlyDictionary<string, string>? JsonColumns = null)
 {
     /// <summary>
     /// The usage of the command, shown when the arguments are wrong
@@ -59,6 +64,14 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
           --exclude-table <table>     A table left out of the generated code (e.g. the table of a migration tool); repeatable
           --exclude-column <[schema.]table.column>  A column left out of the generated code (e.g. of a type without a .NET one);
                                       it must accept NULL or have a default, and not belong to a key; repeatable
+          --concurrency-column <[[schema.]table.]column>  A column that changes at every update, so that updating or deleting a row changed
+                                      by someone else after it was read fails: a required integer, incremented by the crudder, or an
+                                      ON UPDATE CURRENT_TIMESTAMP; the name alone means every table that has it; repeatable.
+                                      A SQL Server rowversion is used without asking
+          --view <name>               A view to generate, only for reading, or * for all of them; repeatable
+          --json-column <[schema.]table.column=Type>  A column with JSON text read and written as an object of a type of yours,
+                                      with its namespace (e.g. users.address=Shop.Models.Address); repeatable
+          --check                     Writes nothing and exits with 1 when the code does not match the database, e.g. in a CI
           --custom-relations <file>   A JSON array of ordered TableRelation paths, added to the database foreign keys
           --schema-alias <from=to>    Replaces a physical schema name in generated metadata; repeatable, e.g. tenant_123=tenant_#
           --help                      Shows this usage
@@ -92,6 +105,10 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         List<string> excludedColumns = [];
         ScaffoldMode mode = ScaffoldMode.Orm;
         string? customRelationsFile = null;
+        List<string> concurrencyColumns = [];
+        bool isCheck = false;
+        List<string> views = [];
+        Dictionary<string, string> jsonColumns = [];
         Dictionary<string, string> schemaAliases = [];
         for (int i = 1; i < args.Count; i++)
         {
@@ -99,6 +116,11 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
             if (option == "--singularize")
             {
                 singularize = true;
+                continue;
+            }
+            if (option == "--check")
+            {
+                isCheck = true;
                 continue;
             }
             if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"The option {option} needs a value");
@@ -187,6 +209,25 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     }
                     excludedColumns.Add(value);
                     break;
+                case "--view":
+                    views.Add(string.IsNullOrWhiteSpace(value) ? throw new ArgumentException("The name of a view is empty") : value);
+                    break;
+                case "--json-column":
+                    string[] jsonParts = value.Split('=', 2);
+                    if (jsonParts.Length != 2 || jsonParts[0].Split('.').Length is not (2 or 3) || jsonParts[0].Split('.').Any(string.IsNullOrWhiteSpace) || !IsTypeName(jsonParts[1]))
+                    {
+                        throw new ArgumentException($"The JSON column {value} must be written as [schema.]table.column=Type, with the C# name of a type and its namespace");
+                    }
+                    jsonColumns[jsonParts[0]] = jsonParts[1];
+                    break;
+                case "--concurrency-column":
+                    string[] tokenParts = value.Split('.');
+                    if (tokenParts.Length > 3 || tokenParts.Any(string.IsNullOrWhiteSpace))
+                    {
+                        throw new ArgumentException($"The concurrency column {value} must be written as [[schema.]table.]column");
+                    }
+                    concurrencyColumns.Add(value);
+                    break;
                 default:
                     throw new ArgumentException($"The option {option} is unknown");
             }
@@ -206,6 +247,6 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         {
             throw new ArgumentException("On SQL Server uniqueidentifier columns are always Guid: Microsoft.Data.SqlClient does not read them as text");
         }
-        return new ScaffoldArguments(connectionString, outputDirectory, namespaceName, provider, guidColumns, guidPolicy, singularize, entitySuffix, entitySuffixPolicy, entityNames, mode, excludedTables, excludedColumns, customRelationsFile, schemaAliases);
+        return new ScaffoldArguments(connectionString, outputDirectory, namespaceName, provider, guidColumns, guidPolicy, singularize, entitySuffix, entitySuffixPolicy, entityNames, mode, excludedTables, excludedColumns, customRelationsFile, schemaAliases, concurrencyColumns, isCheck, views, jsonColumns);
     }
 }

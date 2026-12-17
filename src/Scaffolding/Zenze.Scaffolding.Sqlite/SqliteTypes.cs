@@ -30,7 +30,7 @@ public static partial class SqliteTypes
     public static Type GetClrType(string declaredType, GuidPolicy guidPolicy, bool isGuidColumn)
     {
         string type = Spaces().Replace(declaredType.Trim().ToUpperInvariant(), " ").Replace(" (", "(", StringComparison.Ordinal);
-        if (type.Length == 0) throw new NotSupportedException("A column without a declared type has no .NET mapping: declare its type");
+        if (type.Length == 0) throw new NotSupportedException("A column without a declared type has no .NET mapping: declare its type, or in a view give it one with CAST");
         string name = type.Split('(')[0].Trim();
         bool isGuidType = name is "UUID" or "GUID" or "UNIQUEIDENTIFIER";
         bool canBeGuid = isGuidType || type == "CHAR(36)";

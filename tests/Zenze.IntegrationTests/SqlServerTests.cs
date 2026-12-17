@@ -423,4 +423,22 @@ public sealed class SqlServerTests(SqlServerFixture db)
         await ExclusionScenario.RunAsync(session, "sqlserver", connectionString, "geography");
         await ExclusionScenario.RunExternalAsync(session, "sqlserver", connectionString, "geography");
     }
+
+    /// <summary>
+    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
+    {
+        await using (DbDataSource serverSource = CreateDataSource())
+        {
+            await using QuerySession server = new(serverSource, SqlServerDialect.Instance);
+            await server.ExecuteAsync("CREATE DATABASE wr_scaffold");
+        }
+        string connectionString = new SqlConnectionStringBuilder(db.ConnectionString) { InitialCatalog = "wr_scaffold" }.ConnectionString;
+        await using DbDataSource source = SqlClientFactory.Instance.CreateDataSource(connectionString);
+        await using QuerySession session = new(source, SqlServerDialect.Instance);
+        await GeneratedWritesScenario.RunAsync(session, "sqlserver", connectionString, "INT IDENTITY PRIMARY KEY", "AS (qty * 2)", "rowversion", "CREATE TRIGGER wr_auto_trigger ON wr_auto AFTER INSERT, UPDATE AS BEGIN IF TRIGGER_NESTLEVEL() = 1 UPDATE wr_auto SET touched = 1 WHERE id IN (SELECT id FROM inserted) END");
+        await GeneratedReadsScenario.RunAsync(session, "sqlserver", connectionString, "NVARCHAR(MAX)");
+    }
 }

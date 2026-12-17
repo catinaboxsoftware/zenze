@@ -64,6 +64,10 @@ internal static class TableRelations
                 {
                     throw new InvalidOperationException($"The relation {sourceSchema}.{step.SourceTable} -> {targetSchema}.{step.TargetTable} refers to a table without a scaffolded model");
                 }
+                if (source.IsView || target.IsView)
+                {
+                    throw new InvalidOperationException($"The relation {step.SourceTable} -> {step.TargetTable} refers to a view: join it with the reader of the view instead");
+                }
                 if (step.Columns == null || step.Columns.Count == 0)
                 {
                     throw new InvalidOperationException("A relation step must specify at least one column pair");

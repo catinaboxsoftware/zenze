@@ -296,4 +296,23 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await using QuerySession session = new(dataSource, MariaDbDialect.Instance);
         await InjectionScenario.RunAsync(session);
     }
+
+    /// <summary>
+    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
+    {
+        string rootConnectionString = new MySqlConnectionStringBuilder(db.ConnectionString) { UserID = "root" }.ConnectionString;
+        await using (MySqlDataSource rootSource = new(rootConnectionString))
+        {
+            await using QuerySession root = new(rootSource, MariaDbDialect.Instance);
+            await root.ExecuteAsync("CREATE DATABASE wr_scaffold");
+        }
+        string connectionString = new MySqlConnectionStringBuilder(rootConnectionString) { Database = "wr_scaffold" }.ConnectionString;
+        await using MySqlDataSource source = new(connectionString);
+        await using QuerySession session = new(source, MariaDbDialect.Instance);
+        await GeneratedWritesScenario.RunAsync(session, "mariadb", connectionString, "INT AUTO_INCREMENT PRIMARY KEY", "INT AS (qty * 2) VIRTUAL", "DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
+        await GeneratedReadsScenario.RunAsync(session, "mariadb", connectionString, "JSON");
+    }
 }

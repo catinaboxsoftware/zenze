@@ -530,4 +530,35 @@ public sealed class SqliteTests : IDisposable
         await using QuerySession session = new(source, SqliteDialect.Instance);
         await ExclusionScenario.RunAsync(session, "sqlite", ConnectionString, "");
     }
+
+    /// <summary>
+    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// </summary>
+    [Fact]
+    public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await GeneratedWritesScenario.RunAsync(session, "sqlite", ConnectionString, "INTEGER PRIMARY KEY", "INT GENERATED ALWAYS AS (qty * 2) STORED");
+        await GeneratedReadsScenario.RunAsync(session, "sqlite", ConnectionString, "JSON");
+    }
+
+    /// <summary>
+    /// When the commit itself fails the entity goes back as it was, so the same update can be repeated once the cause is gone.
+    /// </summary>
+    [Fact]
+    public async Task AFailedCommitPutsTheEntityBack()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString + ";Foreign Keys=True");
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE parents (id INTEGER PRIMARY KEY); CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL, notes TEXT NULL REFERENCES parents (id) DEFERRABLE INITIALLY DEFERRED, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+        FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
+        FixtureEntity entity = new() { Name = "a", CreatedAt = new DateTime(2026, 1, 1) };
+        await crudder.InsertAsync(entity);
+        entity.Notes = "7";
+        await Assert.ThrowsAnyAsync<DbException>(() => crudder.UpdateManyAsync([entity]));
+        Assert.True(entity.IsColumnChanged(crudder.Table.Notes));
+        await session.ExecuteAsync("INSERT INTO parents VALUES (7)");
+        Assert.Equal(1, await crudder.UpdateManyAsync([entity]));
+    }
 }

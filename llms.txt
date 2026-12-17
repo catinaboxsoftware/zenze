@@ -1,0 +1,168 @@
+# Zenze
+
+> Zenze is a DB-first, type-safe micro ORM for .NET 10: MySQL, MariaDB, PostgreSQL, SQLite and SQL Server. The database schema is the source of truth: the `zenze scaffold` command reads it and writes entities, table maps and crudders. Queries are written in C# and look like the SQL they run.
+
+This file is the guide for an AI assistant that writes code with Zenze. `zenze guide` prints the version that matches the installed tool.
+
+## Rules
+
+- Never write or edit `*.g.cs` files: change the database, then run `zenze scaffold` again with the options the project already uses. Put your own members in the partial files next to them (`Entities/User.cs`).
+- Get `CrudderFactory` (entities) or `QuerySession` (queries) from dependency injection. Both are scoped. Do not open connections.
+- Create a crudder where you use it (`crudders.Create<OrderCrudder>()`) and drop it: do not register it, store it or share it.
+- Use the typed columns of the maps (`orders.Table.Status`), never names in strings, unless there is no map.
+- Never put values in SQL text: conditions and parameters are always safe, text concatenation is not.
+- There is no LINQ provider, no lazy loading and no navigation property: write the join, or call the generated `GetRelated...` methods.
+- Every method is asynchronous: `await` it, and pass the `CancellationToken`.
+
+## Set up
+
+```bash
+dotnet tool install --global Zenze.Tool
+dotnet add package Zenze.Orm
+dotnet add package Zenze.Providers.MySql.MySqlConnector
+export ZENZE_CONNECTION="Server=localhost;Database=shop;User ID=app;Password=..."
+zenze scaffold --provider mysql --output Data --namespace Shop.Data --singularize
+```
+
+The other packages are `Zenze.Providers.MariaDb.MySqlConnector`, `Zenze.Providers.PostgreSql.Npgsql`, `Zenze.Providers.Sqlite.MicrosoftDataSqlite` and `Zenze.Providers.SqlServer.MicrosoftDataSqlClient`, registered with `AddZenzeMariaDb()`, `AddZenzePostgreSql()`, `AddZenzeSqlite()` and `AddZenzeSqlServer()`.
+
+```csharp
+// registers the database of ConnectionStrings:Default and the crudders
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder
+    .AddZenzeMySql()
+    .AddZenzeOrm();
+```
+
+For the table `orders` the scaffold writes the entity `Order`, the map `OrderTableMap` and the crudder `OrderCrudder`, in the namespaces `Shop.Data.Entities`, `Shop.Data.TableMaps` and `Shop.Data.Crudders`.
+
+The namespaces to import, besides those three:
+
+| Namespace | What it has |
+|---|---|
+| `Zenze.Orm` | `CrudderFactory`, `ICrudderHook`, `ConcurrencyException`, `AddZenzeOrm` |
+| `Zenze.Queries` | `QuerySession`, `Query`, `SelectQuery`, `UpdateQuery`, `SortDirection`, `LockMode` |
+| `Zenze.Queries.Predicates` | `PredicateCollection`, `Operator`, `LikePattern`, `EqualTo` and the other conditions |
+| `Zenze.Queries.Expressions` | `SqlExpression` |
+| `Zenze.Providers.MySql`, or the one of your database | `AddZenzeMySql` |
+
+## Entities: read and write
+
+```csharp
+// reads, changes, inserts and deletes orders through their crudder
+public sealed class OrderService(CrudderFactory crudders)
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        OrderCrudder orders = crudders.Create<OrderCrudder>();
+
+        // by key, or null; with conditions, sorted and paged
+        Order? order = await orders.SelectByPrimaryKeyAsync(5, cancellationToken: cancellationToken);
+        List<Order> paid = await orders.SelectWhereAsync(
+            orders.Table.Status.EqualTo("paid").AddAnd(orders.Table.Total.GreaterThan(100m)),
+            limit: 20,
+            offset: 40,
+            orderBy: [(orders.Table.CreatedAt, SortDirection.Descending)],
+            cancellationToken: cancellationToken);
+
+        // an insert writes the properties you set; the key and the defaults come back on the entity
+        Order added = new() { UserId = 1, Total = 10m, Status = "new", CreatedAt = DateTime.UtcNow };
+        await orders.InsertAsync(added, cancellationToken);
+
+        // an update writes only the properties you changed
+        added.Status = "paid";
+        await orders.UpdateAsync(added, cancellationToken);
+        await orders.DeleteAsync(added, cancellationToken);
+    }
+}
+```
+
+| You need | Use |
+|---|---|
+| the first row, whether one exists, how many | `SelectFirstWhereAsync`, `ExistsWhereAsync`, `CountWhereAsync` |
+| many inserts | `InsertManyAsync` (keys read back, hooks) or `BulkInsertAsync` (fastest, nothing read back) |
+| insert or update by a unique key | `UpsertAsync(entity, [table.Code])`, `BulkUpsertAsync` |
+| millions of rows | `await foreach (... in SelectStreamingWhereAsync(...))`; the session runs nothing else inside the loop |
+| the rows of a foreign key | the generated `GetRelated...By...Async` and `GetRelated...ListBy...Async` |
+| refuse to overwrite the change of someone else | `--concurrency-column version` at generation, then catch `ConcurrencyException` |
+| to lock the row read | `lockMode: LockMode.Update`, in a transaction |
+
+## Queries
+
+```csharp
+// reads each user with the total of the orders, only for the filters given
+public sealed record UserTotal(int Id, string Email, decimal Total);
+
+public sealed class UserTotals(QuerySession session)
+{
+    public async Task<List<UserTotal>> GetAsync(string? text, CancellationToken cancellationToken)
+    {
+        UserTableMap u = new("u");
+        OrderTableMap o = new("o");
+
+        // empty conditions write no WHERE
+        PredicateCollection where = new();
+        if (text != null)
+        {
+            where.AddLike(u.Email, $"%{LikePattern.Escape(text, '\\')}%", '\\');
+        }
+
+        SelectQuery query = Query
+            .Select(u.Id, u.Email, SqlExpression.Sum(o.Total).As("total"))
+            .From(u)
+            .InnerJoin(o, o.UserId, u.Id)
+            .Where(where)
+            .GroupBy(u.Id, u.Email)
+            .OrderBy(u.Id)
+            .Limit(50);
+
+        // each row goes to the record by the names of the columns, ignoring case and underscores
+        return await session.GetRowsAsync<UserTotal>(query, cancellationToken);
+    }
+}
+```
+
+- Conditions: `column.EqualTo(v)`, `.GreaterThan(v)`, joined with `.AddAnd(...)` and `.AddOr(...)`; or a `PredicateCollection` with `AddComparison(column, v, Operator.LessThan)`, `AddComparison(column, list, Operator.In)` and `AddLike`. An empty list in `In` finds nothing.
+- Writes without entities: `new UpdateQuery().Update(o).Set(o.Status, "paid").Where(...)`, `new DeleteQuery().From(o).Where(...)`, `new InsertQuery().Into(o).Value(o.Total, 10m)`, run with `session.ExecuteAsync(query)`.
+- SQL text: `session.GetRowsAsync<T>(sql, parameters)` with a `Dictionary<string, object?>` and `@name` in the text.
+- To see the SQL of a query: `query.GetQuery(session.Dialect)`.
+
+## Transactions
+
+```csharp
+// both writes are kept or neither is: an exception rolls back, and nested calls join the transaction
+public sealed class Payments(QuerySession session, CrudderFactory crudders)
+{
+    public Task PayAsync(Order order, CancellationToken cancellationToken) => session.RunInTransactionAsync(async ct =>
+    {
+        order.Status = "paid";
+        await crudders.Create<OrderCrudder>().UpdateAsync(order, ct);
+        await session.AfterCommitAsync(_ => Console.Out.WriteLineAsync("paid"), ct);
+    }, cancellationToken: cancellationToken);
+}
+```
+
+## Scaffold options used most
+
+- `--singularize`: `users` gives `User`.
+- `--exclude-table <name>`, `--exclude-column <table.column>`: leave out what has no .NET type.
+- `--view <name>` (or `*`): a class to read a view, `crudders.Create<ActiveUserReader>()`, with the reads of a crudder and no writes.
+- `--json-column users.address=Shop.Models.Address`: a JSON column as an object of yours. Assign the property again after you change something inside it.
+- `--concurrency-column version`, `--check` (exits with 1 when the code does not match the database).
+- `--mode query`: only maps, for projects without `Zenze.Orm`.
+
+## Common mistakes
+
+- Every table needs a primary key, or the scaffold refuses it.
+- An entity read from the database has no changes: `InsertAsync` on it throws. To copy it, call `MarkAllColumnsChanged()` and set its key to 0.
+- `UpdateAsync` returns 0 when nothing changed or the row is not there: it is not an error. On a table with a concurrency column a missing row throws `ConcurrencyException` instead.
+- A join to many rows repeats the entity: use `SelectDistinctWhereAsync`.
+- `DeleteWhereAsync` refuses empty conditions: `DeleteAllAsync` empties the table.
+
+## Documentation
+
+- [The Orm](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/parts-of-the-orm.md)
+- [Queries: the basics](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/query-api-basics.md), [SELECT](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/query-api-select.md), [expressions](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/query-api-expressions.md), [writes](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/query-api-writes.md)
+- [Sessions and transactions](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/sessions-and-transactions.md)
+- [The scaffold command](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/scaffold.md), [migrations](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/migrations.md)
+- [Databases and dialects](https://github.com/catinaboxsoftware/zenze/blob/main/docs/en/databases-and-dialects.md)

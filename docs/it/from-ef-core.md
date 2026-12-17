@@ -27,7 +27,7 @@ Zenze non traduce il LINQ e non tiene traccia di un grafo di oggetti: le query l
 | `DbTransactionInterceptor.TransactionCommitted` | `AfterCommitAsync` sulla sessione |
 | `Database.BeginTransactionAsync` | `RunInTransactionAsync`, oppure `BeginTransactionAsync` / `CommitTransactionAsync` sulla sessione |
 | `FromSql`, `Database.SqlQuery`, `Database.ExecuteSql` | `GetRowsAsync(sql, read, parameters)`, `GetScalarAsync`, `ExecuteAsync(sql, parameters)` |
-| concurrency token (`[ConcurrencyCheck]`, row version) | niente di integrato: aggiungi la colonna di versione alla condizione di una `UpdateQuery` e controlla le righe aggiornate |
+| concurrency token (`[ConcurrencyCheck]`, row version) | `--concurrency-column` alla generazione, e `rowversion` senza chiederlo: vedi [Righe modificate da altri](parts-of-the-orm.md#righe-modificate-da-altri) |
 | `dotnet ef dbcontext scaffold` | `zenze scaffold` |
 | provider in memoria per i test | test su un database vero (ad esempio Testcontainers) |
 

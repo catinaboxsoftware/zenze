@@ -21,17 +21,17 @@ public sealed class CrudderBatch(QuerySession session)
     private bool _isExecuted;
 
     /// <summary>
-    /// Adds the select of a crudder to the batch, usually created with <see cref="CrudderBase{TSelf, TTableMap, TEntity}.CreateSelectQuery"/>
+    /// Adds the select of a crudder to the batch, usually created with <see cref="ReaderBase{TSelf, TTableMap, TEntity}.CreateSelectQuery"/>
     /// </summary>
-    /// <typeparam name="TSelf">The crudder</typeparam>
+    /// <typeparam name="TSelf">The crudder, or the reader of a view</typeparam>
     /// <typeparam name="TTableMap">The map of the table</typeparam>
     /// <typeparam name="TEntity">The entity of the table</typeparam>
-    /// <param name="crudder">The crudder that reads the rows as entities</param>
+    /// <param name="crudder">The crudder, or the reader of a view, that reads the rows as entities</param>
     /// <param name="query">The select, with the columns of the map of the crudder</param>
     /// <returns>The holder of the entities, available after <see cref="ExecuteAsync"/></returns>
     /// <exception cref="ArgumentNullException">Thrown when the crudder or the query is null</exception>
     /// <exception cref="InvalidOperationException">Thrown when the batch was already executed</exception>
-    public BatchRows<TEntity> Add<TSelf, TTableMap, TEntity>(CrudderBase<TSelf, TTableMap, TEntity> crudder, SelectQuery query) where TSelf : CrudderBase<TSelf, TTableMap, TEntity> where TTableMap : ITableMap<TTableMap> where TEntity : class, IEntity<TEntity>
+    public BatchRows<TEntity> Add<TSelf, TTableMap, TEntity>(ReaderBase<TSelf, TTableMap, TEntity> crudder, SelectQuery query) where TSelf : ReaderBase<TSelf, TTableMap, TEntity> where TTableMap : ITableMap<TTableMap> where TEntity : class
     {
         ArgumentNullException.ThrowIfNull(crudder);
         ArgumentNullException.ThrowIfNull(query);

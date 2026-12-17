@@ -27,7 +27,7 @@ Zenze does not translate LINQ and does not track a graph of objects: you write t
 | `DbTransactionInterceptor.TransactionCommitted` | `AfterCommitAsync` on the session |
 | `Database.BeginTransactionAsync` | `RunInTransactionAsync`, or `BeginTransactionAsync` / `CommitTransactionAsync` on the session |
 | `FromSql`, `Database.SqlQuery`, `Database.ExecuteSql` | `GetRowsAsync(sql, read, parameters)`, `GetScalarAsync`, `ExecuteAsync(sql, parameters)` |
-| concurrency tokens (`[ConcurrencyCheck]`, row version) | none built in: add the version column to the condition of an `UpdateQuery` and check the rows updated |
+| concurrency tokens (`[ConcurrencyCheck]`, row version) | `--concurrency-column` at generation, and `rowversion` without asking: see [Rows changed by someone else](parts-of-the-orm.md#rows-changed-by-someone-else) |
 | `dotnet ef dbcontext scaffold` | `zenze scaffold` |
 | in-memory provider for tests | tests on a real database (e.g. Testcontainers) |
 

@@ -44,6 +44,11 @@ public interface IColumnMap : ISqlExpression
     bool IsUpdatedOnUpdate { get; }
 
     /// <summary>
+    /// Gets whether the column changes at every update of the row, so that the crudders use it to refuse the update and the delete of a row changed by someone else after it was read
+    /// </summary>
+    bool IsConcurrencyToken { get; }
+
+    /// <summary>
     /// Gets the full column name, including the table name (or alias, if set)
     /// </summary>
     /// <param name="dialect">The SQL dialect to use for formatting the column name</param>
