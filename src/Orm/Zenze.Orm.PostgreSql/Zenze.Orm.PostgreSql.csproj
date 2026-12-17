@@ -5,7 +5,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Description>The crudder extensions of Zenze for PostgreSQL: BulkCopyAsync, which loads entities with the binary COPY of Npgsql</Description>
+    <Description>The crudder extensions of Zenze for PostgreSQL: BulkInsertUnnestAsync, which inserts any number of entities in one statement with an array for each column</Description>
   </PropertyGroup>
 
   <ItemGroup>

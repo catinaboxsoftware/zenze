@@ -12,6 +12,7 @@
   <!-- le estensioni Ignore dei provider e i test usano gli overload con il modificatore, che restano fuori dall'API pubblica -->
   <ItemGroup>
     <InternalsVisibleTo Include="Zenze.Orm.MySql" />
+    <InternalsVisibleTo Include="Zenze.Orm.PostgreSql" />
     <InternalsVisibleTo Include="Zenze.Orm.Sqlite" />
     <InternalsVisibleTo Include="Zenze.IntegrationTests" />
   </ItemGroup>

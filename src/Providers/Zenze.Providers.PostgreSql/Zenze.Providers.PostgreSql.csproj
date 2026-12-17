@@ -5,13 +5,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Description>PostgreSQL support for Zenze: dialect and the AddZenzePostgreSql extension with the Npgsql driver</Description>
+    <Description>PostgreSQL support for Zenze: the PostgreSQL dialect, on any ADO.NET driver</Description>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Npgsql" Version="10.0.4" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Zenze.Queries\Zenze.Queries.csproj" />

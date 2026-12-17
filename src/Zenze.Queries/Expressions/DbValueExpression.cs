@@ -8,6 +8,21 @@ namespace Zenze.Queries.Expressions;
 /// <param name="dbTypeOwnerSchema">The schema of the database type, or null for none</param>
 internal sealed class DbValueExpression(ISqlExpression expression, string dbTypeName, string? dbTypeOwnerSchema) : IUntypedExpression
 {
+    /// <summary>
+    /// Gets the converted value to write
+    /// </summary>
+    public ISqlExpression Expression { get; } = expression;
+
+    /// <summary>
+    /// Gets the database type, without its schema
+    /// </summary>
+    public string DbTypeName { get; } = dbTypeName;
+
+    /// <summary>
+    /// Gets the schema of the database type, or null for none
+    /// </summary>
+    public string? DbTypeOwnerSchema { get; } = dbTypeOwnerSchema;
+
     /// <inheritdoc />
-    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Dialect.AppendDbValue(ctx, expression, dbTypeName, dbTypeOwnerSchema);
+    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Dialect.AppendDbValue(ctx, Expression, DbTypeName, DbTypeOwnerSchema);
 }

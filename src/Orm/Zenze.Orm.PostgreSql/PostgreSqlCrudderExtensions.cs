@@ -1,24 +1,25 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Npgsql;
+using Zenze.Ado;
+using Zenze.Queries;
+using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Orm.PostgreSql;
 
 /// <summary>
-/// Writes of the crudder specific to PostgreSQL
+/// Writes of the crudder specific to PostgreSQL, on any ADO.NET driver that accepts .NET arrays as parameters
 /// </summary>
 public static class PostgreSqlCrudderExtensions
 {
     /// <summary>
-    /// Loads entities with the binary <c>COPY</c> of PostgreSQL, much faster than the multi-row INSERT of <c>BulkInsertAsync</c> for thousands of rows.
-    /// The columns written are the ones set on the entities, as <c>BulkInsertAsync</c> takes them, and the rows of the same columns go in one COPY; all the COPYs run in one transaction (the one in progress, or a new one).
-    /// COPY cannot skip the rows the database refuses (a conflict on a unique key fails the whole load), no hook runs and the rows are not read back; when it ends the changes of every entity are cleared.
-    /// The session must be on Npgsql
+    /// Inserts entities with <c>INSERT INTO t (a, b) SELECT unnest(@p0), unnest(@p1)</c>: one array parameter for each column instead of one parameter for each value,
+    /// so the rows with the same columns go in one statement whatever their number, without the limit of 65,535 parameters that splits <c>BulkInsertAsync</c>.
+    /// The columns written are the ones set on the entities, as <c>BulkInsertAsync</c> takes them, and all the statements run in one transaction (the one in progress, or a new one).
+    /// A row the database refuses fails the whole insert, no hook runs and the rows are not read back; when it ends the changes of every entity are cleared
     /// </summary>
     /// <typeparam name="TSelf">The crudder</typeparam>
     /// <typeparam name="TTableMap">The map of the table</typeparam>
@@ -26,31 +27,60 @@ public static class PostgreSqlCrudderExtensions
     /// <param name="crudder">The crudder</param>
     /// <param name="entities">The entities</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <returns>The number of rows copied</returns>
-    /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity, or the session is not on Npgsql</exception>
-    public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
+    /// <returns>The number of rows inserted</returns>
+    /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity</exception>
+    /// <exception cref="NotSupportedException">Thrown when the session is not on PostgreSQL, or an array column has a value: unnest would expand it to more rows, so use <c>BulkInsertAsync</c></exception>
+    public static Task<int> BulkInsertUnnestAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
         where TTableMap : ITableMap<TTableMap>
         where TEntity : class, IEntity<TEntity>
     {
         ArgumentNullException.ThrowIfNull(crudder);
-        return crudder.BulkWriteAsync(entities, async (session, columns, rows, ct) =>
+        return crudder.BulkWriteAsync(entities, (session, columns, rows, ct) =>
         {
-            //prendo la connessione da un comando della sessione, che la apre e la tiene nella transazione in corso, alla quale la COPY partecipa
-            await using DbCommand command = await session.GetCommandAsync("SELECT 1", null, ct);
-            NpgsqlConnection connection = command.Connection as NpgsqlConnection ?? throw new InvalidOperationException("BulkCopyAsync needs a session on Npgsql");
-            string sql = $"COPY {session.Dialect.WrapTableName(crudder.Table.Name)} ({string.Join(", ", columns.Select(column => session.Dialect.WrapColumnName(column.Name)))}) FROM STDIN (FORMAT BINARY)";
-            await using NpgsqlBinaryImporter importer = await connection.BeginBinaryImportAsync(sql, ct);
-            foreach (object?[] row in rows)
+            if (session.Provider != DatabaseProvider.PostgreSql)
             {
-                await importer.StartRowAsync(ct);
-                foreach (object? value in row)
-                {
-                    if (value is null) await importer.WriteNullAsync(ct);
-                    else await importer.WriteAsync(value, ct);
-                }
+                throw new NotSupportedException($"BulkInsertUnnestAsync needs a session on PostgreSQL, not {session.Dialect.GetType().Name}");
             }
-            return (int)await importer.CompleteAsync(ct);
+
+            //trasformo ogni colonna in un array da espandere, o in NULL se non ha valori: il suo tipo lo dà la colonna della tabella
+            List<ISqlExpression> expressions = [];
+            bool hasArray = false;
+            for (int i = 0; i < columns.Count; i++)
+            {
+                //tolgo il cast dai singoli valori, per scriverlo una volta sola sul risultato di unnest
+                DbValueExpression? cast = rows.Select(row => row[i]).OfType<DbValueExpression>().FirstOrDefault();
+                object?[] values = [.. rows.Select(row => row[i] is DbValueExpression dbValue ? (dbValue.Expression is ValueExpression expression ? expression.Value : dbValue.Expression) : row[i])];
+                Type? type = values.FirstOrDefault(value => value != null)?.GetType();
+                if (type == null)
+                {
+                    expressions.Add(SqlExpression.Raw("NULL"));
+                    continue;
+                }
+                if (type.IsArray && type != typeof(byte[]) || typeof(ISqlExpression).IsAssignableFrom(type))
+                {
+                    throw new NotSupportedException($"The values of the column {columns[i].Name} cannot be read from an array, because they are arrays themselves or SQL expressions: use BulkInsertAsync");
+                }
+
+                //uso sempre il tipo nullable, che accetta i NULL e distingue una colonna di byte da un valore binario
+                Array array = Array.CreateInstance(type.IsValueType ? typeof(Nullable<>).MakeGenericType(type) : type, values.Length);
+                for (int j = 0; j < values.Length; j++)
+                {
+                    array.SetValue(values[j], j);
+                }
+                FunctionExpression unnest = SqlExpression.Func("unnest", SqlExpression.Value(array));
+                expressions.Add(cast == null ? unnest : new DbValueExpression(unnest, cast.DbTypeName, cast.DbTypeOwnerSchema));
+                hasArray = true;
+            }
+
+            //senza nessun array conto le righe con una serie di interi
+            SelectQuery selectQuery = new SelectQuery().Select([.. expressions]);
+            if (!hasArray)
+            {
+                selectQuery.From(new SelectQuery().Select(SqlExpression.Func("generate_series", SqlExpression.Int(1), SqlExpression.Int(rows.Count))), "source");
+            }
+            InsertQuery insertQuery = new InsertQuery().Into(crudder.Table).Select(selectQuery, [.. columns]);
+            return session.ExecuteAsync(crudder.AddCallerTag(insertQuery, nameof(BulkInsertUnnestAsync)), ct);
         }, cancellationToken);
     }
 }

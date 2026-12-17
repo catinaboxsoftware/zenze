@@ -735,7 +735,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> UpdateAsync(TEntity entity, CancellationToken cancellationToken = default) => UpdateEntityAsync(entity, null, cancellationToken);
 
     /// <summary>
-    /// Updates the row of an entity as <see cref="UpdateAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Updates the row of an entity as <see cref="UpdateAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entity">The entity</param>
@@ -844,7 +844,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => UpdateEntitiesAsync(entities, null, cancellationToken);
 
     /// <summary>
-    /// Updates the rows of more entities as <see cref="UpdateManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Updates the rows of more entities as <see cref="UpdateManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entities">The entities</param>
@@ -887,7 +887,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> DeleteAsync(TEntity entity, CancellationToken cancellationToken = default) => DeleteEntityAsync(entity, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the row of an entity as <see cref="DeleteAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Deletes the row of an entity as <see cref="DeleteAsync(TEntity, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entity">The entity</param>
@@ -922,7 +922,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> DeleteManyAsync(IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) => DeleteEntitiesAsync(entities, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the rows of more entities as <see cref="DeleteManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Deletes the rows of more entities as <see cref="DeleteManyAsync(IEnumerable{TEntity}, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="entities">The entities</param>
@@ -965,7 +965,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> DeleteWhereAsync(PredicateCollection where, CancellationToken cancellationToken = default) => DeleteRowsAsync(where, false, null, cancellationToken);
 
     /// <summary>
-    /// Deletes the rows matching the conditions as <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Deletes the rows matching the conditions as <see cref="DeleteWhereAsync(PredicateCollection, CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="where">The conditions on the table, at least one</param>
@@ -985,7 +985,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     public Task<int> DeleteAllAsync(CancellationToken cancellationToken = default) => DeleteRowsAsync(new PredicateCollection(), true, null, cancellationToken);
 
     /// <summary>
-    /// Deletes every row of the table as <see cref="DeleteAllAsync(CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>MySqlIgnore.Instance</c> with Zenze.Providers.MySql).
+    /// Deletes every row of the table as <see cref="DeleteAllAsync(CancellationToken)"/> does, with a statement modifier of the database, such as the one of a provider package that skips the rows the database refuses (e.g. <c>IgnoreModifier.Instance</c>).
     /// When the modifier skips a row the hooks do not run, and the rows written are counted
     /// </summary>
     /// <param name="modifier">The modifier, written after the statement keyword, or null for none</param>
@@ -1032,7 +1032,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="query">The query</param>
     /// <param name="caller">The calling method, filled in by the compiler</param>
     /// <returns>The same query</returns>
-    protected TQuery AddCallerTag<TQuery>(TQuery query, [CallerMemberName] string caller = "") where TQuery : QueryBase<TQuery>
+    protected internal TQuery AddCallerTag<TQuery>(TQuery query, [CallerMemberName] string caller = "") where TQuery : QueryBase<TQuery>
     {
         //ogni query del crudder passa da qui: è il punto unico dove applicare la scelta del crudder senza coprire quella della query
         if (query.GetPrepared() is null && _prepared is not null) query.SetPrepared(_prepared);

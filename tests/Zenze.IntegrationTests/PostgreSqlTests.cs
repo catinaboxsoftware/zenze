@@ -364,8 +364,10 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
             using Gen.Data.Entities;
             using Gen.Data.Enums;
             using Zenze.Orm;
+            using Zenze.Orm.PostgreSql;
             using Zenze.Queries;
             using Zenze.Queries.Mapping;
+            using Zenze.Queries.Predicates;
 
             namespace Gen.Data;
 
@@ -383,6 +385,30 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
                     GenItem read = await crudder.SelectByPrimaryKeyAsync(item.Id) ?? throw new InvalidOperationException("The row was not read");
                     return $"{insertedText} | {updated} {read.Mood} {read.Data} {read.Code} {read.OpensAt:HH:mm} {string.Join(",", read.Moods ?? [])}";
                 }
+
+                public static async Task<string> LoadAsync(QuerySession session, string? schema)
+                {
+                    GenItemCrudder crudder = new CrudderFactory(session, new TableMapFactory(session, schema)).Create<GenItemCrudder>();
+                    GenItem CreateItem(string name, string? data) => new() { Name = name, Data = data, Mood = GenItemEnums.Mood.Sad, Code = "X2", Address = IPAddress.Parse("10.0.0.2"), OpensAt = new TimeOnly(8, 15), Token = Guid.NewGuid() };
+                    int unnested = await crudder.BulkInsertUnnestAsync([CreateItem("u1", "{\"b\": 1}"), CreateItem("u2", null)]);
+                    GenItem withArray = CreateItem("c1", "{\"b\": 1}");
+                    if (schema != null)
+                    {
+                        withArray.Moods = ["sad", "happy"];
+                    }
+                    int copied = await crudder.BulkCopyAsync([withArray, CreateItem("c2", null)]);
+                    string refused = "";
+                    try
+                    {
+                        await crudder.BulkInsertUnnestAsync([new GenItem { Name = "u3", Mood = GenItemEnums.Mood.Sad, Moods = ["sad"] }]);
+                    }
+                    catch (NotSupportedException)
+                    {
+                        refused = "refused";
+                    }
+                    long written = await crudder.CountWhereAsync(crudder.Table.Mood.EqualTo(GenItemEnums.Mood.Sad));
+                    return $"{unnested} {copied} {refused} {written}";
+                }
             }
             """;
         string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
@@ -397,7 +423,14 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         const string EXPECTED = "1 1 3 True | 1 Sad {\"a\": 2} X1 09:30 happy,sad";
         Assert.Equal(EXPECTED, await (Task<string>)(run.Invoke(null, [session, null]) ?? throw new InvalidOperationException("The runner returned nothing")));
         Assert.Equal(EXPECTED, await (Task<string>)(run.Invoke(null, [session, "gen_tenant"]) ?? throw new InvalidOperationException("The runner returned nothing")));
-        Assert.Equal((1L, 1L), (await session.GetScalarAsync<long>("SELECT COUNT(*) FROM public.gen_item"), await session.GetScalarAsync<long>("SELECT COUNT(*) FROM gen_tenant.gen_item")));
+
+        //carico altre righe con unnest e con COPY, che devono convertire gli stessi valori
+        MethodInfo load = generated.GetType("Gen.Data.Runner")?.GetMethod("LoadAsync") ?? throw new InvalidOperationException("The runner was not compiled");
+        Assert.Equal("2 2 refused 5", await (Task<string>)(load.Invoke(null, [session, null]) ?? throw new InvalidOperationException("The runner returned nothing")));
+        Assert.Equal("2 2 refused 5", await (Task<string>)(load.Invoke(null, [session, "gen_tenant"]) ?? throw new InvalidOperationException("The runner returned nothing")));
+        Assert.Equal((2L, 2L), (await session.GetScalarAsync<long>("SELECT COUNT(*) FROM public.gen_item WHERE data = '{\"b\": 1}' AND code = 'X2'"), await session.GetScalarAsync<long>("SELECT COUNT(*) FROM gen_tenant.gen_item WHERE data IS NULL AND code = 'X2'")));
+        Assert.Equal(1L, await session.GetScalarAsync<long>("SELECT COUNT(*) FROM gen_tenant.gen_item WHERE moods = '{sad,happy}'"));
+        Assert.Equal((5L, 5L), (await session.GetScalarAsync<long>("SELECT COUNT(*) FROM public.gen_item"), await session.GetScalarAsync<long>("SELECT COUNT(*) FROM gen_tenant.gen_item")));
     }
 
     /// <summary>

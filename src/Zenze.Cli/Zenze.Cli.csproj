@@ -13,6 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Providers\Zenze.Providers.MySql\Zenze.Providers.MySql.csproj" />
     <ProjectReference Include="..\Scaffolding\Zenze.Scaffolding.MySql\Zenze.Scaffolding.MySql.csproj" />
     <ProjectReference Include="..\Providers\Zenze.Providers.PostgreSql\Zenze.Providers.PostgreSql.csproj" />

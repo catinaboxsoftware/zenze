@@ -45,13 +45,13 @@ Database shop: 4 tables
 ### 2. Aggiungi il pacchetto del tuo database
 
 ```bash
-dotnet add package Zenze.Providers.MySql        # MySQL, con MySqlConnector
-dotnet add package Zenze.Providers.MariaDb      # MariaDB, con MySqlConnector
-dotnet add package Zenze.Providers.PostgreSql   # PostgreSQL, con Npgsql
-dotnet add package Zenze.Providers.Sqlite       # SQLite, con Microsoft.Data.Sqlite
+dotnet add package Zenze.Providers.MySql.MySqlConnector         # MySQL, con MySqlConnector
+dotnet add package Zenze.Providers.MariaDb.MySqlConnector       # MariaDB, con MySqlConnector
+dotnet add package Zenze.Providers.PostgreSql.Npgsql            # PostgreSQL, con Npgsql
+dotnet add package Zenze.Providers.Sqlite.MicrosoftDataSqlite   # SQLite, con Microsoft.Data.Sqlite
 ```
 
-Ogni pacchetto porta con sé il driver, il dialetto e il query builder (`Zenze.Ado`, `Zenze.Queries`). Per le entity e i crudder generati aggiungi anche l'ORM:
+Ogni pacchetto porta con sé il driver, il dialetto e il query builder (`Zenze.Ado`, `Zenze.Queries`). Per usare un altro driver ADO.NET, aggiungi solo il pacchetto del dialetto: vedi [Un altro driver](docs/it/databases-and-dialects.md#un-altro-driver). Per le entity e i crudder generati aggiungi anche l'ORM:
 
 ```bash
 dotnet add package Zenze.Orm

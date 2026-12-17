@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>The crudder extensions of Zenze for PostgreSQL that need the Npgsql driver: BulkCopyAsync, which loads entities with the binary COPY, on top of Zenze.Orm.PostgreSql</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zenze.Orm.PostgreSql\Zenze.Orm.PostgreSql.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -18,7 +18,7 @@ public static class SqliteOrmExtensionsScenario
     private static readonly DateTime CreatedAt = new(2026, 1, 1);
 
     /// <summary>
-    /// Updates with the Ignore extensions of SQLite, and checks that BulkCopyAsync refuses a session that is not on Npgsql
+    /// Updates with the Ignore extensions of SQLite, and checks that the bulk writes of PostgreSQL refuse the session
     /// </summary>
     /// <param name="session">The session, on SQLite</param>
     /// <returns>The task</returns>
@@ -34,5 +34,6 @@ public static class SqliteOrmExtensionsScenario
         rows[1].Name = "c";
         Assert.Equal(1, await crudder.UpdateIgnoreAsync(rows[1]));
         await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.BulkCopyAsync([new FixtureEntity { Name = "x", CreatedAt = CreatedAt }]));
+        await Assert.ThrowsAsync<NotSupportedException>(() => crudder.BulkInsertUnnestAsync([new FixtureEntity { Name = "x", CreatedAt = CreatedAt }]));
     }
 }

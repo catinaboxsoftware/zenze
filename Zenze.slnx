@@ -10,9 +10,13 @@
   </Folder>
   <Folder Name="/src/Providers/">
     <Project Path="src/Providers/Zenze.Providers.MariaDb/Zenze.Providers.MariaDb.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.MariaDb.MySqlConnector/Zenze.Providers.MariaDb.MySqlConnector.csproj" />
     <Project Path="src/Providers/Zenze.Providers.MySql/Zenze.Providers.MySql.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.MySql.MySqlConnector/Zenze.Providers.MySql.MySqlConnector.csproj" />
     <Project Path="src/Providers/Zenze.Providers.PostgreSql/Zenze.Providers.PostgreSql.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.PostgreSql.Npgsql/Zenze.Providers.PostgreSql.Npgsql.csproj" />
     <Project Path="src/Providers/Zenze.Providers.Sqlite/Zenze.Providers.Sqlite.csproj" />
+    <Project Path="src/Providers/Zenze.Providers.Sqlite.MicrosoftDataSqlite/Zenze.Providers.Sqlite.MicrosoftDataSqlite.csproj" />
   </Folder>
   <Folder Name="/src/Migrations/">
     <Project Path="src/Migrations/Zenze.Migrations.MariaDb/Zenze.Migrations.MariaDb.csproj" />
@@ -24,6 +28,7 @@
   <Folder Name="/src/Orm/">
     <Project Path="src/Orm/Zenze.Orm.MySql/Zenze.Orm.MySql.csproj" />
     <Project Path="src/Orm/Zenze.Orm.PostgreSql/Zenze.Orm.PostgreSql.csproj" />
+    <Project Path="src/Orm/Zenze.Orm.PostgreSql.Npgsql/Zenze.Orm.PostgreSql.Npgsql.csproj" />
     <Project Path="src/Orm/Zenze.Orm.Sqlite/Zenze.Orm.Sqlite.csproj" />
   </Folder>
   <Folder Name="/src/Scaffolding/">

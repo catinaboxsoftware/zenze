@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
@@ -12,7 +14,7 @@ using Zenze.TestFixtures;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// Runs the crudder extensions of the provider packages (Zenze.Orm.MySql, Zenze.Orm.Sqlite, Zenze.Orm.PostgreSql) on the template table whose name is unique, empty at the start
+/// Runs the crudder extensions of the provider packages (Zenze.Orm.MySql, Zenze.Orm.Sqlite, Zenze.Orm.PostgreSql, Zenze.Orm.PostgreSql.Npgsql) on the template table whose name is unique, empty at the start
 /// </summary>
 public static class OrmExtensionsScenario
 {
@@ -55,18 +57,40 @@ public static class OrmExtensionsScenario
     }
 
     /// <summary>
-    /// Loads rows with BulkCopyAsync: different sets of columns, an auto-increment key at 0, the same transaction as the other writes, a rollback, and the refusals
+    /// Loads rows with the bulk writes of PostgreSQL, BulkCopyAsync and BulkInsertUnnestAsync, which behave in the same way, then more rows than the parameters of a statement allow
     /// </summary>
     /// <param name="session">The session, on PostgreSQL</param>
     /// <returns>The task</returns>
     public static async Task RunPostgreSqlAsync(QuerySession session)
     {
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
-        Assert.Equal(0, await crudder.BulkCopyAsync([]));
+        await RunBulkLoadAsync(session, crudder, rows => crudder.BulkCopyAsync(rows));
+        await RunBulkLoadAsync(session, crudder, rows => crudder.BulkInsertUnnestAsync(rows));
+
+        //senza nessun valore l'istruzione è valida, e si ferma solo sul nome obbligatorio
+        Assert.Equal("23502", (await Assert.ThrowsAnyAsync<DbException>(() => crudder.BulkInsertUnnestAsync([new FixtureEntity { Notes = null }]))).SqlState);
+
+        //con due colonne per riga supero i 65.535 parametri di un comando
+        const int COUNT = 40000;
+        Assert.Equal(COUNT, await crudder.BulkInsertUnnestAsync(Enumerable.Range(1, COUNT).Select(i => new FixtureEntity { Name = $"n{i}", CreatedAt = CreatedAt.AddSeconds(i) })));
+        Assert.Equal(CreatedAt.AddSeconds(777), (await crudder.SelectWhereAsync(crudder.Table.Name.EqualTo("n777")))[0].CreatedAt);
+        Assert.Equal(COUNT, await crudder.DeleteAllAsync());
+    }
+
+    /// <summary>
+    /// Loads rows with a bulk write: different sets of columns, an auto-increment key at 0, the same transaction as the other writes, a rollback, and the refusals
+    /// </summary>
+    /// <param name="session">The session, on PostgreSQL</param>
+    /// <param name="crudder">The crudder of the template table</param>
+    /// <param name="loadAsync">The bulk write</param>
+    /// <returns>The task</returns>
+    private static async Task RunBulkLoadAsync(QuerySession session, FixtureCrudder crudder, Func<IEnumerable<FixtureEntity>, Task<int>> loadAsync)
+    {
+        Assert.Equal(0, await loadAsync([]));
 
         //due insiemi di colonne: con le note e senza, e la chiave a 0 lasciata al database
         List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = CreatedAt }, new() { Name = "b", Notes = "n", CreatedAt = CreatedAt }, new() { Id = 0, Name = "c", CreatedAt = CreatedAt }];
-        Assert.Equal(3, await crudder.BulkCopyAsync(rows));
+        Assert.Equal(3, await loadAsync(rows));
         Assert.Equal(3L, await crudder.CountAsync());
         Assert.Equal(1L, await crudder.CountWhereAsync(crudder.Table.Notes.EqualTo("n")));
         Assert.All(rows, row => Assert.False(row.IsColumnChanged(crudder.Table.Name)));
@@ -74,16 +98,16 @@ public static class OrmExtensionsScenario
         //con un valore nullo scritto e dentro una transazione annullata
         await session.BeginTransactionAsync();
         FixtureEntity withNull = new() { Name = "d", Notes = null, CreatedAt = CreatedAt };
-        Assert.Equal(1, await crudder.BulkCopyAsync([withNull]));
+        Assert.Equal(1, await loadAsync([withNull]));
         await session.RollbackTransactionAsync();
         Assert.Equal(3L, await crudder.CountAsync());
 
         //un nome duplicato fa fallire il caricamento, che non scrive nulla
-        await Assert.ThrowsAnyAsync<Exception>(() => crudder.BulkCopyAsync([new FixtureEntity { Name = "e", CreatedAt = CreatedAt }, new FixtureEntity { Name = "a", CreatedAt = CreatedAt }]));
+        await Assert.ThrowsAnyAsync<Exception>(() => loadAsync([new FixtureEntity { Name = "e", CreatedAt = CreatedAt }, new FixtureEntity { Name = "a", CreatedAt = CreatedAt }]));
         Assert.Equal(3L, await crudder.CountAsync());
 
         //senza colonne impostate il caricamento è rifiutato
-        await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.BulkCopyAsync([new FixtureEntity()]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => loadAsync([new FixtureEntity()]));
         Assert.Equal(3, await crudder.DeleteAllAsync());
     }
 }

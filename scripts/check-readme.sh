@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifica che le istruzioni di installazione del README funzionino con i pacchetti costruiti da questo repository:
 # installa il tool Zenze.Tool da un feed locale, genera il codice di un database SQLite di prova, e compila ed esegue
-# un'app che usa Zenze.Providers.Sqlite e Zenze.Orm con quel codice.
+# un'app che usa Zenze.Providers.Sqlite.MicrosoftDataSqlite e Zenze.Orm con quel codice.
 #
 # Uso: check-readme.sh <cartella dei .nupkg> <versione dei pacchetti>
 set -euo pipefail
@@ -60,7 +60,7 @@ cat > "$work/app/app.csproj" <<CSPROJ
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Zenze.Providers.Sqlite" Version="$version" />
+    <PackageReference Include="Zenze.Providers.Sqlite.MicrosoftDataSqlite" Version="$version" />
     <PackageReference Include="Zenze.Orm" Version="$version" />
   </ItemGroup>
 </Project>
