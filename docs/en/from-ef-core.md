@@ -25,7 +25,7 @@ Zenze does not translate LINQ and does not track a graph of objects: you write t
 | a navigation in a `Where` (`u.Sessions.Any(...)`) | `JoinTableMap` on the crudder, or `AddExists` / `In` with a subquery |
 | `SaveChangesInterceptor` | `ICrudderHook`, run after the write of each entity, in its transaction |
 | `DbTransactionInterceptor.TransactionCommitted` | `AfterCommitAsync` on the session |
-| `Database.BeginTransactionAsync` | `RunInTransactionAsync`, or `BeginTransactionAsync` / `CommitTransactionAsync` on the session; the first two take an `IsolationLevel` |
+| `Database.BeginTransactionAsync` | `RunInTransactionAsync`, or `BeginTransactionAsync` / `CommitTransactionAsync` on the session; the first two take `TransactionOptions` with the isolation level |
 | `FromSql`, `Database.SqlQuery`, `Database.ExecuteSql` | `GetRowsAsync(sql, read, parameters)`, `GetScalarAsync`, `ExecuteAsync(sql, parameters)` |
 | concurrency tokens (`[ConcurrencyCheck]`, row version) | `--concurrency-column` at generation, and `rowversion` without asking: see [Rows changed by someone else](parts-of-the-orm.md#rows-changed-by-someone-else) |
 | `dotnet ef dbcontext scaffold` | `zenze scaffold` |

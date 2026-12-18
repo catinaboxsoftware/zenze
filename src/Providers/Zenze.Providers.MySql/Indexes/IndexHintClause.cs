@@ -7,5 +7,10 @@ namespace Zenze.Providers.MySql;
 /// </summary>
 /// <param name="Type">The type of hint</param>
 /// <param name="IndexNames">The names of the indexes</param>
-/// <param name="Scope">The part of the query the hint applies to</param>
-public sealed record IndexHintClause(IndexHintType Type, IReadOnlyList<string> IndexNames, IndexHintScope Scope = IndexHintScope.All);
+public sealed record IndexHintClause(IndexHintType Type, IReadOnlyList<string> IndexNames)
+{
+    /// <summary>
+    /// Gets the part of the query the hint applies to
+    /// </summary>
+    public IndexHintScope Scope { get; init; } = IndexHintScope.All;
+}

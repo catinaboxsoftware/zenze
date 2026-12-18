@@ -169,7 +169,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// </summary>
     private static bool MayAggregate(IQueryStub stub) => stub switch
     {
-        IColumnMap or ColumnExpression or ValueExpression => false,
+        ColumnMap or ColumnExpression or ValueExpression => false,
         AggregateFunctionExpression => true,
         //controllo solo gli argomenti di una window function: non riduce le righe, ma può contenere un'aggregata (es. SUM(SUM(x)) OVER ())
         WindowExpression window => window.Function.Arguments.Any(MayAggregate),

@@ -52,7 +52,7 @@ public sealed class EntityBaseTests
     {
         FixtureTableMap table = new();
         FixtureEntity source = new() { Id = 42, Name = "stored" };
-        IEntity<FixtureEntity> entity = source;
+        EntityBase<FixtureEntity> entity = source;
         Assert.True(entity.IsColumnChanged(table.Name));
         entity.ClearChangedColumns();
         Assert.False(entity.IsColumnChanged(table.Name));
@@ -91,7 +91,7 @@ public sealed class EntityBaseTests
         FixtureTableMap table = new("manual", "archive");
         FixtureEntity row = new();
         row.Hydrate(new FixtureEntity { Name = "stored", Notes = "original notes" });
-        IEntity<FixtureEntity> entity = row;
+        EntityBase<FixtureEntity> entity = row;
         row.Name = "changed";
         row.Notes = "changed notes";
         entity.SetColumnChange(table.Name, false);
@@ -154,9 +154,9 @@ public sealed class EntityBaseTests
                 {
                     WideTableMap table = new("mapped", "archive");
                     Wide entity = new();
-                    IColumnMap[] columns = [table.C0, table.C63, table.C64, table.C127, table.C128, table.C129];
+                    ColumnMap[] columns = [table.C0, table.C63, table.C64, table.C127, table.C128, table.C129];
                     Action<Wide, int>[] setters = [(row, value) => row.C0 = value, (row, value) => row.C63 = value, (row, value) => row.C64 = value, (row, value) => row.C127 = value, (row, value) => row.C128 = value, (row, value) => row.C129 = value];
-                    foreach (IColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in ((ITableMap)table).Columns)
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         entity.SetColumnChange(column, false);
@@ -188,26 +188,26 @@ public sealed class EntityBaseTests
                     Wide withKeys = entity.Clone(includePrimaryKey: true);
                     Assert.Equal((entity.C0, entity.C64, entity.C128), (withKeys.C0, withKeys.C64, withKeys.C128));
                     Assert.Equal(entity.C129, clone.C129);
-                    foreach (IColumnMap column in columns)
+                    foreach (ColumnMap column in columns)
                     {
                         Assert.Equal(column.Name is not ("c0" or "c64" or "c128"), clone.IsColumnChanged(column));
                         Assert.Null(clone.GetOriginalValue(column));
                     }
                     Assert.False(clone.IsColumnChanged(table.C130));
                     entity.MarkAllColumnsChanged();
-                    foreach (IColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in ((ITableMap)table).Columns)
                     {
                         Assert.True(entity.IsColumnChanged(column));
                     }
                     entity.Hydrate(clone);
-                    foreach (IColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in ((ITableMap)table).Columns)
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         Assert.Null(entity.GetOriginalValue(column));
                     }
                     entity.MarkAllColumnsChanged();
                     entity.ClearChangedColumns();
-                    foreach (IColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in ((ITableMap)table).Columns)
                     {
                         Assert.False(entity.IsColumnChanged(column));
                     }

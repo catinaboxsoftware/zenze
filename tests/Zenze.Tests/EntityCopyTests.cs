@@ -49,7 +49,7 @@ public sealed class EntityCopyTests
         FixtureEntity source = new() { Id = 42, Name = "source" };
         FixtureEntity target = new();
         target.Hydrate(new FixtureEntity { Id = 7, Name = "stored" });
-        IEntity<FixtureEntity> entity = source;
+        EntityBase<FixtureEntity> entity = source;
         entity.CopyTo(target);
         Assert.Equal((7, "source"), (target.Id, target.Name));
         Assert.False(target.IsColumnChanged(table.Id));
@@ -100,7 +100,7 @@ public sealed class EntityCopyTests
         FixtureEntity source = new() { Id = 42, Name = "stored", Status = FixtureEnums.Status.Published };
         FixtureEntity target = new() { Name = "pending" };
 
-        IEntity<FixtureEntity> entity = target;
+        EntityBase<FixtureEntity> entity = target;
         entity.Hydrate(source);
 
         Assert.Equal((source.Id, source.Name, source.Status), (target.Id, target.Name, target.Status));

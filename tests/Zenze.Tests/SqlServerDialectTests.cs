@@ -164,14 +164,14 @@ public sealed class SqlServerDialectTests
     public void GivesTheParametersTheirType()
     {
         object? Convert(object? value) => SqlServerDialect.Instance.ConvertParameterValue(value);
-        Assert.Equal(new DbParameterValue("a", DbType.String, 4000), Convert("a"));
+        Assert.Equal(new DbParameterValue("a", DbType.String) { Size = 4000 }, Convert("a"));
         Assert.Equal(-1, (Convert(new string('x', 4001)) as DbParameterValue)?.Size);
         Assert.Equal(new DbParameterValue(5L, DbType.Int64), Convert(5u));
         Assert.Equal(new DbParameterValue(5, DbType.Int32), Convert(DayOfWeek.Friday));
-        Assert.Equal(new DbParameterValue(1.25m, DbType.Decimal, Precision: 18, Scale: 2), Convert(1.25m));
-        Assert.Equal(new DbParameterValue(-12345678901234567.25m, DbType.Decimal, Precision: 29, Scale: 2), Convert(-12345678901234567.25m));
+        Assert.Equal(new DbParameterValue(1.25m, DbType.Decimal) { Precision = 18, Scale = 2 }, Convert(1.25m));
+        Assert.Equal(new DbParameterValue(-12345678901234567.25m, DbType.Decimal) { Precision = 29, Scale = 2 }, Convert(-12345678901234567.25m));
         Assert.Equal(DbType.DateTime2, (Convert(DateTime.UtcNow) as DbParameterValue)?.DbType);
-        DbParameterValue chosen = new("a", DbType.AnsiStringFixedLength, 3);
+        DbParameterValue chosen = new("a", DbType.AnsiStringFixedLength) { Size = 3 };
         Assert.Same(chosen, Convert(chosen));
         Assert.Null(Convert(null));
 
@@ -222,9 +222,9 @@ public sealed class SqlServerDialectTests
         public ColumnMap<int> Id { get; }
 
         /// <inheritdoc />
-        protected override IEnumerable<IColumnMap> GetColumns() => [Id];
+        protected override IEnumerable<ColumnMap> GetColumns() => [Id];
 
         /// <inheritdoc />
-        protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [Id];
+        protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [Id];
     }
 }

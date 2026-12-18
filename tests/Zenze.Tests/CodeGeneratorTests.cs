@@ -103,7 +103,9 @@ public sealed class CodeGeneratorTests
 
         IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Singularize: true, EntityNames: new Dictionary<string, string> { ["i"] = "LetterI" })).CreateFiles(schema);
 
-        Assert.Throws<ArgumentException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])));
+        //il nome I è quello di un tipo di Zenze (ITableMap, ICrudder): con il suffisso predefinito si risolve, con un suffisso che dà un altro nome riservato no
+        Assert.Contains(new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])), file => file.Content.Contains("class IEntity"));
+        Assert.Throws<ArgumentException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "TableMap")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])));
 
         //compilo i file generati insieme alle librerie di Zenze e del framework
         string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);

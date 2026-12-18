@@ -48,7 +48,7 @@ public static class QuerySessionStreamingExtensions
     public static IAsyncEnumerable<TRow> GetRowsStreamingAsync<TRow>(this QuerySession session, IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(session.Dialect);
-        return DbSessionStreamingExtensions.GetRowsStreamingAsync<TRow>(session.Session, sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
+        return DbSessionStreamingExtensions.GetRowsStreamingAsync<TRow>(session.Session, sql, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
     }
 
     /// <summary>
@@ -63,6 +63,6 @@ public static class QuerySessionStreamingExtensions
     public static IAsyncEnumerable<TRow> GetRowsStreamingAsync<TRow>(this QuerySession session, IQuery query, Func<DbDataReader, TRow> hydrate, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(session.Dialect);
-        return DbSessionStreamingExtensions.GetRowsStreamingAsync(session.Session, sql, hydrate, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
+        return DbSessionStreamingExtensions.GetRowsStreamingAsync(session.Session, sql, hydrate, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
     }
 }

@@ -30,9 +30,19 @@ public sealed class RecordingDbSession : IDbSession
     public List<bool> PreparedBatches { get; } = [];
 
     /// <summary>
-    /// Gets the isolation level of each transaction begun and of each action run in a transaction with a level, in order
+    /// Gets the isolation level of each transaction begun with options and of each action run in a transaction with options, in order
     /// </summary>
     public List<IsolationLevel> IsolationLevels { get; } = [];
+
+    /// <summary>
+    /// Gets how many actions were registered to run before the commit
+    /// </summary>
+    public int BeforeCommitCount { get; private set; }
+
+    /// <summary>
+    /// Gets how many actions were registered to run after a rollback
+    /// </summary>
+    public int AfterRollbackCount { get; private set; }
 
     /// <inheritdoc />
     public DbTransaction? CurrentTransaction => null;
@@ -50,9 +60,9 @@ public sealed class RecordingDbSession : IDbSession
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
-    public Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    public Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default)
     {
-        IsolationLevels.Add(isolationLevel);
+        IsolationLevels.Add(options.IsolationLevel);
         return Task.CompletedTask;
     }
 
@@ -66,9 +76,9 @@ public sealed class RecordingDbSession : IDbSession
     public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => action(cancellationToken);
 
     /// <inheritdoc />
-    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
     {
-        IsolationLevels.Add(isolationLevel);
+        IsolationLevels.Add(options.IsolationLevel);
         return action(cancellationToken);
     }
 
@@ -142,6 +152,20 @@ public sealed class RecordingDbSession : IDbSession
         Sql.Add(sql);
         PreparedSql.Add(options?.Prepare ?? PrepareCommands);
         return Task.FromResult<DataRowView?>(null);
+    }
+
+    /// <inheritdoc />
+    public Task BeforeCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        BeforeCommitCount++;
+        return action(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task AfterRollbackAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        AfterRollbackCount++;
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />

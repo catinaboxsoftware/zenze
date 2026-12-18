@@ -41,7 +41,7 @@ public static class MigrationServiceProviderExtensions
                 await using AsyncServiceScope scope = services.CreateAsyncScope();
                 QuerySession session = key == null ? scope.ServiceProvider.GetRequiredService<QuerySession>() : scope.ServiceProvider.GetRequiredKeyedService<QuerySession>(key);
                 DatabaseTarget target = key == null ? scope.ServiceProvider.GetRequiredService<DatabaseTarget>() : scope.ServiceProvider.GetRequiredKeyedService<DatabaseTarget>(key);
-                int count = await runner.ApplyAsync(new MigrationTarget(name, session, target.Schema), cancellationToken);
+                int count = await runner.ApplyAsync(new MigrationTarget(name, session) { Schema = target.Schema }, cancellationToken);
                 applied.Add(name, count);
                 logger?.LogInformation("Database {Name}: {Count} migration scripts applied", name, count);
             }

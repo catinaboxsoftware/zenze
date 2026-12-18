@@ -1,4 +1,3 @@
-using System;
 using System.Data;
 using System.Data.Common;
 using System.Threading;
@@ -18,20 +17,12 @@ public interface IExternalTransactionManager
     DbTransaction? Current { get; }
 
     /// <summary>
-    /// Begins a transaction on the shared connection, which becomes <see cref="Current"/>
+    /// Begins a transaction on the shared connection, which becomes <see cref="Current"/>, applying the options given (at least the isolation level, when it is not <see cref="IsolationLevel.Unspecified"/>)
     /// </summary>
+    /// <param name="options">The options of the transaction</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The task</returns>
-    Task BeginAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Begins a transaction with an isolation level on the shared connection, which becomes <see cref="Current"/>
-    /// </summary>
-    /// <param name="isolationLevel">The isolation level, or <see cref="IsolationLevel.Unspecified"/> for the one of a transaction begun without a level</param>
-    /// <param name="cancellationToken">Cancels the operation</param>
-    /// <returns>The task</returns>
-    /// <exception cref="NotSupportedException">Thrown when this manager, written before the isolation level was added, does not implement it</exception>
-    Task BeginAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default) => isolationLevel == IsolationLevel.Unspecified ? BeginAsync(cancellationToken) : throw new NotSupportedException($"{GetType().Name} does not choose the isolation level of a transaction: implement BeginAsync with the level");
+    Task BeginAsync(TransactionOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Commits the transaction begun by <c>BeginAsync</c>

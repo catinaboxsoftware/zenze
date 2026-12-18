@@ -4,7 +4,8 @@ using Zenze.Queries.Dialects;
 namespace Zenze.Queries.Mapping;
 
 /// <summary>
-/// Represents a mapping of a table in the database, including its name and columns. As you can have multiple mappings for the same table (e.g. in different queries), the table map also includes an optional alias to distinguish between them
+/// Represents a mapping of a table in the database, including its name and columns. As you can have multiple mappings for the same table (e.g. in different queries), the table map also includes an optional alias to distinguish between them.
+/// It stays an interface, unlike <see cref="ColumnMap"/>, because <see cref="TableMapBase"/> implements it explicitly: a generated map has a property for each column, and a column called <c>name</c> or <c>schema</c> must not clash with the members of the map
 /// </summary>
 public interface ITableMap : IQueryStub
 {
@@ -19,17 +20,17 @@ public interface ITableMap : IQueryStub
     /// <summary>
     /// Gets the alias of the table, if any. The alias belongs to the instance and cannot be overridden in a query:
     /// to use the same table with different aliases (e.g. in a self-join), create one instance per alias.
-    /// Mapped columns read it through <see cref="IColumnMap.OwningTable"/>.
+    /// Mapped columns read it through <see cref="ColumnMap.OwningTable"/>.
     /// </summary>
     string? Alias { get; }
     /// <summary>
     /// Gets the collection of column mappings for this table
     /// </summary>
-    IEnumerable<IColumnMap> Columns { get; }
+    IEnumerable<ColumnMap> Columns { get; }
     /// <summary>
     /// Gets the columns of the primary key, in order
     /// </summary>
-    IReadOnlyList<IColumnMap> PrimaryKey { get; }
+    IReadOnlyList<ColumnMap> PrimaryKey { get; }
     /// <summary>
     /// Gets whether the table has triggers, for the databases where they change how its rows are read back and counted (SQL Server); false for a map that does not say
     /// </summary>

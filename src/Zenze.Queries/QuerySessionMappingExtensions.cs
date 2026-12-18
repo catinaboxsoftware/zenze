@@ -37,7 +37,7 @@ public static class QuerySessionMappingExtensions
     public static Task<List<TRow>> GetRowsAsync<TRow>(this QuerySession session, IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(session.Dialect);
-        return DbSessionMappingExtensions.GetRowsAsync<TRow>(session, sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
+        return DbSessionMappingExtensions.GetRowsAsync<TRow>(session, sql, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
     }
 
     /// <summary>
@@ -64,6 +64,6 @@ public static class QuerySessionMappingExtensions
     public static Task<TRow?> GetRowAsync<TRow>(this QuerySession session, IQuery query, CancellationToken cancellationToken = default)
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(session.Dialect);
-        return DbSessionMappingExtensions.GetRowAsync<TRow>(session, sql, new CommandOptions(parameters, query.GetPrepared()), cancellationToken);
+        return DbSessionMappingExtensions.GetRowAsync<TRow>(session, sql, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
     }
 }

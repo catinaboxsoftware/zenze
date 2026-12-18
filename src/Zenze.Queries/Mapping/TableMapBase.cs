@@ -35,12 +35,12 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// <summary>
     /// The mapped columns, read once from <see cref="GetColumns"/>
     /// </summary>
-    private IReadOnlyList<IColumnMap>? _columns;
+    private IReadOnlyList<ColumnMap>? _columns;
 
     /// <summary>
     /// The primary key, read once from <see cref="GetPrimaryKey"/>
     /// </summary>
-    private IReadOnlyList<IColumnMap>? _primaryKey;
+    private IReadOnlyList<ColumnMap>? _primaryKey;
 
     /// <inheritdoc />
     string ITableMap.Name => _name;
@@ -56,14 +56,14 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
 
     /// <inheritdoc />
     /// <remarks>Read once and kept: when two threads ask at the same time the first list kept is the one both get</remarks>
-    IEnumerable<IColumnMap> ITableMap.Columns
+    IEnumerable<ColumnMap> ITableMap.Columns
     {
         get
         {
-            IReadOnlyList<IColumnMap>? columns = Volatile.Read(ref _columns);
+            IReadOnlyList<ColumnMap>? columns = Volatile.Read(ref _columns);
             if (columns == null)
             {
-                IReadOnlyList<IColumnMap> built = [.. GetColumns()];
+                IReadOnlyList<ColumnMap> built = [.. GetColumns()];
                 columns = Interlocked.CompareExchange(ref _columns, built, null) ?? built;
             }
             return columns;
@@ -72,14 +72,14 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
 
     /// <inheritdoc />
     /// <remarks>Read once and kept: when two threads ask at the same time the first list kept is the one both get</remarks>
-    IReadOnlyList<IColumnMap> ITableMap.PrimaryKey
+    IReadOnlyList<ColumnMap> ITableMap.PrimaryKey
     {
         get
         {
-            IReadOnlyList<IColumnMap>? primaryKey = Volatile.Read(ref _primaryKey);
+            IReadOnlyList<ColumnMap>? primaryKey = Volatile.Read(ref _primaryKey);
             if (primaryKey == null)
             {
-                IReadOnlyList<IColumnMap> built = GetPrimaryKey();
+                IReadOnlyList<ColumnMap> built = GetPrimaryKey();
                 primaryKey = Interlocked.CompareExchange(ref _primaryKey, built, null) ?? built;
             }
             return primaryKey;
@@ -96,11 +96,11 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// Gets the mapped columns, in the table order
     /// </summary>
     /// <returns>The columns</returns>
-    protected abstract IEnumerable<IColumnMap> GetColumns();
+    protected abstract IEnumerable<ColumnMap> GetColumns();
 
     /// <summary>
     /// Gets the columns of the primary key, in order
     /// </summary>
     /// <returns>The key columns</returns>
-    protected abstract IReadOnlyList<IColumnMap> GetPrimaryKey();
+    protected abstract IReadOnlyList<ColumnMap> GetPrimaryKey();
 }

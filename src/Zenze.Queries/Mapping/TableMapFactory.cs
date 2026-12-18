@@ -79,7 +79,7 @@ public sealed class TableMapFactory(QuerySession? session = null, string? schema
     private TTableMap Create<TTableMap>(string? alias, string? schemaReference, ITableMap? callerTable, bool inheritsSchema) where TTableMap : ITableMap<TTableMap>
     {
         //risolvo i riferimenti una volta sola e mantengo intatto lo schema già risolto del chiamante
-        Func<string, string>? resolve = _resolver == null ? null : reference => _resolver(new SchemaResolutionContext(reference, callerTable, Session));
+        Func<string, string>? resolve = _resolver == null ? null : reference => _resolver(new SchemaResolutionContext(reference) { CallerTable = callerTable, Session = Session });
         string? physicalSchema = inheritsSchema ? callerTable?.Schema : TableMapNames.ResolveSchema(schemaReference, resolve);
         Dictionary<string, string> typeSchemas = new(StringComparer.Ordinal);
         foreach (string reference in TTableMap.TypeSchemaReferences)

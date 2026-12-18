@@ -63,7 +63,7 @@ public sealed partial class FixtureCrudder : CrudderBase<FixtureCrudder, Fixture
     }
 
     /// <inheritdoc />
-    protected override object? GetColumnValue(FixtureEntity entity, IColumnMap column, bool useDbValue) => column.Name switch
+    protected override object? GetColumnValue(FixtureEntity entity, ColumnMap column, bool useDbValue) => column.Name switch
     {
         "id" => entity.Id,
         "name" => entity.Name,

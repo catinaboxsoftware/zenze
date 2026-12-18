@@ -33,7 +33,7 @@ public static class SqlClientCrudderExtensions
     public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
         where TTableMap : ITableMap<TTableMap>
-        where TEntity : class, IEntity<TEntity>
+        where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.BulkWriteAsync(entities, async (session, columns, rows, ct) =>
@@ -46,7 +46,7 @@ public static class SqlClientCrudderExtensions
             const SqlBulkCopyOptions OPTIONS = SqlBulkCopyOptions.CheckConstraints | SqlBulkCopyOptions.FireTriggers | SqlBulkCopyOptions.KeepNulls | SqlBulkCopyOptions.KeepIdentity;
             using SqlBulkCopy bulkCopy = new(connection, OPTIONS, command.Transaction as SqlTransaction) { DestinationTableName = session.Dialect.WrapTableName(crudder.Table.QualifiedName), BulkCopyTimeout = 0 };
             using DataTable table = new();
-            foreach (IColumnMap column in columns)
+            foreach (ColumnMap column in columns)
             {
                 table.Columns.Add(column.Name, typeof(object));
                 bulkCopy.ColumnMappings.Add(column.Name, column.Name);

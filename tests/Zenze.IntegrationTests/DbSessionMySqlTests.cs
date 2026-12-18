@@ -206,7 +206,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         await external.ExecuteAsync("INSERT INTO session_lazy VALUES (1)");
 
         //il chiamante apre la transazione dopo la creazione della sessione: la sessione la usa e il rollback annulla l'inserimento
-        await manager.BeginAsync();
+        await manager.BeginAsync(new TransactionOptions());
         Assert.True(external.InTransaction);
         await external.ExecuteAsync("INSERT INTO session_lazy VALUES (2)");
         await Assert.ThrowsAsync<InvalidOperationException>(() => external.CommitTransactionAsync());
@@ -249,7 +249,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         Assert.True(committedWhenRun);
 
         //dentro una transazione del chiamante mi unisco: non confermo, e il rollback del chiamante annulla l'inserimento
-        await manager.BeginAsync();
+        await manager.BeginAsync(new TransactionOptions());
         await external.RunInTransactionAsync(async ct => await external.ExecuteAsync("INSERT INTO session_managed VALUES (3)", cancellationToken: ct));
         Assert.True(external.InTransaction);
         await manager.RollbackAsync();
@@ -337,5 +337,41 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         await using MySqlDataSource source = new(db.ConnectionString);
         await IsolationLevelScenario.RunJoinsAsync(source);
         await IsolationLevelScenario.RunReadsAsync(source, true);
+    }
+
+    /// <summary>
+    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// </summary>
+    [Fact]
+    public async Task ActionsRunBeforeTheCommit()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await BeforeCommitScenario.RunAsync(source, MySqlDialect.Instance, "CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
+    }
+
+    /// <summary>
+    /// When the connection breaks during a transaction the session says that the transaction is lost, runs the actions registered for the rollback and drops those of the commit.
+    /// </summary>
+    [Fact]
+    public async Task BrokenConnectionCountsAsARollback()
+    {
+        string rootConnectionString = new MySqlConnectionStringBuilder(db.ConnectionString) { UserID = "root" }.ConnectionString;
+        await using MySqlDataSource dataSource = new(rootConnectionString);
+        await using DbSession session = new(dataSource);
+        await using DbSession killer = new(dataSource);
+        List<string> log = [];
+        await session.BeginTransactionAsync();
+        long connectionId = await session.GetScalarAsync<long>("SELECT CONNECTION_ID()");
+        await session.AfterRollbackAsync(_ => Task.Run(() => log.Add("rolled back")));
+        await session.AfterCommitAsync(_ => Task.Run(() => log.Add("committed")));
+
+        //chiudo la connessione dal server: il primo comando fallisce, il successivo dice che la transazione è persa
+        await killer.ExecuteAsync($"KILL {connectionId}");
+        await Assert.ThrowsAnyAsync<Exception>(() => session.GetScalarAsync<int>("SELECT 1"));
+        InvalidOperationException lost = await Assert.ThrowsAsync<InvalidOperationException>(() => session.GetScalarAsync<int>("SELECT 1"));
+        Assert.Contains("lost", lost.Message);
+        Assert.Equal(["rolled back"], log);
+        Assert.False(session.InTransaction);
+        Assert.Equal(1, await session.GetScalarAsync<int>("SELECT 1"));
     }
 }

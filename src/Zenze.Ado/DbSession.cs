@@ -46,6 +46,11 @@ public sealed class DbSession : IDbSession
     private IsolationLevel _isolationLevel;
 
     /// <summary>
+    /// The options of a transaction begun without options
+    /// </summary>
+    private static readonly TransactionOptions _defaultOptions = new();
+
+    /// <summary>
     /// Whether the session owns the connection and its transactions: false when they belong to the caller (e.g. another data access library)
     /// </summary>
     private readonly bool _ownsConnection;
@@ -66,9 +71,34 @@ public sealed class DbSession : IDbSession
     internal bool IsStreaming { get; set; }
 
     /// <summary>
+    /// The actions to run inside the current transaction before its commit, in order
+    /// </summary>
+    private readonly List<Func<CancellationToken, Task>> _beforeCommitActions = [];
+
+    /// <summary>
+    /// Whether the actions before the commit are running, so that they cannot begin, commit or roll back the transaction they are part of
+    /// </summary>
+    private bool _isRunningBeforeCommit;
+
+    /// <summary>
+    /// Whether the actions after the rollback are running, so that they cannot begin a transaction that the caller did not ask for
+    /// </summary>
+    private bool _isRunningAfterRollback;
+
+    /// <summary>
+    /// Whether an action before the commit failed, so that the open transaction can only be rolled back
+    /// </summary>
+    private bool _isCommitRefused;
+
+    /// <summary>
     /// The actions to run after the commit of the current transaction, in order
     /// </summary>
     private readonly List<Func<CancellationToken, Task>> _afterCommitActions = [];
+
+    /// <summary>
+    /// The actions to run after the rollback of the current transaction, in order
+    /// </summary>
+    private readonly List<Func<CancellationToken, Task>> _afterRollbackActions = [];
 
     /// <summary>
     /// Creates a session that opens its own connection from a data source, at the first command, and closes it when disposed
@@ -205,34 +235,27 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => BeginTransactionAsync(IsolationLevel.Unspecified, cancellationToken);
+    public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => BeginTransactionAsync(_defaultOptions, cancellationToken);
 
     /// <inheritdoc />
-    public async Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    public async Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        CheckNotRunningTransactionActions();
         CheckNotStreaming();
         if (_transactionManager != null)
         {
             if (InTransaction) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
-
-            //senza un livello chiamo il metodo di sempre, così un gestore che non conosce i livelli continua a funzionare
-            if (isolationLevel == IsolationLevel.Unspecified)
-            {
-                await _transactionManager.BeginAsync(cancellationToken);
-            }
-            else
-            {
-                await _transactionManager.BeginAsync(isolationLevel, cancellationToken);
-            }
+            await _transactionManager.BeginAsync(options, cancellationToken);
             _ownsManagedTransaction = true;
-            _isolationLevel = isolationLevel;
+            _isolationLevel = options.IsolationLevel;
             return;
         }
         if (!_ownsConnection) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
         if (_transaction != null) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
         DbConnection connection = await OpenConnectionAsync(cancellationToken);
-        _transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken);
-        _isolationLevel = isolationLevel;
+        _transaction = await connection.BeginTransactionAsync(options.IsolationLevel, cancellationToken);
+        _isolationLevel = options.IsolationLevel;
     }
 
     /// <inheritdoc />
@@ -242,10 +265,14 @@ public sealed class DbSession : IDbSession
         CheckNotStreaming();
         DbTransaction? transaction = _transactionManager != null ? null : GetOwnedTransaction();
         if (_transactionManager != null && !_ownsManagedTransaction) throw new InvalidOperationException("The transaction belongs to the caller, who commits it");
+        CheckNotRunningTransactionActions();
+        if (_isCommitRefused) throw new InvalidOperationException("An action before the commit failed: roll the transaction back");
+        await RunBeforeCommitActionsAsync(cancellationToken);
         Func<CancellationToken, Task>[] afterCommitActions = [.. _afterCommitActions];
         _afterCommitActions.Clear();
 
-        //chiudo la transazione anche se il commit fallisce, così la sessione può aprirne un'altra; un commit fallito scarta le azioni rimandate
+        //chiudo la transazione anche se il commit fallisce, così la sessione può aprirne un'altra; un commit fallito scarta le azioni rimandate, perché non si sa se i dati sono stati confermati
+        _afterRollbackActions.Clear();
         try
         {
             if (_transactionManager != null) await _transactionManager.CommitAsync(cancellationToken);
@@ -281,64 +308,74 @@ public sealed class DbSession : IDbSession
         CheckNotStreaming();
         DbTransaction? transaction = _transactionManager != null ? null : GetOwnedTransaction();
         if (_transactionManager != null && !_ownsManagedTransaction) throw new InvalidOperationException("The transaction belongs to the caller, who rolls it back");
+        CheckNotRunningTransactionActions();
+        _beforeCommitActions.Clear();
+        _isCommitRefused = false;
         _afterCommitActions.Clear();
 
-        //chiudo la transazione anche se il rollback fallisce, così la sessione può aprirne un'altra
+        //chiudo la transazione anche se il rollback fallisce, così la sessione può aprirne un'altra; tengo l'errore per eseguire comunque le azioni dopo il rollback, perché la transazione è finita
+        Exception? rollbackError = null;
         try
         {
             if (_transactionManager != null) await _transactionManager.RollbackAsync(cancellationToken);
             else if (transaction != null) await transaction.RollbackAsync(cancellationToken);
         }
+        catch (Exception exception)
+        {
+            rollbackError = exception;
+        }
         finally
         {
             _transaction = null;
             _ownsManagedTransaction = false;
+            _isCommitRefused = false;
             if (transaction != null) await transaction.DisposeAsync();
         }
+
+        //rilancio l'errore del rollback e quelli delle azioni, che girano tutte anche se una fallisce
+        List<Exception> errors = await RunAfterRollbackActionsAsync(cancellationToken);
+        if (rollbackError != null) errors.Insert(0, rollbackError);
+        if (errors.Count == 1) ExceptionDispatchInfo.Throw(errors[0]);
+        if (errors.Count > 1) throw new AggregateException("The rollback or more actions run after it failed; nothing was committed", errors);
     }
 
     /// <inheritdoc />
-    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => RunInTransactionAsync(action, IsolationLevel.Unspecified, exceptionHandler, cancellationToken);
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => RunInTransactionAsync(action, _defaultOptions, exceptionHandler, cancellationToken);
 
     /// <inheritdoc />
-    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        IsolationLevel isolationLevel = options.IsolationLevel;
         //apro una transazione solo se la sessione non è già in una e la connessione è mia: altrimenti mi unisco, e commit e rollback spettano ad altri
         bool opens = !InTransaction && (_ownsConnection || _transactionManager != null);
         if (opens)
         {
-            await BeginTransactionAsync(isolationLevel, cancellationToken);
+            await BeginTransactionAsync(options, cancellationToken);
         }
         else if (isolationLevel != IsolationLevel.Unspecified)
         {
-            //il livello non si cambia a transazione aperta: se non è quello chiesto lo segnalo; di una transazione aperta da altri conosco solo quello detto dal driver
+            //rifiuto un livello diverso da quello della transazione aperta, che non si può cambiare; di una transazione aperta da altri prendo quello detto dal driver
             DbTransaction transaction = CurrentTransaction ?? throw new InvalidOperationException($"The isolation level {isolationLevel} needs a transaction, and those of an external connection belong to the caller: begin it before");
             IsolationLevel current = OwnsCurrentTransaction ? _isolationLevel : transaction.IsolationLevel;
-            if (current == IsolationLevel.Unspecified)
-            {
-                throw new InvalidOperationException($"The open transaction was begun without an isolation level and cannot become {isolationLevel}: ask for the level where the transaction begins");
-            }
-            if (current != isolationLevel)
-            {
-                throw new InvalidOperationException($"The open transaction has the isolation level {current} and cannot become {isolationLevel}: ask for the level where the transaction begins");
-            }
+            if (current == IsolationLevel.Unspecified) throw new InvalidOperationException($"The open transaction was begun without an isolation level and cannot become {isolationLevel}: ask for the level where the transaction begins");
+            if (current != isolationLevel) throw new InvalidOperationException($"The open transaction has the isolation level {current} and cannot become {isolationLevel}: ask for the level where the transaction begins");
         }
         try
         {
             await action(cancellationToken);
+
+            //eseguo qui le azioni prima del commit, così un loro errore annulla la transazione come quello dell'azione
+            if (opens) await RunBeforeCommitActionsAsync(cancellationToken);
         }
         catch (Exception exception)
         {
-            //annullo la transazione che ho aperto io e ignoro un errore del rollback, per non nascondere l'errore originale
+            //annullo la transazione che ho aperto io e ignoro un errore del rollback o delle azioni dopo di esso, per non nascondere l'errore originale
             try
             {
                 if (opens && (_transaction != null || _ownsManagedTransaction)) await RollbackTransactionAsync(CancellationToken.None);
             }
-            catch (DbException)
-            {
-                //ignoro: l'errore da gestire è quello originale
-            }
-            catch (InvalidOperationException)
+            catch (Exception)
             {
                 //ignoro: l'errore da gestire è quello originale
             }
@@ -350,6 +387,30 @@ public sealed class DbSession : IDbSession
 
         //confermo fuori dal try: un errore del commit o delle azioni dopo il commit va al chiamante senza passare dal gestore, perché non c'è stato un rollback da gestire; non annullo il commit a metà, il suo esito resterebbe incerto
         if (opens) await CommitTransactionAsync(CancellationToken.None);
+    }
+
+    /// <inheritdoc />
+    public async Task BeforeCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (InTransaction && !OwnsCurrentTransaction) throw new InvalidOperationException("The transaction of an external connection belongs to the caller, who commits it: run the action before its commit");
+
+        //se sono in una transazione rimando l'azione al commit, altrimenti i dati sono già confermati e la eseguo subito
+        if (InTransaction) _beforeCommitActions.Add(action);
+        else await action(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task AfterRollbackAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (InTransaction && !OwnsCurrentTransaction) throw new InvalidOperationException("The transaction of an external connection belongs to the caller, who knows when it is rolled back: run the action after its rollback");
+
+        //senza transazione non c'è niente da annullare, quindi l'azione non girerebbe mai
+        if (InTransaction) _afterRollbackActions.Add(action);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -463,7 +524,9 @@ public sealed class DbSession : IDbSession
     {
         if (_disposed) return;
         _disposed = true;
+        _beforeCommitActions.Clear();
         _afterCommitActions.Clear();
+        _afterRollbackActions.Clear();
 
         //se la connessione è del chiamante la chiudo solo se l'ho aperta io; una transazione che ho aperto con il gestore e non ho concluso la annullo
         if (!_ownsConnection)
@@ -495,7 +558,9 @@ public sealed class DbSession : IDbSession
     {
         if (_disposed) return;
         _disposed = true;
+        _beforeCommitActions.Clear();
         _afterCommitActions.Clear();
+        _afterRollbackActions.Clear();
 
         //se la connessione è del chiamante la chiudo solo se l'ho aperta io; una transazione che ho aperto con il gestore e non ho concluso la annullo, aspettando l'esito perché qui non posso essere asincrono
         if (!_ownsConnection)
@@ -574,7 +639,15 @@ public sealed class DbSession : IDbSession
             bool hadTransaction = _ownsConnection ? _transaction != null : InTransaction;
             if (_ownsConnection) _transaction = null;
             await _connection.CloseAsync();
-            if (hadTransaction) throw new InvalidOperationException("The connection broke during a transaction, which is lost: start the work again");
+            if (hadTransaction)
+            {
+                //la transazione persa vale come annullata: scarto le azioni del commit ed eseguo quelle dopo il rollback
+                _beforeCommitActions.Clear();
+                _afterCommitActions.Clear();
+                _isCommitRefused = false;
+                List<Exception> errors = await RunAfterRollbackActionsAsync(cancellationToken);
+                throw new InvalidOperationException("The connection broke during a transaction, which is lost: start the work again", errors.Count > 0 ? new AggregateException(errors) : null);
+            }
         }
         if (_connection.State != ConnectionState.Open)
         {
@@ -582,6 +655,78 @@ public sealed class DbSession : IDbSession
             if (!_ownsConnection) _openedExternalConnection = true;
         }
         return _connection;
+    }
+
+    /// <summary>
+    /// Runs the actions registered to run before the commit, in order and also those added while they run, until none is left;
+    /// when one throws the others and the actions after the commit are dropped, and the transaction stays open for the caller to roll it back
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the actions</param>
+    private async Task RunBeforeCommitActionsAsync(CancellationToken cancellationToken)
+    {
+        //scorro la coda per posizione, così un'azione aggiunta mentre le altre girano viene eseguita nello stesso commit
+        _isRunningBeforeCommit = true;
+        try
+        {
+            for (int index = 0; index < _beforeCommitActions.Count; index++)
+            {
+                await _beforeCommitActions[index](cancellationToken);
+            }
+        }
+        catch
+        {
+            //senza commit le azioni dopo il commit non devono girare, e un nuovo commit salterebbe le azioni non eseguite: la transazione si può solo annullare
+            _afterCommitActions.Clear();
+            _isCommitRefused = true;
+            throw;
+        }
+        finally
+        {
+            _beforeCommitActions.Clear();
+            _isRunningBeforeCommit = false;
+        }
+    }
+
+    /// <summary>
+    /// Runs the actions registered to run after the rollback, all of them even when one fails, and empties the queue
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the actions</param>
+    /// <returns>The errors of the actions that failed, in order</returns>
+    private async Task<List<Exception>> RunAfterRollbackActionsAsync(CancellationToken cancellationToken)
+    {
+        Func<CancellationToken, Task>[] actions = [.. _afterRollbackActions];
+        _afterRollbackActions.Clear();
+        List<Exception> errors = [];
+        _isRunningAfterRollback = true;
+        try
+        {
+            foreach (Func<CancellationToken, Task> action in actions)
+            {
+                try
+                {
+                    await action(cancellationToken);
+                }
+                catch (Exception exception)
+                {
+                    errors.Add(exception);
+                }
+            }
+        }
+        finally
+        {
+            _isRunningAfterRollback = false;
+        }
+        return errors;
+    }
+
+    /// <summary>
+    /// Refuses to begin, commit or roll back a transaction from an action that runs before the commit or after the rollback of a transaction
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when the actions before the commit or after the rollback are running</exception>
+    private void CheckNotRunningTransactionActions()
+    {
+        if (_isRunningBeforeCommit) throw new InvalidOperationException("An action before the commit cannot begin, commit or roll back a transaction: the commit in progress does it");
+        if (_isRunningAfterRollback) throw new InvalidOperationException("An action after the rollback cannot begin, commit or roll back a transaction: begin it after the rollback");
     }
 
     /// <summary>

@@ -12,6 +12,7 @@ namespace Zenze.Ado;
 /// so that more operations can work in the same unit of work. It runs SQL text with parameters and does not depend on any query builder.
 /// It is an interface because the session is where other uses plug in without changing the callers:
 /// decorators that log SQL, parameters and duration, retry transient errors or route reads to a replica, or a different kind of access.
+/// A decorator derives from <see cref="DbSessionDecoratorBase"/>, so that the members added to this interface later do not change it.
 /// </summary>
 public interface IDbSession : IAsyncDisposable, IDisposable
 {
@@ -47,13 +48,12 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     Task BeginTransactionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Starts a transaction with an isolation level. The database applies it as its driver does (e.g. SQLite turns read committed into serializable), and the driver refuses a level it does not know
+    /// Starts a transaction with options, such as its isolation level, which the driver may refuse
     /// </summary>
-    /// <param name="isolationLevel">The isolation level, or <see cref="IsolationLevel.Unspecified"/> for the one of a transaction started without a level</param>
+    /// <param name="options">The options of the transaction</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <exception cref="InvalidOperationException">Thrown when a transaction is already open, or when the transactions belong to the caller of an external connection</exception>
-    /// <exception cref="NotSupportedException">Thrown when this session, written before the isolation level was added, does not implement it</exception>
-    Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default) => isolationLevel == IsolationLevel.Unspecified ? BeginTransactionAsync(cancellationToken) : throw new NotSupportedException($"{GetType().Name} does not choose the isolation level of a transaction: implement BeginTransactionAsync with the level");
+    Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Commits the current transaction
@@ -75,21 +75,32 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// On a session over an external connection, transactions belong to the caller: the action runs in the caller's transaction, or without one.
     /// </summary>
     /// <param name="action">The action to run</param>
-    /// <param name="exceptionHandler">Called with the exception of the action, after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow. An error of the commit, or of an action run after it (<see cref="AfterCommitAsync"/>), is not given to the handler: it reaches the caller.</param>
+    /// <param name="exceptionHandler">Called with the exception of the action, or of an action run before the commit (<see cref="BeforeCommitAsync"/>), after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow. An error of the commit, or of an action run after it (<see cref="AfterCommitAsync"/>), is not given to the handler: it reaches the caller.</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Runs an action in a transaction with an isolation level: without a transaction it opens one with that level, commits it when the action ends and rolls it back if the action throws.
-    /// If the session is already in a transaction the action joins it only when it was opened with the same level, since the level of an open transaction cannot change; of a transaction opened by others the level is the one its driver tells.
+    /// Runs an action in a transaction with options: without a transaction it opens one with them, commits it when the action ends and rolls it back if the action throws.
+    /// If the session is already in a transaction the action joins it only when its isolation level is the one asked, since the level of an open transaction cannot change;
+    /// of a transaction opened by others the level is the one its driver tells. An action with <see cref="IsolationLevel.Unspecified"/> joins any transaction.
     /// </summary>
     /// <param name="action">The action to run</param>
-    /// <param name="isolationLevel">The isolation level, or <see cref="IsolationLevel.Unspecified"/> to join any transaction, as without a level</param>
-    /// <param name="exceptionHandler">Called with the exception of the action, after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow</param>
+    /// <param name="options">The options of the transaction</param>
+    /// <param name="exceptionHandler">Called with the exception of the action, or of an action run before the commit (<see cref="BeforeCommitAsync"/>), after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <exception cref="InvalidOperationException">Thrown, before the action runs, when the open transaction has another level or was opened without one, or when an external connection of the caller has no transaction</exception>
-    /// <exception cref="NotSupportedException">Thrown when this session, written before the isolation level was added, does not implement it</exception>
-    Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => isolationLevel == IsolationLevel.Unspecified ? RunInTransactionAsync(action, exceptionHandler, cancellationToken) : throw new NotSupportedException($"{GetType().Name} does not choose the isolation level of a transaction: implement RunInTransactionAsync with the level");
+    Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs an action inside the transaction, just before its commit: for the work that must be part of the same commit, e.g. rows collected by a hook and written together, or a check that refuses the commit.
+    /// The actions run in order when the transaction opened by the session is committed, also those added while they run, until none is left; one action that throws stops the others, nothing is committed
+    /// and the actions after the commit are dropped. <c>RunInTransactionAsync</c> then rolls the transaction back; after <see cref="CommitTransactionAsync"/> the transaction stays open and can only be rolled back. An action cannot begin, commit or roll back the transaction.
+    /// A rollback drops the actions; without a transaction the action runs at once.
+    /// </summary>
+    /// <param name="action">The action to run before the commit</param>
+    /// <param name="cancellationToken">Cancels the action when it runs at once</param>
+    /// <exception cref="InvalidOperationException">Thrown when the session is in a transaction of an external connection, whose commit belongs to the caller</exception>
+    Task BeforeCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs an action once the data written so far is committed: in a transaction the action waits for its commit (also of an outer transaction joined by
@@ -101,6 +112,20 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// <param name="cancellationToken">Cancels the action when it runs at once</param>
     /// <exception cref="InvalidOperationException">Thrown when the session is in a transaction of an external connection, whose commit belongs to the caller</exception>
     Task AfterCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs an action after the rollback of the transaction: for the work that the database cannot undo, e.g. a file already written, or state collected in memory for the commit.
+    /// The actions run in order after <see cref="RollbackTransactionAsync"/>, also the one of <c>RunInTransactionAsync</c> after an error, and when the connection breaks during the transaction;
+    /// all of them run even when one fails, and their errors are thrown by the rollback, but <c>RunInTransactionAsync</c> ignores them to keep the error that caused the rollback.
+    /// A commit drops them, also a failed one, even when the database refused it, since the session cannot always tell whether the data was committed;
+    /// so does a session disposed with its transaction still open. An action after the rollback cannot begin a transaction, also implicitly (<c>RunInTransactionAsync</c>, <c>InsertManyAsync</c>, the writes of a crudder with hooks).
+    /// Without a transaction there is nothing to roll back, and the action never runs.
+    /// </summary>
+    /// <param name="action">The action to run after the rollback</param>
+    /// <param name="cancellationToken">Kept for the same form as <see cref="AfterCommitAsync"/>; the action receives the token of the rollback</param>
+    /// <returns>The task</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the session is in a transaction of an external connection, whose rollback belongs to the caller</exception>
+    Task AfterRollbackAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Changes the current database of the connection

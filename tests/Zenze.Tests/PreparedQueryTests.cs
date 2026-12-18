@@ -25,7 +25,7 @@ public sealed class PreparedQueryTests
 
         await session.ExecuteAsync(new SelectQuery().Select("a").From("t"));
         await session.ExecuteAsync(new SelectQuery().Select("a").From("t").SetPrepared(true));
-        await session.ExecuteAsync("SELECT 1", new CommandOptions(Prepare: true));
+        await session.ExecuteAsync("SELECT 1", new CommandOptions { Prepare = true });
         Assert.False(session.PrepareCommands);
 
         session.PrepareCommands = true;
@@ -33,7 +33,7 @@ public sealed class PreparedQueryTests
         await session.GetScalarAsync<int>(new SelectQuery().Select("a").From("t"));
         await session.GetRowsAsync(new SelectQuery().Select("a").From("t").SetPrepared(false), reader => 1);
         await session.ExecuteAsync("SELECT 2");
-        await session.ExecuteAsync("SELECT 3", new CommandOptions(Prepare: false));
+        await session.ExecuteAsync("SELECT 3", new CommandOptions { Prepare = false });
 
         Assert.Equal([false, true, true, true, false, true, false], recording.PreparedSql);
     }
@@ -50,10 +50,10 @@ public sealed class PreparedQueryTests
         SelectQuery notPrepared = new SelectQuery().Select("b").From("t").SetPrepared(false);
 
         await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([prepared, prepared]));
-        await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([notPrepared], new BatchOptions(Prepare: true)));
+        await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([notPrepared], new BatchOptions { Prepare = true }));
         session.PrepareCommands = true;
         await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([notPrepared, notPrepared]));
-        await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([prepared], new BatchOptions(Prepare: false)));
+        await Assert.ThrowsAsync<NotSupportedException>(() => session.GetBatchReaderAsync([prepared], new BatchOptions { Prepare = false }));
 
         Assert.Equal([false, true, true, false], recording.PreparedBatches);
     }

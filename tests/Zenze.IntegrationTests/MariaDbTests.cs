@@ -326,4 +326,14 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await IsolationLevelScenario.RunJoinsAsync(source);
         await IsolationLevelScenario.RunReadsAsync(source, true);
     }
+
+    /// <summary>
+    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// </summary>
+    [Fact]
+    public async Task ActionsRunBeforeTheCommit()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await BeforeCommitScenario.RunAsync(source, MariaDbDialect.Instance, "CREATE TABLE template (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE, notes VARCHAR(200) NULL, created_at DATETIME NOT NULL, status ENUM('draft','published') NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, name_length INT AS (CHAR_LENGTH(name)) VIRTUAL)");
+    }
 }

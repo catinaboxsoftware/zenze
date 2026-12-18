@@ -242,7 +242,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
             await File.WriteAllTextAsync(Path.Combine(directory, "2_fails.sql"), "ALTER TABLE mig_go ADD extra int\nGO\nINSERT INTO mig_go_missing VALUES (1)");
             await Assert.ThrowsAnyAsync<DbException>(() => runner.ApplyAsync(new MigrationTarget("test", session)));
             Assert.Null(await session.GetScalarAsync<int?>("SELECT COL_LENGTH('mig_go', 'extra')"));
-            await Assert.ThrowsAsync<NotSupportedException>(() => runner.ApplyAsync(new MigrationTarget("test", session, "other")));
+            await Assert.ThrowsAsync<NotSupportedException>(() => runner.ApplyAsync(new MigrationTarget("test", session) { Schema = "other" }));
 
             //con il lock tenuto da un'altra sessione la migrazione aspetta fino al tempo massimo e si ferma
             await using QuerySession holder = new(source, SqlServerDialect.Instance);
@@ -458,8 +458,18 @@ public sealed class SqlServerTests(SqlServerFixture db)
         foreach ((IsolationLevel isolationLevel, int expected) in new[] { (IsolationLevel.ReadUncommitted, 1), (IsolationLevel.Serializable, 4), (IsolationLevel.Unspecified, 2), (IsolationLevel.RepeatableRead, 3), (IsolationLevel.ReadCommitted, 2) })
         {
             int level = 0;
-            await session.RunInTransactionAsync(async ct => level = await session.GetScalarAsync<int>("SELECT transaction_isolation_level FROM sys.dm_exec_sessions WHERE session_id = @@SPID", cancellationToken: ct), isolationLevel);
+            await session.RunInTransactionAsync(async ct => level = await session.GetScalarAsync<int>("SELECT transaction_isolation_level FROM sys.dm_exec_sessions WHERE session_id = @@SPID", cancellationToken: ct), new TransactionOptions { IsolationLevel = isolationLevel });
             Assert.Equal(expected, level);
         }
+    }
+
+    /// <summary>
+    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// </summary>
+    [Fact]
+    public async Task ActionsRunBeforeTheCommit()
+    {
+        await using DbDataSource source = CreateDataSource();
+        await BeforeCommitScenario.RunAsync(source, SqlServerDialect.Instance, "CREATE TABLE template " + TEMPLATE_COLUMNS);
     }
 }

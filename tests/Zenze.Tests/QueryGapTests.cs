@@ -76,7 +76,7 @@ public sealed class QueryGapTests
         ColumnMap<object> nameColumn = new(plain, "name");
         Assert.Equal("INSERT INTO `template` (`id`, `name`) VALUES (@p0, @p1)", GetMySql(new InsertQuery().Into(plain).Value(idColumn, 1).Value(nameColumn, "a")));
         Assert.Equal("INSERT INTO `template` (`id`, `name`) SELECT `id`, `name` FROM `old`", GetMySql(new InsertQuery().Into(plain).Select(new SelectQuery().Select("id", "name").From("old"), plain.Id, plain.Name)));
-        Assert.Throws<ArgumentException>(() => new InsertQuery().Into(plain).Select(new SelectQuery().Select("id").From("old"), Array.Empty<IColumnMap>()));
+        Assert.Throws<ArgumentException>(() => new InsertQuery().Into(plain).Select(new SelectQuery().Select("id").From("old"), Array.Empty<ColumnMap>()));
         Assert.Equal("INSERT INTO `template` (`name`, `id`) VALUES (@p0, `id`)", GetMySql(new InsertQuery().Into(plain).Value(plain.Name, "a").Value(plain.Id, Column("id"))));
         Assert.Equal("INSERT INTO `template` (`name`, `id`) VALUES (@p0, @p1)", GetMySql(new InsertQuery().Into(plain).Rows([1], (row, item) => row.Value("name", "a").Value("id", item))));
         Assert.Throws<ArgumentException>(() => GetMySql(new InsertQuery().Into(plain).Rows([1], (row, item) => row.Value(" ", item))));

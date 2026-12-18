@@ -49,13 +49,13 @@ public sealed class OrderService(QuerySession session, CrudderFactory crudders)
 }
 ```
 
-Un gestore opzionale riceve l'eccezione dell'azione dopo l'annullamento e sceglie se rilanciarla; un errore del commit, o di un'azione eseguita dopo di esso, non passa dal gestore, perché non c'è stato nessun annullamento. `BeginTransactionAsync`, `CommitTransactionAsync` e `RollbackTransactionAsync` servono quando la transazione va guidata a mano.
+Un gestore opzionale riceve l'eccezione dell'azione, o di un'azione eseguita prima del commit, dopo l'annullamento e sceglie se rilanciarla; un errore del commit, o di un'azione eseguita dopo di esso, non passa dal gestore, perché non c'è stato nessun annullamento. `BeginTransactionAsync`, `CommitTransactionAsync` e `RollbackTransactionAsync` servono quando la transazione va guidata a mano.
 
 Un crudder apre da sé una transazione solo quando gli serve: l'insert che rilegge la riga con `LAST_INSERT_ID()` su MySQL, le scritture con gli hook, `InsertManyAsync`, `UpdateManyAsync` e `BulkInsertAsync`. Dentro la tua transazione si unisce a quella.
 
 ### Livello di isolamento
 
-Senza un livello una transazione ha quello scelto dal driver: repeatable read su MySQL e MariaDB, read committed su PostgreSQL e SQL Server, serializable su SQLite. `RunInTransactionAsync` e `BeginTransactionAsync` ne accettano un altro, l'`IsolationLevel` di `System.Data`. Con read committed ogni lettura vede ciò che gli altri hanno confermato fino a quel momento; con repeatable read la transazione continua a vedere le righe com'erano alla sua prima lettura.
+Senza un livello una transazione ha quello scelto dal driver: repeatable read su MySQL e MariaDB, read committed su PostgreSQL e SQL Server, serializable su SQLite. `RunInTransactionAsync` e `BeginTransactionAsync` ne accettano un altro nelle loro `TransactionOptions`, come `IsolationLevel` di `System.Data`. Con read committed ogni lettura vede ciò che gli altri hanno confermato fino a quel momento; con repeatable read la transazione continua a vedere le righe com'erano alla sua prima lettura.
 
 ```csharp
 public sealed class OrderShipping(QuerySession session)
@@ -70,27 +70,24 @@ public sealed class OrderShipping(QuerySession session)
                 .Select("status")
                 .From("orders")
                 .Where(new PredicateCollection().AddComparison("id", orderId));
-            if (await session.GetScalarAsync<string>(statusQuery, ct) != "paid")
-            {
-                return;
-            }
-            string? status = await session.GetScalarAsync<string>(statusQuery.Clone().ForUpdate(), ct);
+            if (await session.GetScalarAsync<string>(statusQuery, ct) != "paid") return;
+            SelectQuery lockQuery = statusQuery
+                .Clone()
+                .ForUpdate();
+            string? status = await session.GetScalarAsync<string>(lockQuery, ct);
             SelectQuery missingQuery = new SelectQuery()
                 .SelectCount()
                 .From("order_items")
                 .Where(new PredicateCollection()
                     .AddComparison("order_id", orderId)
                     .AddComparison("is_ready", false));
-            if (status != "paid" || await session.GetScalarAsync<int>(missingQuery, ct) > 0)
-            {
-                return;
-            }
+            if (status != "paid" || await session.GetScalarAsync<int>(missingQuery, ct) > 0) return;
             UpdateQuery shipQuery = new UpdateQuery()
                 .Update("orders")
                 .Set("status", "shipped")
                 .Where(new PredicateCollection().AddComparison("id", orderId));
             isShipped = await session.ExecuteAsync(shipQuery, ct) == 1;
-        }, IsolationLevel.ReadCommitted);
+        }, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
         return isShipped;
     }
 }
@@ -112,7 +109,36 @@ La transazione successiva non tiene mai il livello di quella prima, ma i comandi
 - **SQL Server** tiene il livello sulla connessione fino alla sua transazione successiva, anche quando la connessione torna nel pool e la prende un'altra sessione. Dopo una transazione con `ReadUncommitted`, le letture semplici di un'altra richiesta possono vedere dati non ancora confermati. `ReadCommitted` non ha effetti, perché è il default. Per gli altri livelli usa una data source con una propria stringa di connessione (ad esempio un altro `Application Name`), che ha un pool suo, ed esegui tutti i suoi comandi in una transazione.
 - **MySQL e MariaDB** lo tengono solo fino alla transazione successiva o alla fine della sessione, con `ConnectionReset=true`, il default di MySqlConnector.
 
-Su una connessione del chiamante senza una transazione un livello viene rifiutato, perché la sessione non può aprirne una. Un `IExternalTransactionManager` riceve il livello in `BeginAsync(isolationLevel)`; uno che non lo implementa dà una `NotSupportedException`.
+Su una connessione del chiamante senza una transazione un livello viene rifiutato, perché la sessione non può aprirne una. Un `IExternalTransactionManager` riceve le opzioni in `BeginAsync(options)`, e apre la transazione della sua libreria con il loro livello.
+
+## Prima del commit
+
+`BeforeCommitAsync` esegue un'azione dentro la transazione, subito prima del suo commit: il lavoro che deve far parte dello stesso commit ma si può fare solo a scritture finite, come righe raccolte strada facendo e scritte insieme, o un controllo che rifiuta tutto il commit.
+
+```csharp
+public sealed class StockService(QuerySession session)
+{
+    // prende la merce dal magazzino: il controllo gira al commit della transazione del chiamante, quando tutta la merce è stata presa
+    public async Task TakeAsync(long productId, int quantity)
+    {
+        UpdateQuery takeQuery = new UpdateQuery()
+            .Update("stock")
+            .Set("quantity", SqlExpression.Add(SqlExpression.Column("quantity"), SqlExpression.Value(-quantity)))
+            .Where(new PredicateCollection().AddComparison("product_id", productId));
+        await session.ExecuteAsync(takeQuery);
+        await session.BeforeCommitAsync(async ct =>
+        {
+            SelectQuery negativeQuery = new SelectQuery()
+                .SelectCount()
+                .From("stock")
+                .Where(new PredicateCollection().AddComparison("quantity", 0, Operator.LessThan));
+            if (await session.GetScalarAsync<int>(negativeQuery, ct) > 0) throw new InvalidOperationException("The stock cannot go below zero");
+        });
+    }
+}
+```
+
+Le azioni vengono eseguite in ordine al commit della transazione aperta dalla sessione, anche quelle aggiunte mentre girano (ad esempio dagli hook dei crudder che usano), finché non ne restano. Vedono le scritture della transazione, e quello che scrivono viene confermato con lei. Se una lancia un'eccezione, le altre non girano, nulla viene confermato e le azioni dopo il commit vengono scartate: `RunInTransactionAsync` annulla la transazione e passa l'errore al suo gestore, mentre dopo `CommitTransactionAsync` la transazione resta aperta e si può solo annullare. Un'azione non può aprire, confermare o annullare la transazione. Anche un rollback scarta le azioni, e senza transazione un'azione viene eseguita subito. In una transazione del chiamante di una connessione esterna `BeforeCommitAsync` lancia un'eccezione, perché il commit è del chiamante.
 
 ## Dopo il commit
 
@@ -135,6 +161,52 @@ public sealed class CheckoutService(QuerySession session, CrudderFactory crudder
 ```
 
 In una transazione l'azione aspetta il suo commit, anche di una transazione esterna a cui si unisce `RunInTransactionAsync`, e un rollback la scarta; senza transazione viene eseguita subito. Le azioni vengono eseguite in ordine, tutte anche se una fallisce, e l'errore di un'azione fallita viene lanciato dal commit, i cui dati restano confermati.
+
+## Dopo il rollback
+
+`AfterRollbackAsync` esegue un'azione dopo l'annullamento della transazione: il lavoro che il database non può annullare, come un file già scritto su disco, o uno stato raccolto in memoria per il commit (l'hook di [una voce per ogni transazione](hooks.md#una-voce-per-ogni-transazione)).
+
+```csharp
+// IFileStore: un servizio della tua applicazione che salva i file
+public sealed class AttachmentService(QuerySession session, IFileStore files)
+{
+    // salva il file prima della riga che lo indica, e lo cancella se la transazione viene annullata
+    public async Task AddAsync(long orderId, string fileName, byte[] content)
+    {
+        await session.RunInTransactionAsync(async ct =>
+        {
+            string path = await files.SaveAsync(fileName, content, ct);
+            await session.AfterRollbackAsync(token => files.DeleteAsync(path, token), ct);
+            InsertQuery attachmentQuery = new InsertQuery()
+                .Into("attachments")
+                .Values(("order_id", orderId), ("path", path));
+            await session.ExecuteAsync(attachmentQuery, ct);
+        });
+    }
+}
+```
+
+Le azioni vengono eseguite in ordine dopo `RollbackTransactionAsync`, dopo l'annullamento di `RunInTransactionAsync` quando la sua azione lancia un'eccezione, e quando la connessione cade durante la transazione. Girano tutte anche se una fallisce: il rollback lancia i loro errori, mentre `RunInTransactionAsync` li ignora, per tenere l'errore che ha causato l'annullamento. Un commit le scarta, anche un commit che fallisce, anche quando l'ha rifiutato il database: la sessione non sa sempre se i dati sono stati confermati, e disfare il lavoro di dati confermati farebbe più danni che lasciare qualcosa in giro. Le scarta anche una sessione chiusa con la transazione ancora aperta. Un'azione dopo il rollback non può aprire una transazione, nemmeno in modo implicito: `RunInTransactionAsync`, `InsertManyAsync` e le scritture di un crudder con gli hook vengono rifiutati, e anche questo errore `RunInTransactionAsync` lo ignora. Senza transazione non c'è niente da annullare, e l'azione non viene mai eseguita.
+
+## Decoratori
+
+Un decoratore avvolge una sessione per aggiungere un comportamento, come un log dell'SQL o la ripetizione degli errori temporanei. Deriva da `DbSessionDecoratorBase`, che passa ogni chiamata alla sessione avvolta, e riscrive solo quello che cambia: i membri aggiunti a `IDbSession` nelle versioni successive arrivano alla sessione avvolta senza cambiarlo. `BeginTransactionAsync` e `RunInTransactionAsync` senza opzioni chiamano le versioni con `TransactionOptions`, quindi un decoratore delle transazioni riscrive solo quelle, e vede anche le transazioni dei crudder.
+
+```csharp
+// scrive nel log l'SQL eseguito come testo e quanto è durato, e lascia il resto alla sessione avvolta
+public sealed class LoggingSession(IDbSession session, ILogger<LoggingSession> logger) : DbSessionDecoratorBase(session)
+{
+    public override async Task<int> ExecuteAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        long started = Stopwatch.GetTimestamp();
+        int rows = await base.ExecuteAsync(sql, options, cancellationToken);
+        logger.LogInformation("{Sql}: {Rows} rows in {Elapsed}", sql, rows, Stopwatch.GetElapsedTime(started));
+        return rows;
+    }
+}
+```
+
+Una sessione di query lo usa come qualsiasi altra: `new QuerySession(new LoggingSession(new DbSession(dataSource), logger), MySqlDialect.Instance)`.
 
 ## Batch
 
@@ -163,7 +235,7 @@ public sealed class DashboardQueries(CrudderFactory crudders)
 
 ## Comandi preparati
 
-Di default una sessione esegue i suoi comandi come testo. `session.PrepareCommands = true` prepara ogni comando sul server prima di eseguirlo. Una query del query builder sceglie per sé con `SetPrepared(true)` o `SetPrepared(false)`, e la ridà alla sessione con `SetPrepared(null)` (si legge con `GetPrepared()`, null quando lascia la scelta alla sessione), e una chiamata con testo SQL con le sue `CommandOptions` (`session.ExecuteAsync(sql, new CommandOptions(parameters, Prepare: true))`): la scelta vale solo per quell'esecuzione e cambia come la query viene eseguita, non il suo testo SQL. Le opzioni portano anche i parametri, e un `Dictionary<string, object?>` diventa opzioni da solo, quindi `session.ExecuteAsync(sql, parameters)` resta com'è. Il driver deduce il tipo di un parametro dal suo valore .NET; per sceglierlo, passa il valore con il suo tipo, `new DbParameterValue("a@x.it", DbType.AnsiString, 100)`, ovunque sia accettato un valore, anche nelle condizioni del query builder. Un batch per il driver è un comando solo: sceglie con le sue `BatchOptions` (`session.GetBatchReaderAsync(queries, new BatchOptions(Prepare: true))`), e le scelte delle sue query non contano. Un crudder sceglie per tutte le query che costruisce con `crudder.SetPrepared(true)` (`GetPrepared()`, `SetPrepared(null)` per ridare la scelta alla sessione), compresi i suoi batch interni (l'insert o l'update con la rilettura della riga); una query passata a `SelectQueryAsync` tiene la sua scelta quando ne ha una, mentre un `CrudderBatch` e lo scrittore di `BulkWriteAsync` seguono la sessione.
+Di default una sessione esegue i suoi comandi come testo. `session.PrepareCommands = true` prepara ogni comando sul server prima di eseguirlo. Una query del query builder sceglie per sé con `SetPrepared(true)` o `SetPrepared(false)`, e la ridà alla sessione con `SetPrepared(null)` (si legge con `GetPrepared()`, null quando lascia la scelta alla sessione), e una chiamata con testo SQL con le sue `CommandOptions` (`session.ExecuteAsync(sql, new CommandOptions { Parameters = parameters, Prepare = true })`): la scelta vale solo per quell'esecuzione e cambia come la query viene eseguita, non il suo testo SQL. Le opzioni portano anche i parametri, e un `Dictionary<string, object?>` diventa opzioni da solo, quindi `session.ExecuteAsync(sql, parameters)` resta com'è. Il driver deduce il tipo di un parametro dal suo valore .NET; per sceglierlo, passa il valore con il suo tipo, `new DbParameterValue("a@x.it", DbType.AnsiString) { Size = 100 }`, ovunque sia accettato un valore, anche nelle condizioni del query builder. Un batch per il driver è un comando solo: sceglie con le sue `BatchOptions` (`session.GetBatchReaderAsync(queries, new BatchOptions { Prepare = true })`), e le scelte delle sue query non contano. Un crudder sceglie per tutte le query che costruisce con `crudder.SetPrepared(true)` (`GetPrepared()`, `SetPrepared(null)` per ridare la scelta alla sessione), compresi i suoi batch interni (l'insert o l'update con la rilettura della riga); una query passata a `SelectQueryAsync` tiene la sua scelta quando ne ha una, mentre un `CrudderBatch` e lo scrittore di `BulkWriteAsync` seguono la sessione.
 
 Preparare costa un round trip in più, e conviene solo per una query eseguita molte volte sulla stessa connessione. MySqlConnector chiude gli statement preparati quando reimposta una connessione presa dal pool (`ConnectionReset=true`, il suo default), quindi con MySQL e MariaDB durano quanto la sessione; Npgsql li conserva nel pool.
 

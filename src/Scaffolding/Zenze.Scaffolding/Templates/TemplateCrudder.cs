@@ -51,7 +51,7 @@ internal sealed partial class TemplateCrudder : CrudderBase<TemplateCrudder, Tem
     }
 
     /// <inheritdoc />
-    protected override object? GetColumnValue(Template entity, IColumnMap column, bool useDbValue) => column.Name switch
+    protected override object? GetColumnValue(Template entity, ColumnMap column, bool useDbValue) => column.Name switch
     {
         "id" => entity.Id,
         _ => throw new ArgumentException("The mapped column does not belong to this entity", nameof(column))

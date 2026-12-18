@@ -33,7 +33,7 @@ public static class NpgsqlCrudderExtensions
     public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
         where TTableMap : ITableMap<TTableMap>
-        where TEntity : class, IEntity<TEntity>
+        where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.BulkWriteAsync(entities, async (session, columns, rows, ct) =>

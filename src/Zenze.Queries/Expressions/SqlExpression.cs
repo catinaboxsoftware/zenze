@@ -14,7 +14,7 @@ namespace Zenze.Queries.Expressions;
 /// </summary>
 /// <remarks>
 /// <para>Arguments: a <see cref="string"/> argument in a column position is a column name; an <see cref="ISqlExpression"/> argument
-/// (an <see cref="IColumnMap"/>, another expression, ...) is written as-is. Where a method takes values (<see cref="object"/> parameters),
+/// (an <see cref="ColumnMap"/>, another expression, ...) is written as-is. Where a method takes values (<see cref="object"/> parameters),
 /// an <see cref="ISqlExpression"/> is written as-is, an <see cref="IQuery"/> as a subquery, anything else as a parameter.</para>
 /// <para>Functions whose syntax differs between databases (<see cref="Concat(string[])"/>, <see cref="Length(string)"/>,
 /// <see cref="Substring(string, int, int?)"/>, ...) are written by the dialect.</para>
@@ -52,7 +52,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Count(IColumnMap column, bool distinct = false) => Count((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Count(ColumnMap column, bool distinct = false) => Count((ISqlExpression)column, distinct);
 
     /// <summary>
     /// SUM(column)
@@ -72,7 +72,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Sum(IColumnMap column, bool distinct = false) => Sum((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Sum(ColumnMap column, bool distinct = false) => Sum((ISqlExpression)column, distinct);
 
     /// <summary>
     /// AVG(column)
@@ -92,7 +92,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Avg(IColumnMap column, bool distinct = false) => Avg((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Avg(ColumnMap column, bool distinct = false) => Avg((ISqlExpression)column, distinct);
 
     /// <summary>
     /// MIN(column)
@@ -109,7 +109,7 @@ public static class SqlExpression
     /// Creates a MIN call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static AggregateFunctionExpression Min(IColumnMap column) => Min((ISqlExpression)column);
+    public static AggregateFunctionExpression Min(ColumnMap column) => Min((ISqlExpression)column);
 
     /// <summary>
     /// MAX(column)
@@ -126,7 +126,7 @@ public static class SqlExpression
     /// Creates a MAX call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static AggregateFunctionExpression Max(IColumnMap column) => Max((ISqlExpression)column);
+    public static AggregateFunctionExpression Max(ColumnMap column) => Max((ISqlExpression)column);
 
 
     /// <summary>
@@ -148,7 +148,7 @@ public static class SqlExpression
     /// Creates a GROUPING call on mapped columns
     /// </summary>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Grouping(params IColumnMap[] columns) => Grouping((ISqlExpression[])columns);
+    public static FunctionExpression Grouping(params ColumnMap[] columns) => Grouping((ISqlExpression[])columns);
 
     #endregion
 
@@ -221,7 +221,7 @@ public static class SqlExpression
     /// Creates a CONCAT call on mapped columns
     /// </summary>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Concat(params IColumnMap[] columns) => Concat((ISqlExpression[])columns);
+    public static FunctionExpression Concat(params ColumnMap[] columns) => Concat((ISqlExpression[])columns);
 
     /// <summary>
     /// Length in characters, written by the dialect (<c>CHAR_LENGTH(x)</c> in standard SQL and MySQL)
@@ -238,7 +238,7 @@ public static class SqlExpression
     /// Creates a LENGTH call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Length(IColumnMap column) => Length((ISqlExpression)column);
+    public static FunctionExpression Length(ColumnMap column) => Length((ISqlExpression)column);
 
     /// <summary>
     /// Substring, written by the dialect (<c>SUBSTRING(x FROM start FOR length)</c> in standard SQL, <c>SUBSTRING(x, start, length)</c> in MySQL)
@@ -261,7 +261,7 @@ public static class SqlExpression
     /// <param name="column">The mapped column</param>
     /// <param name="start">The one-based start position</param>
     /// <param name="length">The number of characters, or null for the remainder</param>
-    public static FunctionExpression Substring(IColumnMap column, int start, int? length = null) => Substring((ISqlExpression)column, start, length);
+    public static FunctionExpression Substring(ColumnMap column, int start, int? length = null) => Substring((ISqlExpression)column, start, length);
 
     /// <summary>
     /// UPPER(column)
@@ -278,7 +278,7 @@ public static class SqlExpression
     /// Creates a UPPER call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Upper(IColumnMap column) => Upper((ISqlExpression)column);
+    public static FunctionExpression Upper(ColumnMap column) => Upper((ISqlExpression)column);
 
     /// <summary>
     /// LOWER(column)
@@ -295,7 +295,7 @@ public static class SqlExpression
     /// Creates a LOWER call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Lower(IColumnMap column) => Lower((ISqlExpression)column);
+    public static FunctionExpression Lower(ColumnMap column) => Lower((ISqlExpression)column);
 
     /// <summary>
     /// TRIM(column): removes leading and trailing spaces
@@ -312,7 +312,7 @@ public static class SqlExpression
     /// Creates a TRIM call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Trim(IColumnMap column) => Trim((ISqlExpression)column);
+    public static FunctionExpression Trim(ColumnMap column) => Trim((ISqlExpression)column);
 
     #endregion
 
@@ -333,7 +333,7 @@ public static class SqlExpression
     /// Creates an ABS call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Abs(IColumnMap column) => Abs((ISqlExpression)column);
+    public static FunctionExpression Abs(ColumnMap column) => Abs((ISqlExpression)column);
 
     /// <summary>
     /// ROUND(column, decimals)
@@ -353,7 +353,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="decimals">The number of decimal places</param>
-    public static FunctionExpression Round(IColumnMap column, int decimals = 0) => Round((ISqlExpression)column, decimals);
+    public static FunctionExpression Round(ColumnMap column, int decimals = 0) => Round((ISqlExpression)column, decimals);
 
     #endregion
 
@@ -382,7 +382,7 @@ public static class SqlExpression
     /// Creates a YEAR call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Year(IColumnMap column) => Year((ISqlExpression)column);
+    public static FunctionExpression Year(ColumnMap column) => Year((ISqlExpression)column);
 
     /// <summary>
     /// MONTH(column): the month of a date or timestamp column, as an integer
@@ -398,7 +398,7 @@ public static class SqlExpression
     /// Creates a MONTH call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Month(IColumnMap column) => Month((ISqlExpression)column);
+    public static FunctionExpression Month(ColumnMap column) => Month((ISqlExpression)column);
 
     /// <summary>
     /// DAY(column): the day of a date or timestamp column, as an integer
@@ -414,7 +414,7 @@ public static class SqlExpression
     /// Creates a DAY call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Day(IColumnMap column) => Day((ISqlExpression)column);
+    public static FunctionExpression Day(ColumnMap column) => Day((ISqlExpression)column);
 
     /// <summary>
     /// HOUR(column): the hour of a date or timestamp column, as an integer
@@ -430,7 +430,7 @@ public static class SqlExpression
     /// Creates a HOUR call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Hour(IColumnMap column) => Hour((ISqlExpression)column);
+    public static FunctionExpression Hour(ColumnMap column) => Hour((ISqlExpression)column);
 
     /// <summary>
     /// MINUTE(column): the minute of a date or timestamp column, as an integer
@@ -446,7 +446,7 @@ public static class SqlExpression
     /// Creates a MINUTE call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Minute(IColumnMap column) => Minute((ISqlExpression)column);
+    public static FunctionExpression Minute(ColumnMap column) => Minute((ISqlExpression)column);
 
     /// <summary>
     /// SECOND(column): the second of a date or timestamp column, as an integer
@@ -462,7 +462,7 @@ public static class SqlExpression
     /// Creates a SECOND call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Second(IColumnMap column) => Second((ISqlExpression)column);
+    public static FunctionExpression Second(ColumnMap column) => Second((ISqlExpression)column);
 
     #endregion
 
@@ -611,7 +611,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression FirstValueOver(IColumnMap column, WindowSpec window) => FirstValueOver((ISqlExpression)column, window);
+    public static WindowExpression FirstValueOver(ColumnMap column, WindowSpec window) => FirstValueOver((ISqlExpression)column, window);
 
     /// <summary>
     /// LAST_VALUE(column) OVER (window): the value of the last row of the frame.
@@ -635,7 +635,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression LastValueOver(IColumnMap column, WindowSpec window) => LastValueOver((ISqlExpression)column, window);
+    public static WindowExpression LastValueOver(ColumnMap column, WindowSpec window) => LastValueOver((ISqlExpression)column, window);
 
     /// <summary>
     /// NTH_VALUE(column, n) OVER (window): the value of the n-th row of the frame
@@ -659,7 +659,7 @@ public static class SqlExpression
     /// <param name="column">The mapped column</param>
     /// <param name="n">The one-based position</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression NthValueOver(IColumnMap column, int n, WindowSpec window) => NthValueOver((ISqlExpression)column, n, window);
+    public static WindowExpression NthValueOver(ColumnMap column, int n, WindowSpec window) => NthValueOver((ISqlExpression)column, n, window);
 
     /// <summary>
     /// A window-only function without a dedicated method and without arguments: <c>NAME() OVER (window)</c>
@@ -688,7 +688,7 @@ public static class SqlExpression
     /// <param name="functionName">The SQL function name</param>
     /// <param name="window">The window specification</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static WindowExpression WindowFunction(string functionName, WindowSpec window, params IColumnMap[] columns) => WindowFunction(functionName, window, (ISqlExpression[])columns);
+    public static WindowExpression WindowFunction(string functionName, WindowSpec window, params ColumnMap[] columns) => WindowFunction(functionName, window, (ISqlExpression[])columns);
 
     #endregion
 
@@ -1151,7 +1151,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="typeName">The SQL type to cast to</param>
-    public static CastExpression Cast(IColumnMap column, string typeName) => Cast((ISqlExpression)column, typeName);
+    public static CastExpression Cast(ColumnMap column, string typeName) => Cast((ISqlExpression)column, typeName);
 
     /// <summary>
     /// CAST(column AS type) to a portable type, written with the name of the database (e.g. <see cref="SqlDataType.Text"/> is <c>CHAR</c> in MySQL and <c>text</c> in PostgreSQL)
@@ -1170,7 +1170,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="type">The portable target type</param>
-    public static PortableCastExpression Cast(IColumnMap column, SqlDataType type) => Cast((ISqlExpression)column, type);
+    public static PortableCastExpression Cast(ColumnMap column, SqlDataType type) => Cast((ISqlExpression)column, type);
 
     #endregion
 
@@ -1200,7 +1200,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="functionName">The SQL function name</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Func(string functionName, params IColumnMap[] columns) => Func(functionName, (ISqlExpression[])columns);
+    public static FunctionExpression Func(string functionName, params ColumnMap[] columns) => Func(functionName, (ISqlExpression[])columns);
 
     /// <summary>
     /// An aggregate function without arguments and without a dedicated method, usable alone or with
@@ -1228,7 +1228,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="functionName">The SQL function name</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static AggregateFunctionExpression Aggregate(string functionName, params IColumnMap[] columns) => Aggregate(functionName, (ISqlExpression[])columns);
+    public static AggregateFunctionExpression Aggregate(string functionName, params ColumnMap[] columns) => Aggregate(functionName, (ISqlExpression[])columns);
 
     #endregion
 

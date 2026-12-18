@@ -20,7 +20,7 @@ public static class MySqlCrudderExtensions
     public static Task<int> UpdateIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, nameof(UpdateIgnoreAsync));
 
     /// <summary>
@@ -30,7 +30,7 @@ public static class MySqlCrudderExtensions
     public static Task<int> UpdateManyIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, nameof(UpdateManyIgnoreAsync));
 
     /// <summary>
@@ -40,7 +40,7 @@ public static class MySqlCrudderExtensions
     public static Task<int> DeleteIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.DeleteAsync(entity, IgnoreModifier.Instance, cancellationToken, nameof(DeleteIgnoreAsync));
 
     /// <summary>
@@ -50,7 +50,7 @@ public static class MySqlCrudderExtensions
     public static Task<int> DeleteManyIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.DeleteManyAsync(entities, IgnoreModifier.Instance, cancellationToken, nameof(DeleteManyIgnoreAsync));
 
     /// <summary>
@@ -60,7 +60,7 @@ public static class MySqlCrudderExtensions
     public static Task<int> DeleteWhereIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, PredicateCollection where, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.DeleteWhereAsync(where, IgnoreModifier.Instance, cancellationToken, nameof(DeleteWhereIgnoreAsync));
 
     /// <summary>
@@ -70,6 +70,6 @@ public static class MySqlCrudderExtensions
     public static Task<int> DeleteAllIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
     where TTableMap : ITableMap<TTableMap>
-    where TEntity : class, IEntity<TEntity>
+    where TEntity : EntityBase<TEntity>, new()
         => crudder.DeleteAllAsync(IgnoreModifier.Instance, cancellationToken, nameof(DeleteAllIgnoreAsync));
 }

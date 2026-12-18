@@ -27,8 +27,8 @@ public sealed class NoKeyTableMap : TableMapBase, ITableMap<NoKeyTableMap>
     public static NoKeyTableMap Create(string? alias, string? schema) => new(alias, schema);
 
     /// <inheritdoc />
-    protected override IEnumerable<IColumnMap> GetColumns() => [Message];
+    protected override IEnumerable<ColumnMap> GetColumns() => [Message];
 
     /// <inheritdoc />
-    protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [];
+    protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [];
 }

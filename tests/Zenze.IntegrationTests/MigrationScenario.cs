@@ -34,7 +34,7 @@ public static class MigrationScenario
             await File.WriteAllTextAsync(Path.Combine(directory, "2_seed.sql"), $"INSERT INTO {itemsTable} (id, name) VALUES (1, 'a');\nINSERT INTO {itemsTable} (id, name) VALUES (2, 'b');");
             await File.WriteAllTextAsync(Path.Combine(directory, "notes.sql"), "this file is not a script");
             MigrationRunner runner = new(useDatabase(new MigrationOptions { Directory = directory, TableName = tableName, LockName = tableName, LockTimeout = TimeSpan.FromSeconds(2) }));
-            MigrationTarget target = new("test", session, schema);
+            MigrationTarget target = new("test", session) { Schema = schema };
             Assert.Equal(2, await runner.ApplyAsync(target));
             Assert.Equal(0, await runner.ApplyAsync(target));
             Assert.Equal(2L, await session.GetScalarAsync<long>($"SELECT COUNT(*) FROM {itemsTable}"));

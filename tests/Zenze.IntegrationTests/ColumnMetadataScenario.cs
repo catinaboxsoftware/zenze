@@ -56,7 +56,7 @@ public static class ColumnMetadataScenario
                         Assert.Equal(2, await crudder.InsertManyAsync(rows));
                         foreach (EffectPlain row in rows)
                         {
-                            foreach (IColumnMap column in ((ITableMap)crudder.Table).Columns)
+                            foreach (ColumnMap column in ((ITableMap)crudder.Table).Columns)
                             {
                                 Assert.False(row.IsColumnChanged(column));
                             }

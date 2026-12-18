@@ -14,7 +14,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     /// <summary>
     /// Assignments of the SET clause, in order: the column as written with more tables, the mapped column (whose unqualified name is read when the query is built), and the value
     /// </summary>
-    private readonly List<(IQueryStub Column, IColumnMap? MappedColumn, ISqlExpression Value)> _assignments = [];
+    private readonly List<(IQueryStub Column, ColumnMap? MappedColumn, ISqlExpression Value)> _assignments = [];
 
     /// <summary>
     /// Adds a table to update; more tables, like joins, are supported only by some databases (e.g. MySQL)

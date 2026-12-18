@@ -37,7 +37,7 @@ public sealed class BracketSqlDialect : SqlDialectBase
     protected override string QuoteIdentifier(string identifier) => $"[{identifier.Replace("]", "]]")}]";
 
     /// <inheritdoc />
-    public override object? ConvertParameterValue(object? value) => value is string text ? new DbParameterValue(text, DbType.String, 4000) : value;
+    public override object? ConvertParameterValue(object? value) => value is string text ? new DbParameterValue(text, DbType.String) { Size = 4000 } : value;
 
     /// <inheritdoc />
     public override bool AppendTop(QueryBuildContext ctx, long limit)

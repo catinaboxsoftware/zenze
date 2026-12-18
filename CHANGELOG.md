@@ -2,6 +2,26 @@
 
 What changes in each version of Zenze, for those who use it. While the version is 0.x the API can still change: what needs attention when you upgrade is under **Upgrading**.
 
+## 0.13.0 - 2026-12-18
+
+### Upgrading
+
+- **The isolation level moved into `TransactionOptions`**, which can take more options later without changing your calls: write `RunInTransactionAsync(action, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted })` and `BeginTransactionAsync(new TransactionOptions { ... })`.
+- **`IExternalTransactionManager` has one `BeginAsync(TransactionOptions, CancellationToken)`**, in place of `BeginAsync(CancellationToken)` and `BeginAsync(IsolationLevel, CancellationToken)`: implement it, applying the isolation level of the options.
+- **A class of yours that implements `IDbSession`** must implement `BeginTransactionAsync(TransactionOptions, ...)`, `RunInTransactionAsync(action, TransactionOptions, ...)`, `BeforeCommitAsync` and `AfterRollbackAsync`: the first two no longer have a default body. A decorator can derive from the new `DbSessionDecoratorBase` instead, which passes every call to the wrapped session, so that it does not need to change when `IDbSession` grows.
+- When the action of `RunInTransactionAsync` fails, any error of the rollback that follows is ignored, to keep the error of the action: before, only `DbException` and `InvalidOperationException` were.
+- **The optional values of `CommandOptions`, `BatchOptions`, `DbParameterValue`, `MigrationTarget` and `IndexHintClause` are properties**, so that a new option can be added without changing the calls: `new CommandOptions { Parameters = parameters, Prepare = true }`, `new BatchOptions { Prepare = true }`, `new DbParameterValue(value, DbType.String) { Size = 100 }`, `new MigrationTarget("main", session) { Schema = "tenant" }`. The required values stay in the constructor, and a dictionary of parameters still converts to options by itself. These records no longer deconstruct the optional values (`var (name, session, schema) = target` becomes `target.Schema`), and `CommandOptions` and `BatchOptions` have no `Deconstruct` at all.
+- **`IColumnMap` is the abstract class `ColumnMap`**, which `ColumnMap<T>` derives from, and `IEntity<TEntity>` is gone: use `EntityBase<TEntity>`. A member added later reaches every column and entity without changing them. Generate the code again with `zenze scaffold`, and replace the two names in your own signatures: `ITableMap.Columns` and `PrimaryKey` now give `ColumnMap`, and `ColumnChange.Column` is a `ColumnMap`. The crudders require `where TEntity : EntityBase<TEntity>, new()`.
+- `RunInTransactionAsync(action, null)` and `RunInTransactionAsync(action, default)` no longer compile, because the second argument can be the options or the handler: name it, `exceptionHandler: null`, or leave it out. The same holds for a method of the session assigned to `var` without a type, and for a search of the method by name with reflection.
+
+### Added
+
+- `BeforeCommitAsync` on the session: an action that runs inside the transaction, just before its commit, e.g. a hook that writes the rows it collected in one statement. If it throws, nothing is committed.
+- `TransactionOptions`, the options of a transaction, for now its isolation level.
+- `AfterRollbackAsync` on the session: an action that runs after the rollback, e.g. to delete a file already written. A commit drops it.
+- `DbSessionDecoratorBase`, the base of the decorators of a session; `QuerySession` derives from it.
+- An action before the commit cannot begin, commit or roll back the transaction, and after a failed one the transaction can only be rolled back.
+
 ## 0.12.0 - 2026-12-17
 
 ### Upgrading

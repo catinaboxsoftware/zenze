@@ -173,7 +173,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="columns">The inserted mapped columns, at least one; only their names are written</param>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentException">Thrown when there are no columns or a column is null</exception>
-    public InsertQuery Select(IQuery query, params IColumnMap[] columns)
+    public InsertQuery Select(IQuery query, params ColumnMap[] columns)
     {
         if (columns.Length == 0 || columns.Any(column => column is null)) throw new ArgumentException("At least one column is required, and none can be null", nameof(columns));
         return SetSource(query, [.. columns.Select(column => new ColumnReference(column))]);
@@ -202,7 +202,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="updateColumns">The mapped columns updated with the new values, at least one; only their names are written</param>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentException">Thrown when no column to update is given or a column is null</exception>
-    public InsertQuery OnConflictUpdate(IColumnMap[] keyColumns, params IColumnMap[] updateColumns)
+    public InsertQuery OnConflictUpdate(ColumnMap[] keyColumns, params ColumnMap[] updateColumns)
     {
         if (updateColumns.Length == 0 || updateColumns.Any(column => column is null))
         {
@@ -231,7 +231,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="keyColumns">The mapped columns of the unique key that detects the conflict; only their names are written; required by SQL Server, ignored by MySQL, which checks every unique key</param>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentException">Thrown when a column is null</exception>
-    public InsertQuery OnConflictIgnore(params IColumnMap[] keyColumns)
+    public InsertQuery OnConflictIgnore(params ColumnMap[] keyColumns)
     {
         _conflict = new InsertConflict(GetKeyNames(keyColumns), []);
         return Self;
@@ -266,7 +266,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="columns">The mapped columns, at least one; only their names are written</param>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentException">Thrown when there are no columns or a column is null</exception>
-    public InsertQuery Returning(params IColumnMap[] columns)
+    public InsertQuery Returning(params ColumnMap[] columns)
     {
         if (columns.Length == 0 || columns.Any(column => column is null)) throw new ArgumentException("At least one column is required, and none can be null", nameof(columns));
         _returningColumns.AddRange(columns.Select(column => new ColumnReference(column)));
@@ -350,7 +350,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <param name="keyColumns">The mapped columns</param>
     /// <returns>The column names</returns>
     /// <exception cref="ArgumentException">Thrown when a column is null</exception>
-    private static string[] GetKeyNames(IColumnMap[] keyColumns) => keyColumns.Any(column => column is null) ? throw new ArgumentException("A column of the key cannot be null", nameof(keyColumns)) : [.. keyColumns.Select(column => column.Name)];
+    private static string[] GetKeyNames(ColumnMap[] keyColumns) => keyColumns.Any(column => column is null) ? throw new ArgumentException("A column of the key cannot be null", nameof(keyColumns)) : [.. keyColumns.Select(column => column.Name)];
 
     /// <summary>
     /// Adds values to the current row, or to a new row when there is none, after checking that no column is repeated

@@ -56,7 +56,7 @@ public sealed class TypedWriteTests
         Assert.EndsWith("ON CONFLICT DO NOTHING", Sql.GetAnsiSql(Create().OnConflictIgnore()));
         Assert.Equal(Sql.GetAnsiSql(Create().OnConflictUpdate(["name"], "notes")), Sql.GetAnsiSql(Create().OnConflictUpdate(keyColumns: [t.Name], updateColumns: [t.Notes])));
 
-        Assert.Throws<ArgumentException>(() => Create().OnConflictUpdate([t.Name], Array.Empty<IColumnMap>()));
+        Assert.Throws<ArgumentException>(() => Create().OnConflictUpdate([t.Name], Array.Empty<ColumnMap>()));
         Assert.NotEmpty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([t.Name], t.Missing);"));
         Assert.Empty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([\"name\"], \"notes\");"));
     }

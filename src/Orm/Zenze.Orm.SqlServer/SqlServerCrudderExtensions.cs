@@ -26,7 +26,7 @@ public static class SqlServerCrudderExtensions
     public static Task<int> InsertIdentityAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
         where TTableMap : ITableMap<TTableMap>
-        where TEntity : class, IEntity<TEntity>
+        where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.InsertAsync(entity, IdentityInsertModifier.Instance, cancellationToken, nameof(InsertIdentityAsync));

@@ -26,15 +26,15 @@ public sealed class ColumnMetadataTests
     public void DescribesIndependentDatabaseColumnEffects()
     {
         FixtureTableMap table = new();
-        IColumnMap plain = new ColumnMap<int>(table, "plain");
+        ColumnMap plain = new ColumnMap<int>(table, "plain");
         Assert.False(plain.IsPrimaryKey || plain.IsGenerated || plain.IsAutoIncrement || plain.IsSetOnInsert || plain.IsUpdatedOnUpdate);
-        IColumnMap identity = new ColumnMap<int>(table, "identity", isPrimaryKey: true, isAutoIncrement: true);
+        ColumnMap identity = new ColumnMap<int>(table, "identity", isPrimaryKey: true, isAutoIncrement: true);
         Assert.True(identity.IsPrimaryKey && identity.IsAutoIncrement && identity.IsSetOnInsert);
         Assert.False(identity.IsGenerated || identity.IsUpdatedOnUpdate);
-        IColumnMap calculated = new ColumnMap<int>(table, "calculated", isGenerated: true);
+        ColumnMap calculated = new ColumnMap<int>(table, "calculated", isGenerated: true);
         Assert.True(calculated.IsGenerated && calculated.IsSetOnInsert && calculated.IsUpdatedOnUpdate);
         Assert.False(calculated.IsPrimaryKey || calculated.IsAutoIncrement);
-        IColumnMap timestamp = new ColumnMap<DateTime>(table, "timestamp", isSetOnInsert: true, isUpdatedOnUpdate: true);
+        ColumnMap timestamp = new ColumnMap<DateTime>(table, "timestamp", isSetOnInsert: true, isUpdatedOnUpdate: true);
         Assert.True(timestamp.IsSetOnInsert && timestamp.IsUpdatedOnUpdate);
         Assert.False(timestamp.IsGenerated || timestamp.IsAutoIncrement);
     }

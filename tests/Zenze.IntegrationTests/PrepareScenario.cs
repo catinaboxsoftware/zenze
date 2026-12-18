@@ -36,14 +36,14 @@ public static class PrepareScenario
         session.PrepareCommands = false;
 
         //il testo scritto a mano preparato per scelta della chiamata, con la sessione che non prepara
-        Assert.Equal(2L, await session.GetScalarAsync<long>("SELECT 2", new CommandOptions(Prepare: true)));
+        Assert.Equal(2L, await session.GetScalarAsync<long>("SELECT 2", new CommandOptions { Prepare = true }));
         long expected = 4;
 
         //un batch preparato per sua scelta, dove il driver lo esegue in un giro solo
         if (session.CanBatch)
         {
             IQuery[] queries = [new SelectQuery().Select(SqlExpression.Value(5)), new SelectQuery().Select(SqlExpression.Multiply(SqlExpression.Value(3), SqlExpression.Value(2)))];
-            await using (DbBatchReader batchReader = await session.GetBatchReaderAsync(queries, new BatchOptions(Prepare: true)))
+            await using (DbBatchReader batchReader = await session.GetBatchReaderAsync(queries, new BatchOptions { Prepare = true }))
             {
                 Assert.True(await batchReader.Reader.ReadAsync());
                 Assert.Equal(5L, Convert.ToInt64(batchReader.Reader.GetValue(0), CultureInfo.InvariantCulture));

@@ -5,10 +5,11 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Implements entity copying, hydration and entity-owned bitmap change tracking
+/// Base class of the entities, generated or written by hand: it implements entity copying, hydration and entity-owned bitmap change tracking.
+/// It is a class and not an interface, so that a member added later reaches every entity without changing it; the new members are protected or explicit, never public, since an entity has a public property for each column
 /// </summary>
 /// <typeparam name="TSelf">The concrete entity type with a public parameterless constructor</typeparam>
-public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSelf : EntityBase<TSelf>, new()
+public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<TSelf>, new()
 {
     /// <summary>
     /// Holds the physical table name independently of schema and alias
@@ -73,7 +74,10 @@ public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSe
         return entity;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Copies stored values and clears pending changes, or accepts the current values when the source is this entity
+    /// </summary>
+    /// <param name="entity">The entity containing the stored values</param>
     public void Hydrate(TSelf entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -84,7 +88,9 @@ public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSe
         ClearChangedColumns();
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Accepts the current values as stored, clears pending changes and forgets recorded original values
+    /// </summary>
     public void ClearChangedColumns()
     {
         _changedColumns = 0;
@@ -123,17 +129,21 @@ public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSe
     /// </summary>
     /// <param name="column">The mapped column, whose schema and alias do not affect its position</param>
     /// <returns>True when the column has pending changes</returns>
-    public bool IsColumnChanged(IColumnMap column) => IsColumnChanged(GetColumnOrdinal(column));
+    public bool IsColumnChanged(ColumnMap column) => IsColumnChanged(GetColumnOrdinal(column));
 
-    /// <inheritdoc />
-    public void SetColumnChange(IColumnMap column, bool isChanged) => SetColumnChange(GetColumnOrdinal(column), isChanged);
+    /// <summary>
+    /// Sets one column's pending-change flag without assigning its value
+    /// </summary>
+    /// <param name="column">The mapped column</param>
+    /// <param name="isChanged">True to mark it without inventing an original value; false to clear its flag and recorded original value</param>
+    public void SetColumnChange(ColumnMap column, bool isChanged) => SetColumnChange(GetColumnOrdinal(column), isChanged);
 
     /// <summary>
     /// Gets the mapped column value before its first change after hydration or persistence
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <returns>The recorded value, or null when no original value was recorded</returns>
-    public object? GetOriginalValue(IColumnMap column)
+    public object? GetOriginalValue(ColumnMap column)
     {
         int ordinal = GetColumnOrdinal(column);
         return _originalValues?[ordinal];
@@ -216,7 +226,7 @@ public abstract class EntityBase<TSelf> : IEntity<TSelf>, IEntityState where TSe
     /// <param name="column">The mapped column</param>
     /// <returns>The entity-owned position</returns>
     /// <exception cref="ArgumentException">Thrown when the map refers to another table or an unknown column</exception>
-    private int GetColumnOrdinal(IColumnMap column)
+    private int GetColumnOrdinal(ColumnMap column)
     {
         ArgumentNullException.ThrowIfNull(column);
         if (column.OwningTable.Name != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal))

@@ -142,7 +142,10 @@ public sealed class Payments(QuerySession session, CrudderFactory crudders)
 }
 ```
 
-- Isolation level: `session.RunInTransactionAsync(action, IsolationLevel.ReadCommitted)` or `session.BeginTransactionAsync(IsolationLevel.ReadCommitted)`, with `using System.Data;`. Ask for it where the transaction begins: inside a transaction with another level, or opened without one, it throws `InvalidOperationException`.
+- Before the commit: `session.BeforeCommitAsync(action)` runs inside the transaction just before its commit (e.g. a hook that collects rows and writes them together); if it throws nothing is committed. Without a transaction it runs at once.
+- After the rollback: `session.AfterRollbackAsync(action)` undoes what the database cannot, e.g. deletes a file already written; a commit drops it.
+- Decorators of the session derive from `DbSessionDecoratorBase` and override only what they change.
+- Isolation level: `session.RunInTransactionAsync(action, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted })` or `session.BeginTransactionAsync(new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted })`, with `using System.Data;`. Ask for it where the transaction begins: inside a transaction with another level, or opened without one, it throws `InvalidOperationException`.
 
 ## Scaffold options used most
 

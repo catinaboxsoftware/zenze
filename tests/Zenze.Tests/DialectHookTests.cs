@@ -89,7 +89,7 @@ public sealed class DialectHookTests
     {
         (string sql, Dictionary<string, object?> parameters) = new InsertQuery().Into("t").Values(("a", null), ("b", "x"), ("c", "x"), ("d", new DbParameterValue("x", DbType.AnsiString)), ("e", DBNull.Value)).GetQuery(BracketSqlDialect.Instance);
         Assert.Equal("INSERT INTO [t] ([a], [b], [c], [d], [e]) VALUES (NULL, @p0, @p0, @p1, NULL)", sql);
-        Assert.Equal(new object?[] { new DbParameterValue("x", DbType.String, 4000), new DbParameterValue("x", DbType.AnsiString) }, parameters.Values);
+        Assert.Equal(new object?[] { new DbParameterValue("x", DbType.String) { Size = 4000 }, new DbParameterValue("x", DbType.AnsiString) }, parameters.Values);
 
         //due decimali uguali con scala diversa restano due parametri anche con il tipo, come senza
         Assert.Equal(2, new InsertQuery().Into("t").Values(("a", new DbParameterValue(1.0m, DbType.Decimal)), ("b", new DbParameterValue(1.00m, DbType.Decimal))).GetQuery(AnsiSqlDialect.Instance).parameters.Count);

@@ -37,10 +37,10 @@ internal sealed class TemplateTableMap : TableMapBase, ITableMap<TemplateTableMa
     public ColumnMap<int> Id { get; }
 
     /// <inheritdoc />
-    protected override IEnumerable<IColumnMap> GetColumns() => [Id];
+    protected override IEnumerable<ColumnMap> GetColumns() => [Id];
 
     /// <inheritdoc />
-    protected override IReadOnlyList<IColumnMap> GetPrimaryKey() => [Id];
+    protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [Id];
 
     #endregion
 }

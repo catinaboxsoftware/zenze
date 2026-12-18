@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
+using Zenze.Ado;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Tests.Support;
@@ -36,6 +36,16 @@ public sealed class QuerySessionDelegationTests
             return Task.CompletedTask;
         });
         Assert.True(isAfterCommitRun);
+        bool isBeforeCommitRun = false;
+        await session.BeforeCommitAsync(_ =>
+        {
+            isBeforeCommitRun = true;
+            return Task.CompletedTask;
+        });
+        Assert.True(isBeforeCommitRun);
+        Assert.Equal(1, recording.BeforeCommitCount);
+        await session.AfterRollbackAsync(_ => Task.CompletedTask);
+        Assert.Equal(1, recording.AfterRollbackCount);
 
         await session.GetDataSetAsync("SELECT 1");
         await session.GetDataTableAsync("SELECT 2");
@@ -67,30 +77,24 @@ public sealed class QuerySessionDelegationTests
     }
 
     /// <summary>
-    /// The isolation level goes to the wrapped session; a session written before the level was added keeps working without one, and refuses a level instead of ignoring it.
+    /// The options of a transaction go to the wrapped session.
     /// </summary>
     [Fact]
-    public async Task IsolationLevelGoesToTheWrappedSession()
+    public async Task TransactionOptionsGoToTheWrappedSession()
     {
-        int runs = 0;
-        Task CountAsync(CancellationToken cancellationToken)
-        {
-            runs++;
-            return Task.CompletedTask;
-        }
+        bool isRun = false;
         RecordingDbSession recording = new();
         await using QuerySession session = new(recording, MySqlDialect.Instance);
-        await session.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        await session.RunInTransactionAsync(CountAsync, IsolationLevel.Serializable);
+        await session.BeginTransactionAsync(new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
+        await session.RunInTransactionAsync(_ =>
+        {
+            isRun = true;
+            return Task.CompletedTask;
+        }, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable });
         Assert.Equal([IsolationLevel.ReadCommitted, IsolationLevel.Serializable], recording.IsolationLevels);
-        Assert.Equal(1, runs);
+        Assert.True(isRun);
 
-        await using QuerySession unaware = new(new TableDbSession(new DataTable()), MySqlDialect.Instance);
-        await unaware.BeginTransactionAsync(IsolationLevel.Unspecified);
-        await unaware.RunInTransactionAsync(CountAsync, IsolationLevel.Unspecified);
-        Assert.Equal(2, runs);
-        await Assert.ThrowsAsync<NotSupportedException>(() => unaware.BeginTransactionAsync(IsolationLevel.ReadCommitted));
-        await Assert.ThrowsAsync<NotSupportedException>(() => unaware.RunInTransactionAsync(CountAsync, IsolationLevel.ReadCommitted));
-        Assert.Equal(2, runs);
+        //senza un livello le opzioni chiedono quello del driver, che in un enum vale -1 e non 0
+        Assert.Equal(IsolationLevel.Unspecified, new TransactionOptions().IsolationLevel);
     }
 }

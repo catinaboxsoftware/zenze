@@ -78,7 +78,7 @@ public sealed class SqlServerDialect : SqlDialectBase
     /// <remarks>Every simple value gets a type, which <c>Prepare</c> needs too; the unsigned integers, which SQL Server does not have, become the next larger signed type</remarks>
     public override object? ConvertParameterValue(object? value) => value switch
     {
-        string text => new DbParameterValue(text, DbType.String, text.Length <= MAX_UNICODE_SIZE ? MAX_UNICODE_SIZE : MAX_TYPE_SIZE),
+        string text => new DbParameterValue(text, DbType.String) { Size = text.Length <= MAX_UNICODE_SIZE ? MAX_UNICODE_SIZE : MAX_TYPE_SIZE },
         char character => ConvertParameterValue(character.ToString()),
         bool => new DbParameterValue(value, DbType.Boolean),
         byte => new DbParameterValue(value, DbType.Byte),
@@ -93,13 +93,13 @@ public sealed class SqlServerDialect : SqlDialectBase
         double => new DbParameterValue(value, DbType.Double),
 
         //uso 18 cifre quando bastano e altrimenti 29, il massimo di un decimal di .NET: i valori condividono pochi piani e i calcoli tengono i decimali
-        decimal number => new DbParameterValue(number, DbType.Decimal, Precision: number.Scale <= 18 && decimal.Truncate(Math.Abs(number)).ToString(CultureInfo.InvariantCulture).Length + number.Scale <= 18 ? (byte)18 : (byte)29, Scale: number.Scale),
-        DateTime => new DbParameterValue(value, DbType.DateTime2, 8),
-        DateTimeOffset => new DbParameterValue(value, DbType.DateTimeOffset, 10),
+        decimal number => new DbParameterValue(number, DbType.Decimal) { Precision = number.Scale <= 18 && decimal.Truncate(Math.Abs(number)).ToString(CultureInfo.InvariantCulture).Length + number.Scale <= 18 ? (byte)18 : (byte)29, Scale = number.Scale },
+        DateTime => new DbParameterValue(value, DbType.DateTime2) { Size = 8 },
+        DateTimeOffset => new DbParameterValue(value, DbType.DateTimeOffset) { Size = 10 },
         DateOnly => new DbParameterValue(value, DbType.Date),
-        TimeOnly or TimeSpan => new DbParameterValue(value, DbType.Time, 5),
+        TimeOnly or TimeSpan => new DbParameterValue(value, DbType.Time) { Size = 5 },
         Guid => new DbParameterValue(value, DbType.Guid),
-        byte[] bytes => new DbParameterValue(bytes, DbType.Binary, bytes.Length <= MAX_BYTE_SIZE ? MAX_BYTE_SIZE : MAX_TYPE_SIZE),
+        byte[] bytes => new DbParameterValue(bytes, DbType.Binary) { Size = bytes.Length <= MAX_BYTE_SIZE ? MAX_BYTE_SIZE : MAX_TYPE_SIZE },
         Enum => ConvertParameterValue(Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture)),
         _ => value
     };
@@ -113,7 +113,7 @@ public sealed class SqlServerDialect : SqlDialectBase
         switch (dbTypeName)
         {
             case "varchar" when value is string text:
-                ctx.Sql.Append(ctx.AddParameter(new DbParameterValue(text, DbType.AnsiString, text.Length <= MAX_BYTE_SIZE ? MAX_BYTE_SIZE : MAX_TYPE_SIZE)));
+                ctx.Sql.Append(ctx.AddParameter(new DbParameterValue(text, DbType.AnsiString) { Size = text.Length <= MAX_BYTE_SIZE ? MAX_BYTE_SIZE : MAX_TYPE_SIZE }));
                 break;
             case "datetime" when value is DateTime:
                 ctx.Sql.Append(ctx.AddParameter(new DbParameterValue(value, DbType.DateTime)));

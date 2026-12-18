@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Zenze.Ado;
 using Zenze.Orm.Joins;
 using Zenze.Queries;
 using Zenze.Queries.Expressions;
@@ -16,7 +17,7 @@ namespace Zenze.Orm;
 /// <summary>
 /// Base class of what reads the rows of a table or of a view through a database session: the generated readers of the views, which only read, and the crudders (<see cref="CrudderBase{TSelf, TTableMap, TEntity}"/>), which also write.
 /// Every query is tagged with the class and the method that ran it (e.g. <c>/* UsersCrudder.SelectWhereAsync */</c>), so a DBA can find it in the logs.
-/// It is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it keeps the joins added with <see cref="JoinTableMap(ITableMap, IColumnMap, IColumnMap, JoinType)"/>,
+/// It is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it keeps the joins added with <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>,
 /// used by every following read it builds (not by the queries passed to <see cref="SelectQueryAsync"/>, written by the caller), so it must not be shared.
 /// A view has no primary key, so its rows have the order of <c>orderBy</c> alone and each is counted once by all its columns
 /// </summary>
@@ -65,7 +66,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     private bool? _prepared;
 
     /// <summary>
-    /// Gets whether the crudder prepares its commands on the server: true or false by its choice, null when it leaves the choice to the session (<see cref="QuerySession.PrepareCommands"/>)
+    /// Gets whether the crudder prepares its commands on the server: true or false by its choice, null when it leaves the choice to the session (<see cref="IDbSession.PrepareCommands"/>)
     /// </summary>
     /// <returns>The choice of the crudder, or null</returns>
     public bool? GetPrepared() => _prepared;
@@ -123,21 +124,21 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     /// <param name="joinType">The type of join, INNER by default</param>
     /// <returns>The crudder</returns>
     /// <exception cref="ArgumentException">Thrown when the name of the table is already used, or a column belongs to another table</exception>
-    public TSelf JoinTableMap(ITableMap table, IColumnMap column, IColumnMap relatedColumn, JoinType joinType = JoinType.Inner) => JoinTableMap(table, [(column, relatedColumn)], joinType);
+    public TSelf JoinTableMap(ITableMap table, ColumnMap column, ColumnMap relatedColumn, JoinType joinType = JoinType.Inner) => JoinTableMap(table, [(column, relatedColumn)], joinType);
 
     /// <summary>
-    /// Adds a join on more pairs of columns (a composite key), as <see cref="JoinTableMap(ITableMap, IColumnMap, IColumnMap, JoinType)"/>
+    /// Adds a join on more pairs of columns (a composite key), as <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>
     /// </summary>
     /// <param name="table">The joined table, with a name or alias not used yet by the crudder</param>
     /// <param name="columns">The pairs of joined columns, at least one: the column of the crudder table or of a table joined before, and the column of the joined table</param>
     /// <param name="joinType">The type of join, INNER by default</param>
     /// <returns>The crudder</returns>
     /// <exception cref="ArgumentException">Thrown when there are no columns, the name of the table is already used, or a column belongs to another table</exception>
-    public TSelf JoinTableMap(ITableMap table, IReadOnlyList<(IColumnMap Column, IColumnMap RelatedColumn)> columns, JoinType joinType = JoinType.Inner)
+    public TSelf JoinTableMap(ITableMap table, IReadOnlyList<(ColumnMap Column, ColumnMap RelatedColumn)> columns, JoinType joinType = JoinType.Inner)
     {
         if (columns.Count == 0) throw new ArgumentException("At least one pair of columns is required", nameof(columns));
         PredicateCollection on = new();
-        foreach ((IColumnMap column, IColumnMap relatedColumn) in columns)
+        foreach ((ColumnMap column, ColumnMap relatedColumn) in columns)
         {
             if (!ReferenceEquals(relatedColumn.OwningTable, table)) throw new ArgumentException($"The column {relatedColumn.Name} does not belong to the joined table", nameof(columns));
             if (!ReferenceEquals(column.OwningTable, Table) && !_joins.Any(join => ReferenceEquals(join.Table, column.OwningTable))) throw new ArgumentException($"The column {column.Name} belongs neither to the table of the crudder nor to a table joined before", nameof(columns));
@@ -147,7 +148,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     }
 
     /// <summary>
-    /// Adds a join on a condition written by the caller (e.g. on a range of dates), as <see cref="JoinTableMap(ITableMap, IColumnMap, IColumnMap, JoinType)"/>
+    /// Adds a join on a condition written by the caller (e.g. on a range of dates), as <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>
     /// </summary>
     /// <param name="table">The joined table, with a name or alias not used yet by the crudder</param>
     /// <param name="on">The join condition, at least one, on the joined table, the crudder table and the tables joined before; it is kept, not copied, so later changes to it change the reads</param>
@@ -316,7 +317,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
         }
 
         //aggiungo la chiave come ultimo ordine, senza le colonne già usate per ordinare, che SQL Server non accetta due volte
-        foreach (IColumnMap column in Table.PrimaryKey.Where(key => orderBy?.Any(item => ReferenceEquals(item.Column, key)) != true))
+        foreach (ColumnMap column in Table.PrimaryKey.Where(key => orderBy?.Any(item => ReferenceEquals(item.Column, key)) != true))
         {
             selectQuery.OrderBy(column);
         }

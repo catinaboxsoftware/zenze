@@ -41,6 +41,9 @@ public sealed class TableDbSession(DataTable table) : IDbSession
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
+    public Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    /// <inheritdoc />
     public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
@@ -48,6 +51,9 @@ public sealed class TableDbSession(DataTable table) : IDbSession
 
     /// <inheritdoc />
     public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => action(cancellationToken);
+
+    /// <inheritdoc />
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => action(cancellationToken);
 
     /// <inheritdoc />
     public Task ChangeDatabaseAsync(string database, CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -116,6 +122,12 @@ public sealed class TableDbSession(DataTable table) : IDbSession
         Sql.Add(sql);
         return Task.FromResult<DataRowView?>(null);
     }
+
+    /// <inheritdoc />
+    public Task BeforeCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) => action(cancellationToken);
+
+    /// <inheritdoc />
+    public Task AfterRollbackAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
     public Task AfterCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) => action(cancellationToken);

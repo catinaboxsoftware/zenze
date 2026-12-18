@@ -44,9 +44,9 @@ public sealed class TestTableMap : ITableMap
     /// <inheritdoc />
     public string? Schema { get; init; }
     /// <inheritdoc />
-    public IEnumerable<IColumnMap> Columns => _columns.Values;
+    public IEnumerable<ColumnMap> Columns => _columns.Values;
     /// <inheritdoc />
-    public IReadOnlyList<IColumnMap> PrimaryKey { get; private set; } = [];
+    public IReadOnlyList<ColumnMap> PrimaryKey { get; private set; } = [];
 
     /// <summary>
     /// Sets the primary key.

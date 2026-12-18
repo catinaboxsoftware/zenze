@@ -9,7 +9,20 @@ namespace Zenze.Ado;
 /// </summary>
 /// <param name="Value">The value, or null for NULL</param>
 /// <param name="DbType">The type of the parameter</param>
-/// <param name="Size">The size of a type with a variable length, -1 for the largest one, or null to leave it to the driver</param>
-/// <param name="Precision">The number of digits of a decimal, or null to leave it to the driver</param>
-/// <param name="Scale">The number of decimal digits of a decimal, or null to leave it to the driver</param>
-public sealed record DbParameterValue(object? Value, DbType DbType, int? Size = null, byte? Precision = null, byte? Scale = null);
+public sealed record DbParameterValue(object? Value, DbType DbType)
+{
+    /// <summary>
+    /// Gets the size of a type with a variable length, -1 for the largest one, or null to leave it to the driver
+    /// </summary>
+    public int? Size { get; init; }
+
+    /// <summary>
+    /// Gets the number of digits of a decimal, or null to leave it to the driver
+    /// </summary>
+    public byte? Precision { get; init; }
+
+    /// <summary>
+    /// Gets the number of decimal digits of a decimal, or null to leave it to the driver
+    /// </summary>
+    public byte? Scale { get; init; }
+}

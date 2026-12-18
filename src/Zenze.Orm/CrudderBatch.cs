@@ -11,7 +11,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Collects the reads of more crudders and runs them in one round trip when the driver supports batches (<see cref="QuerySession.CanBatch"/>), one after the other otherwise.
+/// Collects the reads of more crudders and runs them in one round trip when the driver supports batches (<see cref="IDbSession.CanBatch"/>), one after the other otherwise.
 /// A batch is used once: create it, add the selects, execute it and read the rows of each <see cref="BatchRows{TEntity}"/>.
 /// </summary>
 /// <param name="session">The database session, with the dialect that builds the queries</param>

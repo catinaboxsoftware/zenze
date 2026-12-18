@@ -573,12 +573,46 @@ public sealed class SqliteTests : IDisposable
         await IsolationLevelScenario.RunJoinsAsync(source);
 
         await using DbSession session = new(source);
-        await session.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        await session.BeginTransactionAsync(new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
         Assert.Equal(IsolationLevel.Serializable, session.CurrentTransaction?.IsolationLevel);
         await session.RollbackTransactionAsync();
-        await Assert.ThrowsAsync<ArgumentException>(() => session.BeginTransactionAsync(IsolationLevel.Snapshot));
+        await Assert.ThrowsAsync<ArgumentException>(() => session.BeginTransactionAsync(new TransactionOptions { IsolationLevel = IsolationLevel.Snapshot }));
         Assert.False(session.InTransaction);
         await session.BeginTransactionAsync();
         await session.RollbackTransactionAsync();
+    }
+
+    /// <summary>
+    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// </summary>
+    [Fact]
+    public async Task ActionsRunBeforeTheCommit()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await BeforeCommitScenario.RunAsync(source, SqliteDialect.Instance, "CREATE TABLE template (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, notes TEXT NULL, created_at DATETIME NOT NULL, status TEXT NOT NULL DEFAULT 'draft', updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, name_length INTEGER GENERATED ALWAYS AS (length(name)) STORED)");
+    }
+
+    /// <summary>
+    /// A commit that the database refuses drops the actions after the rollback, as every failed commit whose result the session cannot know, and leaves nothing committed.
+    /// </summary>
+    [Fact]
+    public async Task AFailedCommitDropsTheActionsAfterTheRollback()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString + ";Foreign Keys=True");
+        await using QuerySession session = new(source, SqliteDialect.Instance);
+        await session.ExecuteAsync("CREATE TABLE parents (id INTEGER PRIMARY KEY); CREATE TABLE children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL REFERENCES parents (id) DEFERRABLE INITIALLY DEFERRED)");
+        bool isRun = false;
+        await Assert.ThrowsAnyAsync<DbException>(() => session.RunInTransactionAsync(async ct =>
+        {
+            await session.ExecuteAsync("INSERT INTO children VALUES (1, 7)", cancellationToken: ct);
+            await session.AfterRollbackAsync(_ =>
+            {
+                isRun = true;
+                return Task.CompletedTask;
+            }, ct);
+        }));
+        Assert.False(isRun);
+        Assert.False(session.InTransaction);
+        Assert.Equal(0L, await session.GetScalarAsync<long>("SELECT COUNT(*) FROM children"));
     }
 }

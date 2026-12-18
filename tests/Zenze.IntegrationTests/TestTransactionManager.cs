@@ -26,13 +26,10 @@ public sealed class TestTransactionManager(DbConnection connection) : IExternalT
     public IsolationLevel IsolationLevel { get; private set; }
 
     /// <inheritdoc />
-    public Task BeginAsync(CancellationToken cancellationToken = default) => BeginAsync(IsolationLevel.Unspecified, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task BeginAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    public async Task BeginAsync(TransactionOptions options, CancellationToken cancellationToken = default)
     {
-        IsolationLevel = isolationLevel;
-        _current = await connection.BeginTransactionAsync(isolationLevel, cancellationToken);
+        IsolationLevel = options.IsolationLevel;
+        _current = await connection.BeginTransactionAsync(options.IsolationLevel, cancellationToken);
     }
 
     /// <inheritdoc />

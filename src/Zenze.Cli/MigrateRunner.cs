@@ -42,7 +42,7 @@ public static class MigrateRunner
             "sqlserver" => options.UseSqlServer(),
             _ => options.UseMySql()
         };
-        int applied = await new MigrationRunner(options).ApplyAsync(new MigrationTarget(arguments.Schema ?? "database", session, arguments.Schema), cancellationToken);
+        int applied = await new MigrationRunner(options).ApplyAsync(new MigrationTarget(arguments.Schema ?? "database", session) { Schema = arguments.Schema }, cancellationToken);
         await output.WriteLineAsync($"{applied} migration scripts applied from {Path.GetFullPath(arguments.Directory)}");
         return 0;
     }
