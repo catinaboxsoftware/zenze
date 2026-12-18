@@ -47,6 +47,15 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     Task BeginTransactionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Starts a transaction with an isolation level. The database applies it as its driver does (e.g. SQLite turns read committed into serializable), and the driver refuses a level it does not know
+    /// </summary>
+    /// <param name="isolationLevel">The isolation level, or <see cref="IsolationLevel.Unspecified"/> for the one of a transaction started without a level</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <exception cref="InvalidOperationException">Thrown when a transaction is already open, or when the transactions belong to the caller of an external connection</exception>
+    /// <exception cref="NotSupportedException">Thrown when this session, written before the isolation level was added, does not implement it</exception>
+    Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default) => isolationLevel == IsolationLevel.Unspecified ? BeginTransactionAsync(cancellationToken) : throw new NotSupportedException($"{GetType().Name} does not choose the isolation level of a transaction: implement BeginTransactionAsync with the level");
+
+    /// <summary>
     /// Commits the current transaction
     /// </summary>
     /// <param name="cancellationToken">Cancels the operation</param>
@@ -71,8 +80,20 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Runs an action in a transaction with an isolation level: without a transaction it opens one with that level, commits it when the action ends and rolls it back if the action throws.
+    /// If the session is already in a transaction the action joins it only when it was opened with the same level, since the level of an open transaction cannot change; of a transaction opened by others the level is the one its driver tells.
+    /// </summary>
+    /// <param name="action">The action to run</param>
+    /// <param name="isolationLevel">The isolation level, or <see cref="IsolationLevel.Unspecified"/> to join any transaction, as without a level</param>
+    /// <param name="exceptionHandler">Called with the exception of the action, after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <exception cref="InvalidOperationException">Thrown, before the action runs, when the open transaction has another level or was opened without one, or when an external connection of the caller has no transaction</exception>
+    /// <exception cref="NotSupportedException">Thrown when this session, written before the isolation level was added, does not implement it</exception>
+    Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => isolationLevel == IsolationLevel.Unspecified ? RunInTransactionAsync(action, exceptionHandler, cancellationToken) : throw new NotSupportedException($"{GetType().Name} does not choose the isolation level of a transaction: implement RunInTransactionAsync with the level");
+
+    /// <summary>
     /// Runs an action once the data written so far is committed: in a transaction the action waits for its commit (also of an outer transaction joined by
-    /// <see cref="RunInTransactionAsync"/>) and is dropped by a rollback; without a transaction it runs at once. For the work that must not see data that may be
+    /// <c>RunInTransactionAsync</c>) and is dropped by a rollback; without a transaction it runs at once. For the work that must not see data that may be
     /// rolled back, e.g. a message to another system, a cache to clear or a log written elsewhere. The actions run in order after the commit, all of them even when one fails;
     /// the error of a failed action is thrown by the commit, whose data stays committed.
     /// </summary>

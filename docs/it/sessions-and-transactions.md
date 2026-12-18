@@ -53,6 +53,67 @@ Un gestore opzionale riceve l'eccezione dell'azione dopo l'annullamento e scegli
 
 Un crudder apre da sé una transazione solo quando gli serve: l'insert che rilegge la riga con `LAST_INSERT_ID()` su MySQL, le scritture con gli hook, `InsertManyAsync`, `UpdateManyAsync` e `BulkInsertAsync`. Dentro la tua transazione si unisce a quella.
 
+### Livello di isolamento
+
+Senza un livello una transazione ha quello scelto dal driver: repeatable read su MySQL e MariaDB, read committed su PostgreSQL e SQL Server, serializable su SQLite. `RunInTransactionAsync` e `BeginTransactionAsync` ne accettano un altro, l'`IsolationLevel` di `System.Data`. Con read committed ogni lettura vede ciò che gli altri hanno confermato fino a quel momento; con repeatable read la transazione continua a vedere le righe com'erano alla sua prima lettura.
+
+```csharp
+public sealed class OrderShipping(QuerySession session)
+{
+    // scarta senza lock gli ordini non pagati, poi blocca l'ordine e ricontrolla tutto: altre sessioni possono averlo cambiato mentre questa aspettava
+    public async Task<bool> ShipAsync(long orderId)
+    {
+        bool isShipped = false;
+        await session.RunInTransactionAsync(async ct =>
+        {
+            SelectQuery statusQuery = new SelectQuery()
+                .Select("status")
+                .From("orders")
+                .Where(new PredicateCollection().AddComparison("id", orderId));
+            if (await session.GetScalarAsync<string>(statusQuery, ct) != "paid")
+            {
+                return;
+            }
+            string? status = await session.GetScalarAsync<string>(statusQuery.Clone().ForUpdate(), ct);
+            SelectQuery missingQuery = new SelectQuery()
+                .SelectCount()
+                .From("order_items")
+                .Where(new PredicateCollection()
+                    .AddComparison("order_id", orderId)
+                    .AddComparison("is_ready", false));
+            if (status != "paid" || await session.GetScalarAsync<int>(missingQuery, ct) > 0)
+            {
+                return;
+            }
+            UpdateQuery shipQuery = new UpdateQuery()
+                .Update("orders")
+                .Set("status", "shipped")
+                .Where(new PredicateCollection().AddComparison("id", orderId));
+            isShipped = await session.ExecuteAsync(shipQuery, ct) == 1;
+        }, IsolationLevel.ReadCommitted);
+        return isShipped;
+    }
+}
+```
+
+Su MySQL e MariaDB, senza il livello, l'ultimo controllo conterebbe le righe com'erano alla prima lettura, prima dell'attesa.
+
+Un'azione con un livello si unisce alla transazione aperta solo se ha lo stesso livello. Con un livello diverso, o se la transazione è stata aperta senza, `RunInTransactionAsync` lancia una `InvalidOperationException` prima di eseguire l'azione, perché il livello di una transazione aperta non può cambiare: va chiesto dove la transazione comincia. Un'azione senza livello si unisce a qualsiasi transazione, e così le scritture di un crudder. Di una transazione aperta dal chiamante o da un'altra libreria, la sessione conosce il livello che dice il suo driver: read committed su PostgreSQL e SQL Server se è stata aperta senza, e serializable su SQLite anche se è stato chiesto read committed o repeatable read.
+
+Il livello va al driver, che rifiuta quelli che non conosce e ne adatta alcuni:
+
+- **SQLite**: read committed e repeatable read diventano serializable, `ReadUncommitted` legge i dati non ancora confermati solo con la cache condivisa (`Cache=Shared`), e `Snapshot` viene rifiutato.
+- **PostgreSQL**: `ReadUncommitted` funziona come read committed, `Snapshot` come repeatable read.
+- **MySQL e MariaDB**: `Snapshot` è un repeatable read che vede i dati com'erano all'inizio della transazione.
+- **SQL Server**: `Snapshot` va abilitato sul database (`ALLOW_SNAPSHOT_ISOLATION`).
+
+La transazione successiva non tiene mai il livello di quella prima, ma i comandi eseguiti fuori da una transazione possono tenerlo:
+
+- **SQL Server** tiene il livello sulla connessione fino alla sua transazione successiva, anche quando la connessione torna nel pool e la prende un'altra sessione. Dopo una transazione con `ReadUncommitted`, le letture semplici di un'altra richiesta possono vedere dati non ancora confermati. `ReadCommitted` non ha effetti, perché è il default. Per gli altri livelli usa una data source con una propria stringa di connessione (ad esempio un altro `Application Name`), che ha un pool suo, ed esegui tutti i suoi comandi in una transazione.
+- **MySQL e MariaDB** lo tengono solo fino alla transazione successiva o alla fine della sessione, con `ConnectionReset=true`, il default di MySqlConnector.
+
+Su una connessione del chiamante senza una transazione un livello viene rifiutato, perché la sessione non può aprirne una. Un `IExternalTransactionManager` riceve il livello in `BeginAsync(isolationLevel)`; uno che non lo implementa dà una `NotSupportedException`.
+
 ## Dopo il commit
 
 `AfterCommitAsync` esegue un'azione quando i dati scritti fin lì sono confermati: il lavoro che non deve vedere dati che potrebbero ancora essere annullati, come un messaggio a un altro sistema, una cache da svuotare o un log scritto altrove.

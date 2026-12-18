@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Providers.MySql;
@@ -62,5 +64,33 @@ public sealed class QuerySessionDelegationTests
         Assert.Equal(["SELECT `a` FROM `t`", "SELECT `a` FROM `t`", "SELECT `a` FROM `t`"], recording.Sql);
         await Assert.ThrowsAsync<NotSupportedException>(() => session.GetReaderAsync(query));
         session.Dispose();
+    }
+
+    /// <summary>
+    /// The isolation level goes to the wrapped session; a session written before the level was added keeps working without one, and refuses a level instead of ignoring it.
+    /// </summary>
+    [Fact]
+    public async Task IsolationLevelGoesToTheWrappedSession()
+    {
+        int runs = 0;
+        Task CountAsync(CancellationToken cancellationToken)
+        {
+            runs++;
+            return Task.CompletedTask;
+        }
+        RecordingDbSession recording = new();
+        await using QuerySession session = new(recording, MySqlDialect.Instance);
+        await session.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        await session.RunInTransactionAsync(CountAsync, IsolationLevel.Serializable);
+        Assert.Equal([IsolationLevel.ReadCommitted, IsolationLevel.Serializable], recording.IsolationLevels);
+        Assert.Equal(1, runs);
+
+        await using QuerySession unaware = new(new TableDbSession(new DataTable()), MySqlDialect.Instance);
+        await unaware.BeginTransactionAsync(IsolationLevel.Unspecified);
+        await unaware.RunInTransactionAsync(CountAsync, IsolationLevel.Unspecified);
+        Assert.Equal(2, runs);
+        await Assert.ThrowsAsync<NotSupportedException>(() => unaware.BeginTransactionAsync(IsolationLevel.ReadCommitted));
+        await Assert.ThrowsAsync<NotSupportedException>(() => unaware.RunInTransactionAsync(CountAsync, IsolationLevel.ReadCommitted));
+        Assert.Equal(2, runs);
     }
 }

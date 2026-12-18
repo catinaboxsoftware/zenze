@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,8 +20,20 @@ public sealed class TestTransactionManager(DbConnection connection) : IExternalT
     /// <inheritdoc />
     public DbTransaction? Current => _current;
 
+    /// <summary>
+    /// Gets the isolation level asked for the last transaction
+    /// </summary>
+    public IsolationLevel IsolationLevel { get; private set; }
+
     /// <inheritdoc />
-    public async Task BeginAsync(CancellationToken cancellationToken = default) => _current = await connection.BeginTransactionAsync(cancellationToken);
+    public Task BeginAsync(CancellationToken cancellationToken = default) => BeginAsync(IsolationLevel.Unspecified, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task BeginAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    {
+        IsolationLevel = isolationLevel;
+        _current = await connection.BeginTransactionAsync(isolationLevel, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task CommitAsync(CancellationToken cancellationToken = default)

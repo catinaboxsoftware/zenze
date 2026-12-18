@@ -327,4 +327,15 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
         await using MySqlNamedLock? again = await second.AcquireLockAsync("zenze_run_locked", TimeSpan.Zero);
         Assert.NotNull(again);
     }
+
+    /// <summary>
+    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// </summary>
+    [Fact]
+    public async Task TransactionsUseTheIsolationLevelAsked()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await IsolationLevelScenario.RunJoinsAsync(source);
+        await IsolationLevelScenario.RunReadsAsync(source, true);
+    }
 }

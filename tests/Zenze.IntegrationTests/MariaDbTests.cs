@@ -315,4 +315,15 @@ public sealed class MariaDbTests(MariaDbFixture db)
         await GeneratedWritesScenario.RunAsync(session, "mariadb", connectionString, "INT AUTO_INCREMENT PRIMARY KEY", "INT AS (qty * 2) VIRTUAL", "DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
         await GeneratedReadsScenario.RunAsync(session, "mariadb", connectionString, "JSON");
     }
+
+    /// <summary>
+    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// </summary>
+    [Fact]
+    public async Task TransactionsUseTheIsolationLevelAsked()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await IsolationLevelScenario.RunJoinsAsync(source);
+        await IsolationLevelScenario.RunReadsAsync(source, true);
+    }
 }

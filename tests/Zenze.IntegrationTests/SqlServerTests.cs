@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.IO;
 using System.Linq;
@@ -11,6 +12,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 using Microsoft.Data.SqlClient;
 using Xunit;
+using Zenze.Ado;
 using Zenze.Cli;
 using Zenze.Migrations;
 using Zenze.Migrations.SqlServer;
@@ -440,5 +442,24 @@ public sealed class SqlServerTests(SqlServerFixture db)
         await using QuerySession session = new(source, SqlServerDialect.Instance);
         await GeneratedWritesScenario.RunAsync(session, "sqlserver", connectionString, "INT IDENTITY PRIMARY KEY", "AS (qty * 2)", "rowversion", "CREATE TRIGGER wr_auto_trigger ON wr_auto AFTER INSERT, UPDATE AS BEGIN IF TRIGGER_NESTLEVEL() = 1 UPDATE wr_auto SET touched = 1 WHERE id IN (SELECT id FROM inserted) END");
         await GeneratedReadsScenario.RunAsync(session, "sqlserver", connectionString, "NVARCHAR(MAX)");
+    }
+
+    /// <summary>
+    /// Every isolation level reaches the server, the next transaction without a level has the default again, and an action with a level joins only a transaction with the same level.
+    /// </summary>
+    [Fact]
+    public async Task TransactionsUseTheIsolationLevelAsked()
+    {
+        await using DbDataSource source = CreateDataSource();
+        await IsolationLevelScenario.RunJoinsAsync(source);
+
+        //leggo dal server il livello della sessione, che sys.dm_exec_sessions dà come numero: 1 read uncommitted, 2 read committed, 3 repeatable read, 4 serializable
+        await using DbSession session = new(source);
+        foreach ((IsolationLevel isolationLevel, int expected) in new[] { (IsolationLevel.ReadUncommitted, 1), (IsolationLevel.Serializable, 4), (IsolationLevel.Unspecified, 2), (IsolationLevel.RepeatableRead, 3), (IsolationLevel.ReadCommitted, 2) })
+        {
+            int level = 0;
+            await session.RunInTransactionAsync(async ct => level = await session.GetScalarAsync<int>("SELECT transaction_isolation_level FROM sys.dm_exec_sessions WHERE session_id = @@SPID", cancellationToken: ct), isolationLevel);
+            Assert.Equal(expected, level);
+        }
     }
 }

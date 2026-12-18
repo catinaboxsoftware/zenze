@@ -2,6 +2,17 @@
 
 What changes in each version of Zenze, for those who use it. While the version is 0.x the API can still change: what needs attention when you upgrade is under **Upgrading**.
 
+## 0.12.0 - 2026-12-17
+
+### Upgrading
+
+- Your code does not change, with one exception: `RunInTransactionAsync(action, default)` no longer compiles, because `default` can be the handler or the level. Write `cancellationToken: default`, or leave it out.
+- A class of yours that implements `IDbSession` or `IExternalTransactionManager` keeps working. When someone asks for an isolation level it throws a `NotSupportedException`, until you implement the new methods.
+
+### Added
+
+- The isolation level of a transaction: `BeginTransactionAsync(IsolationLevel.ReadCommitted)` and `RunInTransactionAsync(action, IsolationLevel.ReadCommitted)`.
+
 ## 0.11.0 - 2026-12-17
 
 ### Upgrading

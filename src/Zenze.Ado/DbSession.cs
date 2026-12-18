@@ -41,6 +41,11 @@ public sealed class DbSession : IDbSession
     private bool _ownsManagedTransaction;
 
     /// <summary>
+    /// Isolation level asked for the transaction that the session opened last: the one the driver tells can differ (e.g. SQLite turns read committed into serializable)
+    /// </summary>
+    private IsolationLevel _isolationLevel;
+
+    /// <summary>
     /// Whether the session owns the connection and its transactions: false when they belong to the caller (e.g. another data access library)
     /// </summary>
     private readonly bool _ownsConnection;
@@ -77,7 +82,7 @@ public sealed class DbSession : IDbSession
 
     /// <summary>
     /// Creates a session on an existing connection and transaction that belong to the caller: the session does not open, commit or roll back transactions,
-    /// and <see cref="RunInTransactionAsync"/> runs the action in the caller's transaction, or without one. If the connection is closed the session opens it,
+    /// and <c>RunInTransactionAsync</c> runs the action in the caller's transaction, or without one. If the connection is closed the session opens it,
     /// and closes it again when disposed; otherwise it leaves the connection to the caller.
     /// </summary>
     /// <param name="connection">The connection</param>
@@ -91,7 +96,7 @@ public sealed class DbSession : IDbSession
 
     /// <summary>
     /// Creates a session on an existing connection shared with another data access library, whose transactions are managed by <paramref name="transactionManager"/>:
-    /// the session joins the transaction in progress, asking for it at every command, and when there is none <see cref="RunInTransactionAsync"/> and <see cref="BeginTransactionAsync"/> begin one through the manager,
+    /// the session joins the transaction in progress, asking for it at every command, and when there is none <c>RunInTransactionAsync</c> and <c>BeginTransactionAsync</c> begin one through the manager,
     /// so that a write of more commands is atomic also outside the transactions of the other library. A transaction begun by the library belongs to it: the session never commits nor rolls it back
     /// </summary>
     /// <param name="connection">The shared connection</param>
@@ -200,20 +205,34 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
+    public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => BeginTransactionAsync(IsolationLevel.Unspecified, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
         CheckNotStreaming();
         if (_transactionManager != null)
         {
             if (InTransaction) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
-            await _transactionManager.BeginAsync(cancellationToken);
+
+            //senza un livello chiamo il metodo di sempre, così un gestore che non conosce i livelli continua a funzionare
+            if (isolationLevel == IsolationLevel.Unspecified)
+            {
+                await _transactionManager.BeginAsync(cancellationToken);
+            }
+            else
+            {
+                await _transactionManager.BeginAsync(isolationLevel, cancellationToken);
+            }
             _ownsManagedTransaction = true;
+            _isolationLevel = isolationLevel;
             return;
         }
         if (!_ownsConnection) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
         if (_transaction != null) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
         DbConnection connection = await OpenConnectionAsync(cancellationToken);
-        _transaction = await connection.BeginTransactionAsync(cancellationToken);
+        _transaction = await connection.BeginTransactionAsync(isolationLevel, cancellationToken);
+        _isolationLevel = isolationLevel;
     }
 
     /// <inheritdoc />
@@ -279,11 +298,31 @@ public sealed class DbSession : IDbSession
     }
 
     /// <inheritdoc />
-    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => RunInTransactionAsync(action, IsolationLevel.Unspecified, exceptionHandler, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
     {
         //apro una transazione solo se la sessione non è già in una e la connessione è mia: altrimenti mi unisco, e commit e rollback spettano ad altri
         bool opens = !InTransaction && (_ownsConnection || _transactionManager != null);
-        if (opens) await BeginTransactionAsync(cancellationToken);
+        if (opens)
+        {
+            await BeginTransactionAsync(isolationLevel, cancellationToken);
+        }
+        else if (isolationLevel != IsolationLevel.Unspecified)
+        {
+            //il livello non si cambia a transazione aperta: se non è quello chiesto lo segnalo; di una transazione aperta da altri conosco solo quello detto dal driver
+            DbTransaction transaction = CurrentTransaction ?? throw new InvalidOperationException($"The isolation level {isolationLevel} needs a transaction, and those of an external connection belong to the caller: begin it before");
+            IsolationLevel current = OwnsCurrentTransaction ? _isolationLevel : transaction.IsolationLevel;
+            if (current == IsolationLevel.Unspecified)
+            {
+                throw new InvalidOperationException($"The open transaction was begun without an isolation level and cannot become {isolationLevel}: ask for the level where the transaction begins");
+            }
+            if (current != isolationLevel)
+            {
+                throw new InvalidOperationException($"The open transaction has the isolation level {current} and cannot become {isolationLevel}: ask for the level where the transaction begins");
+            }
+        }
         try
         {
             await action(cancellationToken);

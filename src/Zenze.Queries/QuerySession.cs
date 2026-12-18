@@ -71,6 +71,9 @@ public sealed class QuerySession : IDbSession
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Session.BeginTransactionAsync(cancellationToken);
 
     /// <inheritdoc />
+    public Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default) => Session.BeginTransactionAsync(isolationLevel, cancellationToken);
+
+    /// <inheritdoc />
     public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => Session.CommitTransactionAsync(cancellationToken);
 
     /// <inheritdoc />
@@ -78,6 +81,9 @@ public sealed class QuerySession : IDbSession
 
     /// <inheritdoc />
     public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => Session.RunInTransactionAsync(action, exceptionHandler, cancellationToken);
+
+    /// <inheritdoc />
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => Session.RunInTransactionAsync(action, isolationLevel, exceptionHandler, cancellationToken);
 
     /// <inheritdoc />
     public Task AfterCommitAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) => Session.AfterCommitAsync(action, cancellationToken);

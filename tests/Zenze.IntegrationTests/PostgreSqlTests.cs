@@ -604,4 +604,15 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         await GeneratedWritesScenario.RunAsync(session, "postgresql", connectionString, "INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "INT GENERATED ALWAYS AS (qty * 2) STORED");
         await GeneratedReadsScenario.RunAsync(session, "postgresql", connectionString, "jsonb");
     }
+
+    /// <summary>
+    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// </summary>
+    [Fact]
+    public async Task TransactionsUseTheIsolationLevelAsked()
+    {
+        await using NpgsqlDataSource source = NpgsqlDataSource.Create(db.ConnectionString);
+        await IsolationLevelScenario.RunJoinsAsync(source);
+        await IsolationLevelScenario.RunReadsAsync(source, false);
+    }
 }

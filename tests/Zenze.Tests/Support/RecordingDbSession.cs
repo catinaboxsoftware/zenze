@@ -29,6 +29,11 @@ public sealed class RecordingDbSession : IDbSession
     /// </summary>
     public List<bool> PreparedBatches { get; } = [];
 
+    /// <summary>
+    /// Gets the isolation level of each transaction begun and of each action run in a transaction with a level, in order
+    /// </summary>
+    public List<IsolationLevel> IsolationLevels { get; } = [];
+
     /// <inheritdoc />
     public DbTransaction? CurrentTransaction => null;
 
@@ -45,6 +50,13 @@ public sealed class RecordingDbSession : IDbSession
     public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
+    public Task BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    {
+        IsolationLevels.Add(isolationLevel);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc />
@@ -52,6 +64,13 @@ public sealed class RecordingDbSession : IDbSession
 
     /// <inheritdoc />
     public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => action(cancellationToken);
+
+    /// <inheritdoc />
+    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, IsolationLevel isolationLevel, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    {
+        IsolationLevels.Add(isolationLevel);
+        return action(cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task ChangeDatabaseAsync(string database, CancellationToken cancellationToken = default) => Task.CompletedTask;

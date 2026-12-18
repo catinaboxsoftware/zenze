@@ -142,6 +142,8 @@ public sealed class Payments(QuerySession session, CrudderFactory crudders)
 }
 ```
 
+- Isolation level: `session.RunInTransactionAsync(action, IsolationLevel.ReadCommitted)` or `session.BeginTransactionAsync(IsolationLevel.ReadCommitted)`, with `using System.Data;`. Ask for it where the transaction begins: inside a transaction with another level, or opened without one, it throws `InvalidOperationException`.
+
 ## Scaffold options used most
 
 - `--singularize`: `users` gives `User`.

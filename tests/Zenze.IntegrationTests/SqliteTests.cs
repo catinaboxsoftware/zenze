@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Data.Common;
 using System.IO;
 using System.Linq;
@@ -560,5 +561,24 @@ public sealed class SqliteTests : IDisposable
         Assert.True(entity.IsColumnChanged(crudder.Table.Notes));
         await session.ExecuteAsync("INSERT INTO parents VALUES (7)");
         Assert.Equal(1, await crudder.UpdateManyAsync([entity]));
+    }
+
+    /// <summary>
+    /// SQLite runs every transaction as serializable and the driver refuses a level it does not know, leaving the session without a transaction; an action with a level joins only a transaction opened with the same level.
+    /// </summary>
+    [Fact]
+    public async Task TransactionsUseTheIsolationLevelAsked()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await IsolationLevelScenario.RunJoinsAsync(source);
+
+        await using DbSession session = new(source);
+        await session.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        Assert.Equal(IsolationLevel.Serializable, session.CurrentTransaction?.IsolationLevel);
+        await session.RollbackTransactionAsync();
+        await Assert.ThrowsAsync<ArgumentException>(() => session.BeginTransactionAsync(IsolationLevel.Snapshot));
+        Assert.False(session.InTransaction);
+        await session.BeginTransactionAsync();
+        await session.RollbackTransactionAsync();
     }
 }
