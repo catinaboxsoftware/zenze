@@ -25,7 +25,7 @@ public static class SqlServerCrudderExtensions
     /// <exception cref="InvalidOperationException">Thrown when no column is set on the entity</exception>
     public static Task<int> InsertIdentityAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : ITableMap<TTableMap>
+        where TTableMap : TableMapBase, ITableMap<TTableMap>
         where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);

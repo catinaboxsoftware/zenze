@@ -62,7 +62,7 @@ public static class IsolationLevelScenario
         await session.RunInTransactionAsync(_ => throw new InvalidOperationException("absorbed by the handler"), new TransactionOptions { IsolationLevel = IsolationLevel.Serializable }, (exception, ct) => Task.FromResult(false));
         Assert.False(session.InTransaction);
 
-        //sulla connessione del chiamante uso il livello della sua transazione, e senza una transazione rifiuto il livello
+        //sulla connessione del chiamante uso il livello della sua transazione
         await using DbConnection connection = await source.OpenConnectionAsync();
         await using (DbTransaction transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable))
         {
@@ -79,11 +79,24 @@ public static class IsolationLevelScenario
             if (transaction.IsolationLevel == IsolationLevel.Unspecified) await AssertRefusesAsync(external, IsolationLevel.RepeatableRead);
             else await AssertJoinsAsync(external, transaction.IsolationLevel);
         }
-        await using (DbSession external = new(connection, (DbTransaction?)null))
+
+        //senza una transazione del chiamante la sessione ne apre una sua sulla connessione, con il livello chiesto, e la conclude
+        await using (DbSession external = new(connection))
         {
-            await AssertRefusesAsync(external, IsolationLevel.Serializable);
+            isRun = false;
+            await external.RunInTransactionAsync(async ct =>
+            {
+                Assert.True(external.InTransaction);
+                await MarkAsync(ct);
+            }, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable });
+            Assert.True(isRun);
+            Assert.False(external.InTransaction);
+            isRun = false;
             await external.RunInTransactionAsync(MarkAsync, new TransactionOptions { IsolationLevel = IsolationLevel.Unspecified });
             Assert.True(isRun);
+            await external.BeginTransactionAsync(new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
+            await AssertRefusesAsync(external, IsolationLevel.Serializable);
+            await external.RollbackTransactionAsync();
         }
 
         //verifico che il gestore delle transazioni riceva il livello, e che una transazione aperta dall'altra libreria valga come quella del chiamante

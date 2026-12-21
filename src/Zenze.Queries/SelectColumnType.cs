@@ -16,7 +16,7 @@ public enum SelectColumnType
     /// </summary>
     Raw,
     /// <summary>
-    /// Represents all the columns (*), optionally restricted to a table name, alias or <see cref="ITableMap"/>
+    /// Represents all the columns (*), optionally restricted to a table name, alias or <see cref="TableMapBase"/>
     /// </summary>
     AllColumns,
     /// <summary>

@@ -9,7 +9,7 @@ public sealed record SchemaResolutionContext(string SchemaReference)
     /// <summary>
     /// Gets the calling table map with its already resolved schema, or null for a root map
     /// </summary>
-    public ITableMap? CallerTable { get; init; }
+    public TableMapBase? CallerTable { get; init; }
 
     /// <summary>
     /// Gets the session executing the query, or null when the factory has no session

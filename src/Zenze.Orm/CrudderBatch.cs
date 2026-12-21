@@ -31,7 +31,7 @@ public sealed class CrudderBatch(QuerySession session)
     /// <returns>The holder of the entities, available after <see cref="ExecuteAsync"/></returns>
     /// <exception cref="ArgumentNullException">Thrown when the crudder or the query is null</exception>
     /// <exception cref="InvalidOperationException">Thrown when the batch was already executed</exception>
-    public BatchRows<TEntity> Add<TSelf, TTableMap, TEntity>(ReaderBase<TSelf, TTableMap, TEntity> crudder, SelectQuery query) where TSelf : ReaderBase<TSelf, TTableMap, TEntity> where TTableMap : ITableMap<TTableMap> where TEntity : class
+    public BatchRows<TEntity> Add<TSelf, TTableMap, TEntity>(ReaderBase<TSelf, TTableMap, TEntity> crudder, SelectQuery query) where TSelf : ReaderBase<TSelf, TTableMap, TEntity> where TTableMap : TableMapBase, ITableMap<TTableMap> where TEntity : class
     {
         ArgumentNullException.ThrowIfNull(crudder);
         ArgumentNullException.ThrowIfNull(query);

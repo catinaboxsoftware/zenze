@@ -72,9 +72,9 @@ public sealed class RelatedSchemaContextTests
                     Assert.Equal(2, requests.Count);
                     Assert.Null(requests[0].CallerTable);
                     Assert.Equal("shared", requests[1].SchemaReference);
-                    Assert.Equal("membership", requests[1].CallerTable?.Name);
-                    Assert.Equal("tenant_456", requests[1].CallerTable?.Schema);
-                    Assert.Equal("related1", requests[1].CallerTable?.Alias);
+                    Assert.Equal("membership", requests[1].CallerTable?.GetName());
+                    Assert.Equal("tenant_456", requests[1].CallerTable?.GetSchema());
+                    Assert.Equal("related1", requests[1].CallerTable?.GetAlias());
                     Assert.Same(session, requests[1].Session);
                     Assert.Contains("JOIN `common_456`.`profile` AS `related2`", recording.Sql[0]);
                     Assert.Contains("JOIN `tenant_456`.`membership` AS `related1`", recording.Sql[0]);
@@ -86,7 +86,7 @@ public sealed class RelatedSchemaContextTests
                     SchemaResolutionContext inverse = Assert.Single(requests);
                     Assert.Equal("tenant_seed", inverse.SchemaReference);
                     Assert.Same(source.Table, inverse.CallerTable);
-                    Assert.Equal("common_456", inverse.CallerTable?.Schema);
+                    Assert.Equal("common_456", inverse.CallerTable?.GetSchema());
                     Assert.Same(session, inverse.Session);
                     Assert.Contains("JOIN `tenant_456`.`user` AS `related2`", recording.Sql[1]);
                     Assert.Contains("JOIN `tenant_456`.`membership` AS `related1`", recording.Sql[1]);

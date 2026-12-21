@@ -2,6 +2,25 @@
 
 What changes in each version of Zenze, for those who use it. While the version is 0.x the API can still change: what needs attention when you upgrade is under **Upgrading**.
 
+## 0.14.0 - 2026-12-21
+
+### Upgrading
+
+- **`ITableMap` is gone: a table map derives from `TableMapBase`**, which describes the table with methods. `GetName()`, `GetSchema()`, `GetAlias()`, `GetColumns()`, `GetPrimaryKey()` and `GetHasTriggers()` replace the properties `Name`, `Schema`, `Alias`, `Columns`, `PrimaryKey` and `HasTriggers`, which you reached only through a cast to `ITableMap`. A generated map has a property for each column, so a method does not take a name a column needs, and the cast is no longer necessary.
+- **Where you wrote `ITableMap`, write `TableMapBase`**: in your signatures, and in the constraints, which become `where TTableMap : TableMapBase, ITableMap<TTableMap>`. `ITableMap<TSelf>` stays, with the static members that create a map from its type.
+- **The generated maps override `BuildColumns` and `BuildPrimaryKey`**, no longer `GetColumns` and `GetPrimaryKey`, which are now the public methods: generate the code again with `zenze scaffold`. A column whose name would be one of these methods gets the `Column` suffix (`get_name` becomes `GetNameColumn`).
+- A table map written by hand derives from `TableMapBase` and overrides the two `Build` methods.
+- `GetFullTableName`, which was on `ITableMap`, is no longer public: the queries write the name of a table by themselves.
+- **`new DbSession(connection)` opens its own transactions**: on a connection of the caller without a transaction, `RunInTransactionAsync` and `BeginTransactionAsync` now begin one (with the isolation level asked), where before the session ran the action without a transaction and refused a level. Pass a transaction, `new DbSession(connection, transaction)`, to keep the old behaviour of joining the one of the caller.
+- `CrudderBase.Hooks` lists only the hooks interested in the entities of the crudder (see `AppliesTo` below): a class of yours that reads it sees the same list if your hooks do not define `AppliesTo`.
+
+### Added
+
+- **`ICrudderHook.AppliesTo(Type entityType)`**, by default true, so that a hook says which entities it is interested in. A crudder keeps only those hooks when it is created, and one left with none writes as if there were no hooks: no transaction of its own, no state kept to put back, no columns worked out. The hooks you have written are not changed. See [Hooks](docs/en/hooks.md).
+- **`TransactionOptions.LockWaitTimeoutMs`** sets how long a transaction waits for a lock, in milliseconds, with `TransactionOptions.InfiniteLockWait` for no limit; it goes through `QuerySession`, on MySQL, MariaDB, PostgreSQL and SQL Server, and is put back when the transaction ends. See [Sessions and transactions](docs/en/sessions-and-transactions.md).
+- **`new DbSession(connection)`** without a transaction, for a connection of the caller on which the session begins its own.
+- **Fewer round trips for many rows.** `InsertManyAsync` sends the rows of a batch in multi-row `INSERT`s when every column is written, so that nothing is read back. `DeleteManyAsync` sends its DELETEs, still one per row and in the order of the entities, in one batch for every 500 entities where the driver supports batches, so foreign keys, counts, privileges and text keys behave as before; with hooks, those of a batch run after it, and only for the rows deleted. MySqlConnector does not count the rows of each command of a batch, so there each DELETE is followed by `SELECT ROW_COUNT()` (`SqlDialectBase.GetAffectedRowsSql`). With a concurrency column, triggers or an Ignore variant the statements are still sent one at a time, as on SQLite.
+
 ## 0.13.0 - 2026-12-18
 
 ### Upgrading

@@ -33,8 +33,8 @@ public sealed class PairTableMap : TableMapBase, ITableMap<PairTableMap>
     public static PairTableMap Create(string? alias, string? schema) => new(alias, schema);
 
     /// <inheritdoc />
-    protected override IEnumerable<ColumnMap> GetColumns() => [First, Second];
+    protected override IEnumerable<ColumnMap> BuildColumns() => [First, Second];
 
     /// <inheritdoc />
-    protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [First, Second];
+    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [First, Second];
 }

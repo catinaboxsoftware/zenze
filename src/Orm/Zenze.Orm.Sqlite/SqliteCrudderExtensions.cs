@@ -17,7 +17,7 @@ public static class SqliteCrudderExtensions
     /// <returns>The number of rows updated, without the skipped ones</returns>
     public static Task<int> UpdateIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-    where TTableMap : ITableMap<TTableMap>
+    where TTableMap : TableMapBase, ITableMap<TTableMap>
     where TEntity : EntityBase<TEntity>, new()
         => crudder.UpdateAsync(entity, IgnoreModifier.Instance, cancellationToken, nameof(UpdateIgnoreAsync));
 
@@ -27,7 +27,7 @@ public static class SqliteCrudderExtensions
     /// <returns>The number of rows updated, without the skipped ones</returns>
     public static Task<int> UpdateManyIgnoreAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
     where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-    where TTableMap : ITableMap<TTableMap>
+    where TTableMap : TableMapBase, ITableMap<TTableMap>
     where TEntity : EntityBase<TEntity>, new()
         => crudder.UpdateManyAsync(entities, IgnoreModifier.Instance, cancellationToken, nameof(UpdateManyIgnoreAsync));
 }

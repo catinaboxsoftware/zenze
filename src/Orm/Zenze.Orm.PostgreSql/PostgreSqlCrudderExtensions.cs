@@ -32,7 +32,7 @@ public static class PostgreSqlCrudderExtensions
     /// <exception cref="NotSupportedException">Thrown when the session is not on PostgreSQL, or an array column has a value: unnest would expand it to more rows, so use <c>BulkInsertAsync</c></exception>
     public static Task<int> BulkInsertUnnestAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : ITableMap<TTableMap>
+        where TTableMap : TableMapBase, ITableMap<TTableMap>
         where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);

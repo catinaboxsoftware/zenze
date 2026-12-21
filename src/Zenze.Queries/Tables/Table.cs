@@ -19,7 +19,7 @@ internal class Table : IQueryStub
     /// <summary>
     /// Gets or sets the table map for this table, if it is a mapped table
     /// </summary>
-    public ITableMap? TableMap { get; set; }
+    public TableMapBase? TableMap { get; set; }
     /// <summary>
     /// Gets or sets the alias of the table, if any
     /// </summary>
@@ -43,9 +43,9 @@ internal class Table : IQueryStub
         else if (TableType == TableType.TableMap)
         {
             if (TableMap == null) throw new InvalidOperationException("TableMap must be set for Alias type table");
-            //rifiuto un alias esplicito: l'alias di una tabella mappata è quello dell'istanza di ITableMap
-            if (!String.IsNullOrEmpty(Alias)) throw new InvalidOperationException("The alias of a mapped table is defined by its ITableMap instance: create another instance to use a different alias");
-            TableMap.AppendQueryStub(ctx);
+            //rifiuto un alias esplicito: l'alias di una tabella mappata è quello dell'istanza di TableMapBase
+            if (!String.IsNullOrEmpty(Alias)) throw new InvalidOperationException("The alias of a mapped table is defined by its TableMapBase instance: create another instance to use a different alias");
+            ((IQueryStub)TableMap).AppendQueryStub(ctx);
         }
         else if (TableType == TableType.NestedQuery)
         {

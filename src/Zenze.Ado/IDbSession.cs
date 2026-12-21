@@ -72,7 +72,7 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// <summary>
     /// Runs an action in a transaction: if the session is already in a transaction the action joins it, and commit and rollback are left to whoever opened it;
     /// otherwise a transaction is opened, committed when the action ends and rolled back if it throws.
-    /// On a session over an external connection, transactions belong to the caller: the action runs in the caller's transaction, or without one.
+    /// On a session over a connection and a transaction of the caller, the transactions belong to the caller: the action runs in that transaction.
     /// </summary>
     /// <param name="action">The action to run</param>
     /// <param name="exceptionHandler">Called with the exception of the action, or of an action run before the commit (<see cref="BeforeCommitAsync"/>), after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow. An error of the commit, or of an action run after it (<see cref="AfterCommitAsync"/>), is not given to the handler: it reaches the caller.</param>
@@ -88,7 +88,7 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// <param name="options">The options of the transaction</param>
     /// <param name="exceptionHandler">Called with the exception of the action, or of an action run before the commit (<see cref="BeforeCommitAsync"/>), after the rollback when this call opened the transaction, also when it joined another one; returns true to rethrow it, false to absorb it. Null to always rethrow</param>
     /// <param name="cancellationToken">Cancels the operation</param>
-    /// <exception cref="InvalidOperationException">Thrown, before the action runs, when the open transaction has another level or was opened without one, or when an external connection of the caller has no transaction</exception>
+    /// <exception cref="InvalidOperationException">Thrown, before the action runs, when the open transaction has another level or was opened without one, or when the transaction of the caller is already over</exception>
     Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default);
 
     /// <summary>

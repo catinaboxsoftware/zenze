@@ -328,6 +328,16 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
+    /// A transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
+    /// </summary>
+    [Fact]
+    public async Task TransactionWaitsForALockAsLongAsItAsks()
+    {
+        await using MySqlDataSource source = new(db.ConnectionString);
+        await LockWaitScenario.RunAsync(source, MariaDbDialect.Instance, "SELECT @@SESSION.innodb_lock_wait_timeout", "1");
+    }
+
+    /// <summary>
     /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]

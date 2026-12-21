@@ -74,7 +74,7 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     }
 
     /// <inheritdoc />
-    internal override ITableMap? ChangedTable => Tables.Count == 0 ? null : Tables[0].TableMap;
+    internal override TableMapBase? ChangedTable => Tables.Count == 0 ? null : Tables[0].TableMap;
 
     /// <summary>
     /// Gets whether the query changes more tables, through joins or more tables
@@ -99,7 +99,7 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     /// </summary>
     /// <param name="ctx">The build context</param>
     /// <returns>True if the target and the tables are written apart</returns>
-    private protected bool IsTargetSeparate(QueryBuildContext ctx) => !ctx.Dialect.CanAliasUpdateAndDelete && (IsMultiTable || Tables[0].Hint != null || (Tables[0].Alias ?? Tables[0].TableMap?.Alias) != null);
+    private protected bool IsTargetSeparate(QueryBuildContext ctx) => !ctx.Dialect.CanAliasUpdateAndDelete && (IsMultiTable || Tables[0].Hint != null || (Tables[0].Alias ?? Tables[0].TableMap?.GetAlias()) != null);
 
     /// <summary>
     /// Writes the changed table, the first, by its alias or its name
@@ -108,7 +108,7 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     private protected void AppendTarget(QueryBuildContext ctx)
     {
         Table target = Tables[0];
-        string? alias = target.Alias ?? target.TableMap?.Alias;
+        string? alias = target.Alias ?? target.TableMap?.GetAlias();
         ctx.Sql.Append(alias != null ? ctx.Dialect.WrapAlias(alias) : ctx.Dialect.WrapTableName(target.TableMap?.QualifiedName ?? target.TableName ?? string.Empty));
     }
 

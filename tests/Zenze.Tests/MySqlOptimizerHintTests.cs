@@ -54,7 +54,7 @@ public sealed class MySqlOptimizerHintTests
         Assert.Equal("/*+ MERGE(`u`) */", GetHint(OptimizerHint.Merge(users)));
         Assert.Equal("/*+ NO_MERGE(`a`) */", GetHint(OptimizerHint.NoMerge("a")));
         Assert.Equal("/*+ NO_MERGE(`u`) */", GetHint(OptimizerHint.NoMerge(users)));
-        Assert.Throws<ArgumentException>(() => OptimizerHint.JoinOrder(Array.Empty<ITableMap>()));
+        Assert.Throws<ArgumentException>(() => OptimizerHint.JoinOrder(Array.Empty<TableMapBase>()));
     }
 
     /// <summary>

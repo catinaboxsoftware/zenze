@@ -61,6 +61,31 @@ public sealed class CodeGeneratorTests
     }
 
     /// <summary>
+    /// The columns called like the members that describe the table (name, schema, alias, columns, primary key, has triggers) keep their name and the code compiles;
+    /// the columns called like the methods of the map (get_name, build_columns, ...) get the column suffix.
+    /// </summary>
+    [Fact]
+    public void ColumnsCalledLikeTheMembersOfTheMapCompile()
+    {
+        string[] names = ["id", "name", "schema", "alias", "columns", "primary_key", "has_triggers", "get_name", "get_schema", "get_alias", "get_columns", "get_primary_key", "get_has_triggers", "build_columns", "build_primary_key"];
+        DatabaseSchema schema = new("shop", [new TableSchema("clashes", null, [.. names.Select(name => new ColumnSchema(name, "int", typeof(int), false, name == "id", false, null, []))], ["id"], [])]);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(schema);
+        string map = files.Single(file => file.RelativePath == "TableMaps/ClashesTableMap.g.cs").Content;
+        Assert.Contains("ColumnMap<int> Name {", map);
+        Assert.Contains("ColumnMap<int> GetNameColumn {", map);
+        Assert.Contains("ColumnMap<int> BuildColumnsColumn {", map);
+
+        string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "GeneratedClashes",
+            files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)),
+            trustedAssemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Diagnostic[] problems = [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)];
+        Assert.True(problems.Length == 0, string.Join("\n", problems.Select(problem => problem.ToString())));
+    }
+
+    /// <summary>
     /// The code generated for tables with every kind of column, composite primary keys, ENUM and generated columns, comments on more lines
     /// and names that clash with C# keywords, framework types, namespaces and generated members compiles without errors; the parts written by hand are separate empty partial classes;
     /// two tables giving the same class name are refused.
@@ -103,7 +128,7 @@ public sealed class CodeGeneratorTests
 
         IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data", Singularize: true, EntityNames: new Dictionary<string, string> { ["i"] = "LetterI" })).CreateFiles(schema);
 
-        //il nome I è quello di un tipo di Zenze (ITableMap, ICrudder): con il suffisso predefinito si risolve, con un suffisso che dà un altro nome riservato no
+        //il nome I è quello di un tipo di Zenze (TableMapBase, ICrudder): con il suffisso predefinito si risolve, con un suffisso che dà un altro nome riservato no
         Assert.Contains(new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])), file => file.Content.Contains("class IEntity"));
         Assert.Throws<ArgumentException>(() => new CodeGenerator(new ScaffoldingOptions("Shop.Data", EntitySuffix: "TableMap")).CreateFiles(new DatabaseSchema("shop", [schema.Tables.Single(table => table.Name == "i")])));
 

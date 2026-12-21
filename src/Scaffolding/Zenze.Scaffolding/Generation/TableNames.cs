@@ -29,7 +29,7 @@ public sealed class TableNames
     /// Names an entity cannot take, otherwise the generated code would not compile: the public types of the imported namespaces (e.g. <c>Task</c>, <c>Type</c>, <c>Version</c>),
     /// read from the assemblies that contain them, and the namespaces the generated code may resolve instead of the entity
     /// </summary>
-    private static readonly HashSet<string> RESERVED_TYPE_NAMES = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(ITableMap), typeof(CrudderFactory) }
+    private static readonly HashSet<string> RESERVED_TYPE_NAMES = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(TableMapBase), typeof(CrudderFactory) }
         .Select(type => type.Assembly)
         .Distinct()
         .SelectMany(assembly => assembly.GetExportedTypes())
@@ -40,7 +40,7 @@ public sealed class TableNames
     /// <summary>
     /// Names of members of the generated classes and of <see cref="object"/>: a column with one of these names gets the <c>Column</c> suffix
     /// </summary>
-    private static readonly HashSet<string> RESERVED_MEMBER_NAMES = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged", "CopyTo", "Clone", "Hydrate", "DefaultSchema", "TypeSchemaReferences", "TableMaps", "GetColumnOrdinal", "GetOriginalValue", "SetOriginalValue", "SetColumn", "SetColumnChange"];
+    private static readonly HashSet<string> RESERVED_MEMBER_NAMES = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "GetName", "GetSchema", "GetAlias", "GetHasTriggers", "BuildColumns", "BuildPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged", "CopyTo", "Clone", "Hydrate", "DefaultSchema", "TypeSchemaReferences", "TableMaps", "GetColumnOrdinal", "GetOriginalValue", "SetOriginalValue", "SetColumn", "SetColumnChange"];
 
     /// <summary>
     /// Computes the names of a table

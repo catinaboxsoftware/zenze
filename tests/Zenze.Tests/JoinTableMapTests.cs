@@ -123,7 +123,7 @@ public sealed class JoinTableMapTests
         FixtureCrudder second = factory.Create<FixtureCrudder>();
 
         Assert.NotSame(first.Table, second.Table);
-        Assert.Equal("t", ((ITableMap)first.Table).Alias);
+        Assert.Equal("t", first.Table.GetAlias());
         Assert.NotSame(new TableMapFactory().Create<FixtureTableMap>("a"), new TableMapFactory().Create<FixtureTableMap>("a"));
     }
 

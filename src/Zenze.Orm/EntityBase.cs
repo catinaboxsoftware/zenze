@@ -229,7 +229,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     private int GetColumnOrdinal(ColumnMap column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        if (column.OwningTable.Name != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal))
+        if (column.OwningTable.GetName() != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal))
         {
             throw new ArgumentException("The mapped column does not belong to this entity", nameof(column));
         }

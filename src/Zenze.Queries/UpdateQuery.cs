@@ -33,7 +33,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The updated query</returns>
-    public UpdateQuery Update(ITableMap table)
+    public UpdateQuery Update(TableMapBase table)
     {
         AddSourceTable(MappedTable(table));
         return Self;

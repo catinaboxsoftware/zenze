@@ -33,14 +33,14 @@ public sealed class TableMapFactoryTests
         Assert.Null(first.CallerTable);
         Assert.Null(first.Session);
         FixtureTableMap related = factory.Create<FixtureTableMap>("related", root);
-        Assert.Equal("tenant_123", ((ITableMap)related).Schema);
+        Assert.Equal("tenant_123", related.GetSchema());
         Assert.Single(requests);
         Assert.NotSame(related, factory.Create<FixtureTableMap>("related", root));
-        Assert.Null(((ITableMap)factory.Create<FixtureTableMap>(null, (string?)null)).Schema);
+        Assert.Null(factory.Create<FixtureTableMap>(null, (string?)null).GetSchema());
         Assert.Single(requests);
         FixtureTableMap explicitMap = factory.Create<FixtureTableMap>("shared", "common", root);
         Assert.Same(root, requests[1].CallerTable);
-        Assert.Equal("common", ((ITableMap)explicitMap).Schema);
+        Assert.Equal("common", explicitMap.GetSchema());
         Assert.Throws<ArgumentException>(() => factory.Create<FixtureTableMap>(null, "invalid.schema"));
     }
 
@@ -51,7 +51,7 @@ public sealed class TableMapFactoryTests
     public void RefusesAMissingCallingTable()
     {
         TableMapFactory factory = new();
-        ITableMap? missing = null;
+        TableMapBase? missing = null;
 #pragma warning disable CS8604
         Assert.Throws<ArgumentNullException>(() => factory.Create<FixtureTableMap>("x", missing));
         Assert.Throws<ArgumentNullException>(() => factory.Create<FixtureTableMap>("x", "common", missing));
@@ -69,7 +69,7 @@ public sealed class TableMapFactoryTests
         TableMapFactory tableMapFactory = new(session, resolveSchema: context =>
         {
             requests.Add(context);
-            return context.CallerTable?.Schema == "tenant_123" ? "shared_123" : context.SchemaReference;
+            return context.CallerTable?.GetSchema() == "tenant_123" ? "shared_123" : context.SchemaReference;
         });
         CrudderFactory crudders = new(session, tableMapFactory, []);
         FixtureTableMap caller = new("source", "tenant_123");
@@ -78,12 +78,12 @@ public sealed class TableMapFactoryTests
         Assert.Same(tableMapFactory, crudders.TableMapFactory);
         Assert.Empty(requests);
         FixtureTableMap related = tableMapFactory.Create<FixtureTableMap>("target", "shared", caller);
-        Assert.Equal("shared_123", ((ITableMap)related).Schema);
+        Assert.Equal("shared_123", related.GetSchema());
         SchemaResolutionContext request = Assert.Single(requests);
         Assert.Same(session, request.Session);
         Assert.Same(caller, request.CallerTable);
         Assert.Equal("shared", request.SchemaReference);
-        Assert.Equal("tenant_123", ((ITableMap)caller).Schema);
+        Assert.Equal("tenant_123", caller.GetSchema());
         using QuerySession otherSession = new(new RecordingDbSession(), MySqlDialect.Instance);
         Assert.Throws<ArgumentException>(() => new CrudderFactory(otherSession, tableMapFactory, []));
     }

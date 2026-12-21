@@ -56,6 +56,11 @@ public sealed class DbSession : IDbSession
     private readonly bool _ownsConnection;
 
     /// <summary>
+    /// Whether the session begins, commits and rolls back its own transactions: on its own connection, and on one of the caller without a transaction
+    /// </summary>
+    private readonly bool _ownsTransactions;
+
+    /// <summary>
     /// Whether the session opened an external connection that was closed, so it closes it again when disposed
     /// </summary>
     private bool _openedExternalConnection;
@@ -108,20 +113,23 @@ public sealed class DbSession : IDbSession
     {
         _dataSource = dataSource;
         _ownsConnection = true;
+        _ownsTransactions = true;
     }
 
     /// <summary>
-    /// Creates a session on an existing connection and transaction that belong to the caller: the session does not open, commit or roll back transactions,
-    /// and <c>RunInTransactionAsync</c> runs the action in the caller's transaction, or without one. If the connection is closed the session opens it,
-    /// and closes it again when disposed; otherwise it leaves the connection to the caller.
+    /// Creates a session on an existing connection of the caller, and on its transaction if it has one.
+    /// With a transaction, the session joins it and does not commit or roll it back, since it belongs to the caller, and <c>RunInTransactionAsync</c> runs the action in it.
+    /// Without one, the session begins, commits and rolls back its own transactions on the connection, as on a connection of its own, so that a write of more commands is atomic.
+    /// If the connection is closed the session opens it, and closes it again when disposed; otherwise it leaves the connection to the caller.
     /// </summary>
     /// <param name="connection">The connection</param>
-    /// <param name="transaction">The transaction open on the connection, or null</param>
-    public DbSession(DbConnection connection, DbTransaction? transaction)
+    /// <param name="transaction">The transaction open on the connection, or null (the default) when there is none</param>
+    public DbSession(DbConnection connection, DbTransaction? transaction = null)
     {
         _connection = connection;
         _transaction = transaction;
         _ownsConnection = false;
+        _ownsTransactions = transaction == null;
     }
 
     /// <summary>
@@ -140,9 +148,9 @@ public sealed class DbSession : IDbSession
     }
 
     /// <summary>
-    /// Gets whether the session owns the transaction in progress, so that it commits or rolls it back: always on its own connection, and on a shared one only the transaction it began through the manager
+    /// Gets whether the session owns the transaction in progress, so that it commits or rolls it back: always on its own connection and on one of the caller without a transaction, and on a shared one only the transaction it began through the manager
     /// </summary>
-    private bool OwnsCurrentTransaction => _ownsConnection || _ownsManagedTransaction;
+    private bool OwnsCurrentTransaction => _ownsTransactions || _ownsManagedTransaction;
 
     /// <inheritdoc />
     public DbTransaction? CurrentTransaction
@@ -241,6 +249,7 @@ public sealed class DbSession : IDbSession
     public async Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (options.LockWaitTimeoutMs != null) throw new NotSupportedException("The wait for a lock is set through a QuerySession, which knows the database");
         CheckNotRunningTransactionActions();
         CheckNotStreaming();
         if (_transactionManager != null)
@@ -251,7 +260,7 @@ public sealed class DbSession : IDbSession
             _isolationLevel = options.IsolationLevel;
             return;
         }
-        if (!_ownsConnection) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
+        if (!_ownsTransactions) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
         if (_transaction != null) throw new InvalidOperationException("A transaction is already open: commit or roll it back first, or use RunInTransactionAsync to join it");
         DbConnection connection = await OpenConnectionAsync(cancellationToken);
         _transaction = await connection.BeginTransactionAsync(options.IsolationLevel, cancellationToken);
@@ -346,9 +355,10 @@ public sealed class DbSession : IDbSession
     public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (options.LockWaitTimeoutMs != null) throw new NotSupportedException("The wait for a lock is set through a QuerySession, which knows the database");
         IsolationLevel isolationLevel = options.IsolationLevel;
         //apro una transazione solo se la sessione non è già in una e la connessione è mia: altrimenti mi unisco, e commit e rollback spettano ad altri
-        bool opens = !InTransaction && (_ownsConnection || _transactionManager != null);
+        bool opens = !InTransaction && (_ownsTransactions || _transactionManager != null);
         if (opens)
         {
             await BeginTransactionAsync(options, cancellationToken);
@@ -533,6 +543,8 @@ public sealed class DbSession : IDbSession
         {
             if (_ownsManagedTransaction && _transactionManager != null) await _transactionManager.RollbackAsync();
             _ownsManagedTransaction = false;
+            if (_ownsTransactions && _transaction != null) await _transaction.DisposeAsync();
+            _transaction = null;
             if (_openedExternalConnection && _connection != null) await _connection.CloseAsync();
             return;
         }
@@ -567,6 +579,8 @@ public sealed class DbSession : IDbSession
         {
             if (_ownsManagedTransaction && _transactionManager != null) _transactionManager.RollbackAsync().GetAwaiter().GetResult();
             _ownsManagedTransaction = false;
+            if (_ownsTransactions) _transaction?.Dispose();
+            _transaction = null;
             if (_openedExternalConnection && _connection != null) _connection.Close();
             return;
         }
@@ -636,8 +650,8 @@ public sealed class DbSession : IDbSession
         if (_connection.State == ConnectionState.Broken)
         {
             //se era in corso una transazione la considero persa e lo segnalo: riaprendo in silenzio i comandi seguenti non sarebbero più atomici
-            bool hadTransaction = _ownsConnection ? _transaction != null : InTransaction;
-            if (_ownsConnection) _transaction = null;
+            bool hadTransaction = _ownsTransactions ? _transaction != null : InTransaction;
+            if (_ownsTransactions) _transaction = null;
             await _connection.CloseAsync();
             if (hadTransaction)
             {
@@ -750,7 +764,7 @@ public sealed class DbSession : IDbSession
     private DbTransaction GetOwnedTransaction()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_ownsConnection) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
+        if (!_ownsTransactions) throw new InvalidOperationException("The transactions of an external connection belong to the caller");
         return _transaction ?? throw new InvalidOperationException("No transaction is open");
     }
 

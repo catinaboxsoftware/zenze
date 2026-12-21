@@ -14,7 +14,7 @@ await using MySqlDataSource dataSource = new("Server=localhost;Database=shop;Use
 await using QuerySession session = new(dataSource, MySqlDialect.Instance);
 ```
 
-Una sessione può anche lavorare su una connessione e una transazione del chiamante (`new DbSession(connection, transaction)`), ad esempio dentro codice che le ha già: in quel caso non apre, non conferma e non annulla mai transazioni.
+Una sessione può anche lavorare su una connessione e una transazione del chiamante (`new DbSession(connection, transaction)`), ad esempio dentro codice che le ha già: in quel caso non apre, non conferma e non annulla mai transazioni. Con una connessione senza transazione (`new DbSession(connection)`) apre transazioni sue su quella connessione, come fa sulla connessione propria.
 
 ## Come un crudder sa quale connessione usare
 
@@ -109,7 +109,31 @@ La transazione successiva non tiene mai il livello di quella prima, ma i comandi
 - **SQL Server** tiene il livello sulla connessione fino alla sua transazione successiva, anche quando la connessione torna nel pool e la prende un'altra sessione. Dopo una transazione con `ReadUncommitted`, le letture semplici di un'altra richiesta possono vedere dati non ancora confermati. `ReadCommitted` non ha effetti, perché è il default. Per gli altri livelli usa una data source con una propria stringa di connessione (ad esempio un altro `Application Name`), che ha un pool suo, ed esegui tutti i suoi comandi in una transazione.
 - **MySQL e MariaDB** lo tengono solo fino alla transazione successiva o alla fine della sessione, con `ConnectionReset=true`, il default di MySqlConnector.
 
-Su una connessione del chiamante senza una transazione un livello viene rifiutato, perché la sessione non può aprirne una. Un `IExternalTransactionManager` riceve le opzioni in `BeginAsync(options)`, e apre la transazione della sua libreria con il loro livello.
+Su una connessione del chiamante senza una transazione la sessione ne apre una sua, con il livello chiesto. Un `IExternalTransactionManager` riceve le opzioni in `BeginAsync(options)`, e apre la transazione della sua libreria con il loro livello.
+
+## Attesa di un lock
+
+Di norma una transazione che trova una riga bloccata da un'altra aspetta quanto dice il server (50 secondi su MySQL e MariaDB, senza limite su PostgreSQL e SQL Server). `TransactionOptions.LockWaitTimeoutMs` imposta quanto aspetta, in millisecondi, per le transazioni che la sessione apre: passato quel tempo il database lancia il suo errore (1205 su MySQL e MariaDB, `55P03` su PostgreSQL, 1222 su SQL Server).
+
+```csharp
+// una sessione su una data source, e una transazione che rinuncia dopo 5 secondi su una riga bloccata
+await using MySqlDataSource dataSource = new("Server=localhost;Database=shop;User ID=app;Password=...");
+await using QuerySession session = new(dataSource, MySqlDialect.Instance);
+await session.RunInTransactionAsync(async ct =>
+{
+    await session.ExecuteAsync("UPDATE orders SET status = 'shipped' WHERE id = 1", cancellationToken: ct);
+}, new TransactionOptions { LockWaitTimeoutMs = 5000 });
+```
+
+- Il valore va da 1 a `Int32.MaxValue`, oppure `TransactionOptions.InfiniteLockWait` per aspettare senza limite. Lo zero è rifiutato, perché i database gli danno significati opposti (nessun limite su PostgreSQL, nessuna attesa su SQL Server).
+- L'attesa è per ogni lock, non per l'intera transazione: una transazione che aspetta più lock può durare di più.
+- MySQL e MariaDB contano in secondi interi, quindi il valore è arrotondato per eccesso (1500 diventa 2 secondi).
+- L'attesa torna a quella del server quando la transazione finisce, anche se fallisce, e la connessione torna al pool senza. Su PostgreSQL finisce da sola con la transazione. Su MySQL, MariaDB e SQL Server torna al valore predefinito del server, quindi un'attesa impostata a mano su una tua connessione va persa; le azioni eseguite dopo il commit hanno ancora l'attesa della transazione.
+- SQLite non ha un'attesa per i lock: con l'opzione viene lanciata `NotSupportedException` prima di aprire la transazione.
+- Funziona tramite `QuerySession`, che conosce il database; una `DbSession` semplice la rifiuta.
+- Vale per le transazioni che apre la sessione: sulla connessione propria, su una connessione del chiamante senza transazione, o tramite un `IExternalTransactionManager`. Un'azione con un'attesa si unisce a una transazione aperta solo se la sessione l'ha aperta con la stessa attesa; altrimenti viene lanciata `InvalidOperationException` prima di eseguire l'azione, perché l'attesa di una transazione aperta non può cambiare: chiedila dove la transazione comincia.
+
+Due casi da conoscere, in una transazione che non è quella aperta dalla sessione: un gestore passato a `RunInTransactionAsync` che assorbe l'errore di un'azione lascia nella transazione quello che l'azione aveva già scritto, perché non viene annullato niente; e l'errore di un hook lascia la scrittura nella transazione del chiamante, che deve annullarla chi l'ha aperta.
 
 ## Prima del commit
 

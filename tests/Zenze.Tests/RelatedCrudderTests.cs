@@ -66,12 +66,12 @@ public sealed class RelatedCrudderTests
                     CrudderFactory parentFactory = new(parentQuerySession, new TableMapFactory(parentQuerySession, "tenant"));
                     ChildrenCrudder children = parentFactory.Create<ChildrenCrudder>("c", "shared");
                     Assert.Equal("tenant_#", ParentsTableMap.DefaultSchema);
-                    Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory().Create<ParentsTableMap>()).Schema);
-                    Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory().Create<ParentsTableMap>("x")).Schema);
-                    Assert.Null(((ITableMap)new TableMapFactory().Create<ParentsTableMap>(null, (string?)null)).Schema);
+                    Assert.Equal("tenant_#", new TableMapFactory().Create<ParentsTableMap>().GetSchema());
+                    Assert.Equal("tenant_#", new TableMapFactory().Create<ParentsTableMap>("x").GetSchema());
+                    Assert.Null(new TableMapFactory().Create<ParentsTableMap>(null, (string?)null).GetSchema());
                     CrudderFactory resolvedFactory = new(parentQuerySession, new TableMapFactory(parentQuerySession, null, context => context.SchemaReference == "tenant_#" ? "tenant_777" : context.SchemaReference));
-                    Assert.Equal("tenant_777", ((ITableMap)resolvedFactory.TableMapFactory.Create<ParentsTableMap>()).Schema);
-                    Assert.Equal("tenant_777", ((ITableMap)resolvedFactory.Create<ParentsCrudder>().Table).Schema);
+                    Assert.Equal("tenant_777", resolvedFactory.TableMapFactory.Create<ParentsTableMap>().GetSchema());
+                    Assert.Equal("tenant_777", resolvedFactory.Create<ParentsCrudder>().Table.GetSchema());
                     Children child = new() { Id = 1, TenantId = 3, ParentId = 7, Kind = ChildrenEnums.Kind.Ready };
                     Parents? parent = await children.GetRelatedParentsByTenantIdParentIdAsync(child);
                     Assert.NotNull(parent);

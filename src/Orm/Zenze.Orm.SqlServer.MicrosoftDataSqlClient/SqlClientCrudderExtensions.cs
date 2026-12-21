@@ -32,7 +32,7 @@ public static class SqlClientCrudderExtensions
     /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity, or the session is not on Microsoft.Data.SqlClient</exception>
     public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
         where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : ITableMap<TTableMap>
+        where TTableMap : TableMapBase, ITableMap<TTableMap>
         where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);

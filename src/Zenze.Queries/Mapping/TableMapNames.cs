@@ -44,16 +44,16 @@ public static class TableMapNames
         return resolved;
     }
 
-    extension(ITableMap table)
+    extension(TableMapBase table)
     {
         /// <summary>
         /// Gets the table name qualified with its schema, when it has one (e.g. "shop.orders"), otherwise the table name
         /// </summary>
-        public string QualifiedName => table.Schema == null ? table.Name : $"{table.Schema}.{table.Name}";
+        public string QualifiedName => table.GetSchema() == null ? table.GetName() : $"{table.GetSchema()}.{table.GetName()}";
 
         /// <summary>
         /// Gets the name that references the table in the rest of the query: its alias, or the qualified name when it has none
         /// </summary>
-        public string ReferenceName => table.Alias ?? table.QualifiedName;
+        public string ReferenceName => table.GetAlias() ?? table.QualifiedName;
     }
 }

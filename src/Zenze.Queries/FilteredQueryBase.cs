@@ -139,7 +139,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, PredicateCollection joinPredicate)
+    public TQuery Join(JoinType joinType, TableMapBase table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
         Joins.Add(new Join { JoinType = joinType, Table = MappedTable(table2), Condition = joinPredicate });
@@ -154,7 +154,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
+    public TQuery Join(JoinType joinType, TableMapBase table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -164,7 +164,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
+    public TQuery Join(JoinType joinType, TableMapBase table2, ISqlExpression column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -174,7 +174,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
+    public TQuery Join(JoinType joinType, TableMapBase table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(new MappedTableColumnExpression(table2, column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -184,7 +184,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
+    public TQuery Join(JoinType joinType, TableMapBase table2, ISqlExpression column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(column1, column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on the given condition
@@ -246,7 +246,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Inner, table2, joinPredicate);
+    public TQuery InnerJoin(TableMapBase table2, PredicateCollection joinPredicate) => Join(JoinType.Inner, table2, joinPredicate);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -255,7 +255,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
+    public TQuery InnerJoin(TableMapBase table2, string column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -264,7 +264,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
+    public TQuery InnerJoin(TableMapBase table2, ISqlExpression column1, string column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -273,7 +273,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
+    public TQuery InnerJoin(TableMapBase table2, string column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on <c>column1 = column2</c>
@@ -282,7 +282,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery InnerJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
+    public TQuery InnerJoin(TableMapBase table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Inner, table2, column1, column2);
 
     /// <summary>
     /// Adds a INNER JOIN on the given condition
@@ -334,7 +334,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Left, table2, joinPredicate);
+    public TQuery LeftJoin(TableMapBase table2, PredicateCollection joinPredicate) => Join(JoinType.Left, table2, joinPredicate);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -343,7 +343,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Left, table2, column1, column2);
+    public TQuery LeftJoin(TableMapBase table2, string column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -352,7 +352,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Left, table2, column1, column2);
+    public TQuery LeftJoin(TableMapBase table2, ISqlExpression column1, string column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -361,7 +361,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
+    public TQuery LeftJoin(TableMapBase table2, string column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on <c>column1 = column2</c>
@@ -370,7 +370,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery LeftJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
+    public TQuery LeftJoin(TableMapBase table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Left, table2, column1, column2);
 
     /// <summary>
     /// Adds a LEFT JOIN on the given condition
@@ -422,7 +422,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Right, table2, joinPredicate);
+    public TQuery RightJoin(TableMapBase table2, PredicateCollection joinPredicate) => Join(JoinType.Right, table2, joinPredicate);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -431,7 +431,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Right, table2, column1, column2);
+    public TQuery RightJoin(TableMapBase table2, string column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -440,7 +440,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Right, table2, column1, column2);
+    public TQuery RightJoin(TableMapBase table2, ISqlExpression column1, string column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -449,7 +449,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
+    public TQuery RightJoin(TableMapBase table2, string column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on <c>column1 = column2</c>
@@ -458,7 +458,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery RightJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
+    public TQuery RightJoin(TableMapBase table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Right, table2, column1, column2);
 
     /// <summary>
     /// Adds a RIGHT JOIN on the given condition
@@ -510,7 +510,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <param name="joinPredicate">The join condition (ON clause)</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, PredicateCollection joinPredicate) => Join(JoinType.Full, table2, joinPredicate);
+    public TQuery FullJoin(TableMapBase table2, PredicateCollection joinPredicate) => Join(JoinType.Full, table2, joinPredicate);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -519,7 +519,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, string column1, string column2) => Join(JoinType.Full, table2, column1, column2);
+    public TQuery FullJoin(TableMapBase table2, string column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -528,7 +528,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, string column2) => Join(JoinType.Full, table2, column1, column2);
+    public TQuery FullJoin(TableMapBase table2, ISqlExpression column1, string column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -537,7 +537,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, string column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
+    public TQuery FullJoin(TableMapBase table2, string column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on <c>column1 = column2</c>
@@ -546,7 +546,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">A mapped column or an expression of the joined table</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery FullJoin(ITableMap table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
+    public TQuery FullJoin(TableMapBase table2, ISqlExpression column1, ISqlExpression column2) => Join(JoinType.Full, table2, column1, column2);
 
     /// <summary>
     /// Adds a FULL JOIN on the given condition
@@ -830,7 +830,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <returns>The updated query</returns>
     /// <exception cref="ArgumentNullException">Thrown when the table or the hint is null</exception>
     /// <exception cref="InvalidOperationException">Thrown when the table is not in the query</exception>
-    public TQuery AddTableHint(ITableMap table, ITableHint hint)
+    public TQuery AddTableHint(TableMapBase table, ITableHint hint)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(hint);
@@ -852,7 +852,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tableAlias);
         ArgumentNullException.ThrowIfNull(hint);
-        Table[] matches = [.. Tables.Concat(Joins.Select(join => join.Table)).Where(candidate => candidate != null && (candidate.TableMap?.Alias ?? candidate.Alias ?? candidate.TableName ?? candidate.TableMap?.Name) == tableAlias)];
+        Table[] matches = [.. Tables.Concat(Joins.Select(join => join.Table)).Where(candidate => candidate != null && (candidate.TableMap?.GetAlias() ?? candidate.Alias ?? candidate.TableName ?? candidate.TableMap?.GetName()) == tableAlias)];
         Table target = matches.Length == 1 ? matches[0] : throw new InvalidOperationException($"{(matches.Length == 0 ? "No table" : "More than one table")} with alias or name '{tableAlias}' in the query");
         target.Hint = hint;
         return Self;
@@ -863,7 +863,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The table</returns>
-    private protected static Table MappedTable(ITableMap table) => new() { TableType = TableType.TableMap, TableMap = table };
+    private protected static Table MappedTable(TableMapBase table) => new() { TableType = TableType.TableMap, TableMap = table };
 
     /// <summary>
     /// Creates a derived table from a subquery and its alias, which is mandatory
@@ -897,7 +897,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// </summary>
     /// <param name="table2">The mapped table to join; its own alias (if any) is used</param>
     /// <returns>The updated query</returns>
-    public TQuery CrossJoin(ITableMap table2)
+    public TQuery CrossJoin(TableMapBase table2)
     {
         Joins.Add(new Join { JoinType = JoinType.Cross, Table = MappedTable(table2) });
         return Self;

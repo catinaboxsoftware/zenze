@@ -364,6 +364,27 @@ public abstract class SqlDialectBase
     public virtual int MaxParameterCount => 2000;
 
     /// <summary>
+    /// Gets the statement that sets how long the transaction just begun waits for a lock held by another one, run on its connection.
+    /// The databases apply the wait as they do, for each wait of a lock and not for the whole transaction
+    /// </summary>
+    /// <param name="milliseconds">The wait in milliseconds, at least 1 and at most <see cref="int.MaxValue"/>, or <see cref="TransactionOptions.InfiniteLockWait"/> to wait without a limit</param>
+    /// <returns>The statement</returns>
+    /// <exception cref="NotSupportedException">Thrown when the database has no wait to set (by default)</exception>
+    public virtual string GetLockWaitTimeoutSql(uint milliseconds) => throw new NotSupportedException($"The {Provider} provider cannot set how long a transaction waits for a lock");
+
+    /// <summary>
+    /// Gets the statement that puts back the wait for a lock set by <see cref="GetLockWaitTimeoutSql"/> when the transaction is over, on the same connection, or null when the database does it by itself
+    /// </summary>
+    /// <returns>The statement, or null</returns>
+    public virtual string? GetLockWaitTimeoutRestoreSql() => null;
+
+    /// <summary>
+    /// Gets the query that reads how many rows the statement before it wrote, for the drivers that do not count the rows of each statement of a batch, or null when they do
+    /// </summary>
+    /// <returns>The query, or null when the count of each command of the batch is used</returns>
+    public virtual string? GetAffectedRowsSql() => null;
+
+    /// <summary>
     /// Gets the maximum number of rows of the VALUES list of a single INSERT, used with <see cref="MaxParameterCount"/> to split large inserts into more commands; by default there is no limit
     /// </summary>
     public virtual int MaxInsertRowCount => int.MaxValue;

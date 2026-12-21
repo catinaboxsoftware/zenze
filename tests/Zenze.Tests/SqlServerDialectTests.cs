@@ -222,9 +222,9 @@ public sealed class SqlServerDialectTests
         public ColumnMap<int> Id { get; }
 
         /// <inheritdoc />
-        protected override IEnumerable<ColumnMap> GetColumns() => [Id];
+        protected override IEnumerable<ColumnMap> BuildColumns() => [Id];
 
         /// <inheritdoc />
-        protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [Id];
+        protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [Id];
     }
 }

@@ -69,7 +69,7 @@ public sealed class CrudderFactory
     /// <typeparam name="TTableMap">The map type</typeparam>
     /// <param name="table">The existing map</param>
     /// <returns>The crudder</returns>
-    public TCrudder Create<TCrudder, TTableMap>(TTableMap table) where TCrudder : ICrudder<TCrudder, TTableMap> where TTableMap : ITableMap
+    public TCrudder Create<TCrudder, TTableMap>(TTableMap table) where TCrudder : ICrudder<TCrudder, TTableMap> where TTableMap : TableMapBase
     {
         ArgumentNullException.ThrowIfNull(table);
         return TCrudder.Create(Session, table, _hooks, TableMapFactory);

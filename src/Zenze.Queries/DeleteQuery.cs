@@ -25,7 +25,7 @@ public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The updated query</returns>
-    public DeleteQuery From(ITableMap table)
+    public DeleteQuery From(TableMapBase table)
     {
         AddSourceTable(MappedTable(table));
         return Self;

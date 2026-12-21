@@ -32,7 +32,7 @@ internal class SelectColumn : IQueryStub
     /// <summary>
     /// Gets or sets the table map restricting an <see cref="SelectColumnType.AllColumns"/> column, if any
     /// </summary>
-    public ITableMap? TableMap { get; set; }
+    public TableMapBase? TableMap { get; set; }
     /// <summary>
     /// Gets or sets the SQL expression, for <see cref="SelectColumnType.Expression"/> columns
     /// </summary>
@@ -59,9 +59,9 @@ internal class SelectColumn : IQueryStub
                 if (TableMap != null)
                 {
                     //se la tabella ha un alias la referenzio con l'alias, altrimenti con il nome senza "AS ..."
-                    ctx.Sql.Append(String.IsNullOrWhiteSpace(TableMap.Alias)
-                        ? TableMap.GetFullTableName(ctx.Dialect, includeAlias: false)
-                        : ctx.Dialect.WrapAlias(TableMap.Alias)).Append('.');
+                    ctx.Sql.Append(TableMap.GetAlias() is { } mapAlias && !String.IsNullOrWhiteSpace(mapAlias)
+                        ? ctx.Dialect.WrapAlias(mapAlias)
+                        : TableMap.GetFullTableName(ctx.Dialect, includeAlias: false)).Append('.');
                 }
                 else if (!String.IsNullOrWhiteSpace(TableNameOrAlias))
                 {

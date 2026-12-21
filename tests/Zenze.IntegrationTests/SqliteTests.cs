@@ -583,6 +583,16 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
+    /// SQLite has no wait for a lock to set and refuses it, before beginning the transaction.
+    /// </summary>
+    [Fact]
+    public async Task WaitForALockIsRefused()
+    {
+        await using DbDataSource source = SqliteFactory.Instance.CreateDataSource(ConnectionString);
+        await LockWaitScenario.RunRefusedAsync(source, SqliteDialect.Instance);
+    }
+
+    /// <summary>
     /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]

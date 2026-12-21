@@ -37,7 +37,7 @@ public interface ICrudder<TSelf> where TSelf : ICrudder<TSelf>
 /// </summary>
 /// <typeparam name="TSelf">The concrete crudder type</typeparam>
 /// <typeparam name="TTableMap">The table map type</typeparam>
-public interface ICrudder<TSelf, TTableMap> : ICrudder<TSelf> where TSelf : ICrudder<TSelf, TTableMap> where TTableMap : ITableMap
+public interface ICrudder<TSelf, TTableMap> : ICrudder<TSelf> where TSelf : ICrudder<TSelf, TTableMap> where TTableMap : TableMapBase
 {
     /// <summary>
     /// Creates a crudder without modifying the supplied map

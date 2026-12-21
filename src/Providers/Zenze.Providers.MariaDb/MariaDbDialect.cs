@@ -74,4 +74,8 @@ public sealed class MariaDbDialect : MySqlDialect
     /// <inheritdoc />
     /// <remarks>The same syntax as <see cref="SqlDialectBase"/>, written again since <see cref="MySqlDialect"/> refuses it</remarks>
     public override void AppendReturning(QueryBuildContext ctx, IReadOnlyList<string> columnNames) => ctx.Sql.Append(" RETURNING ").Append(string.Join(", ", columnNames.Select(WrapColumnName)));
+
+    /// <inheritdoc />
+    /// <remarks>MariaDB waits for at most 100,000,000 seconds, less than MySQL, and in strict modes refuses a larger value</remarks>
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => milliseconds == TransactionOptions.InfiniteLockWait ? "SET SESSION innodb_lock_wait_timeout = 100000000" : base.GetLockWaitTimeoutSql(milliseconds);
 }

@@ -47,7 +47,7 @@ Column maps also carry the database behavior used by `CrudderBase`:
 
 | Flag | Meaning |
 |---|---|
-| `IsPrimaryKey` | The column belongs to the primary key; `ITableMap.PrimaryKey` retains its declared component order. |
+| `IsPrimaryKey` | The column belongs to the primary key; `TableMapBase.GetPrimaryKey()` retains its declared component order. |
 | `IsGenerated` | The column is calculated by the database and is omitted from INSERT and UPDATE. |
 | `IsAutoIncrement` | The database assigns an incremental number when the column is omitted on insert. |
 | `IsSetOnInsert` | The database can supply an insert value: a default, implicit NULL, auto-increment or calculated value. |
@@ -93,7 +93,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `SelectQueryAsync(query)` | runs your `SelectQuery` and reads its rows as entities, finding the columns by name |
 | `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT key)` |
 | `InsertAsync(entity)` | `INSERT` of the columns set, then reads back the key, the defaults and the generated columns (with `RETURNING` where available, otherwise `LAST_INSERT_ID()` and a select by key, in a transaction) |
-| `InsertManyAsync(entities)` | `InsertAsync` for every entity, sent in batches of 500 entities, one round trip each, when the driver supports batches (otherwise one at a time) |
+| `InsertManyAsync(entities)` | `InsertAsync` for every entity, sent in batches of 500 entities, one round trip each, when the driver supports batches (otherwise one at a time); when every column of the table is written, so that nothing is read back, the rows go in multi-row `INSERT`s inside the batch |
 | `BulkInsertAsync(entities)` | multi-row `INSERT`s, the fastest, without reading back and without hooks |
 | `BulkInsertUnnestAsync(entities)` (`Zenze.Orm.PostgreSql`) | one `INSERT ... SELECT unnest(...)` with an array for each column, without the limit of 65,535 parameters; no array columns, no read back, no hooks |
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql.Npgsql`) | binary `COPY` of PostgreSQL, faster than `BulkInsertAsync` for thousands of rows; no skipping of refused rows, no read back, no hooks |
@@ -102,7 +102,7 @@ The `List` methods also take `where`, `orderBy` and `limit`: `where` and `orderB
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | the same, skipping the rows the database refuses, as the database does it (see below); a skipped row is not read back, keeps its changes (except with `BulkInsertIgnoreAsync`) and runs no hook |
 | `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` (`Zenze.Orm.MySql`; `Zenze.Orm.Sqlite` has the update ones) | the same, skipping the rows the database refuses with `UPDATE IGNORE` and `DELETE IGNORE` (MySQL, MariaDB) or `UPDATE OR IGNORE` (SQLite); where the database has no such statement (PostgreSQL, SQL Server, and `DELETE` on SQLite) it refuses it with `NotSupportedException` when the query is built |
 | `RefreshAsync(entity)` | reads the row again |
-| `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` by key (one statement per entity, in a transaction for more entities), or by conditions (never with empty conditions) |
+| `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` by key (one statement per entity, in a transaction for more entities, sent in batches of 500 when the driver supports batches and the table has no concurrency column or triggers), or by conditions (never with empty conditions) |
 | `DeleteAllAsync()` | `DELETE` of every row, with no conditions: the explicit way to empty the table (a `DELETE`, not a `TRUNCATE`: it fires triggers and does not reset auto-increment values) |
 
 The `Ignore` variants use the native form of each database, with its meaning:

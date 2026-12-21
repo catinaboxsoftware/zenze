@@ -2,7 +2,7 @@
 
   <!-- Metadati comuni dei pacchetti NuGet; i link e le immagini del README sono assoluti perché su nuget.org i relativi non funzionano; l'icona è assets/logo.png -->
   <PropertyGroup>
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
     <Authors>Luca Pasquini</Authors>
     <Company>Cat In A Box</Company>
     <Copyright>Copyright (c) 2026 Luca Pasquini (Cat In A Box)</Copyright>

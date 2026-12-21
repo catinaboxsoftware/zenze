@@ -59,7 +59,7 @@ public static partial class MySqlOptimizerHints
         /// JOIN_ORDER(tables): joins the tables in the given order
         /// </summary>
         /// <param name="tables">The mapped tables, at least one</param>
-        public static OptimizerHint JoinOrder(params ITableMap[] tables) => new("JOIN_ORDER", MapTables(tables, required: true));
+        public static OptimizerHint JoinOrder(params TableMapBase[] tables) => new("JOIN_ORDER", MapTables(tables, required: true));
 
         /// <summary>
         /// JOIN_PREFIX(tables): joins the given tables first, in order
@@ -71,7 +71,7 @@ public static partial class MySqlOptimizerHints
         /// JOIN_PREFIX(tables): joins the given tables first, in order
         /// </summary>
         /// <param name="tables">The mapped tables, at least one</param>
-        public static OptimizerHint JoinPrefix(params ITableMap[] tables) => new("JOIN_PREFIX", MapTables(tables, required: true));
+        public static OptimizerHint JoinPrefix(params TableMapBase[] tables) => new("JOIN_PREFIX", MapTables(tables, required: true));
 
         /// <summary>
         /// JOIN_SUFFIX(tables): joins the given tables last, in order
@@ -83,7 +83,7 @@ public static partial class MySqlOptimizerHints
         /// JOIN_SUFFIX(tables): joins the given tables last, in order
         /// </summary>
         /// <param name="tables">The mapped tables, at least one</param>
-        public static OptimizerHint JoinSuffix(params ITableMap[] tables) => new("JOIN_SUFFIX", MapTables(tables, required: true));
+        public static OptimizerHint JoinSuffix(params TableMapBase[] tables) => new("JOIN_SUFFIX", MapTables(tables, required: true));
 
         /// <summary>
         /// BNL(): uses block nested loop / hash join for the tables, all of them
@@ -100,7 +100,7 @@ public static partial class MySqlOptimizerHints
         /// BNL(tables): uses block nested loop / hash join for the tables
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint Bnl(params ITableMap[] tables) => new("BNL", MapTables(tables, required: false));
+        public static OptimizerHint Bnl(params TableMapBase[] tables) => new("BNL", MapTables(tables, required: false));
 
         /// <summary>
         /// NO_BNL(): does not use block nested loop / hash join for the tables, all of them
@@ -117,7 +117,7 @@ public static partial class MySqlOptimizerHints
         /// NO_BNL(tables): does not use block nested loop / hash join for the tables
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint NoBnl(params ITableMap[] tables) => new("NO_BNL", MapTables(tables, required: false));
+        public static OptimizerHint NoBnl(params TableMapBase[] tables) => new("NO_BNL", MapTables(tables, required: false));
 
         /// <summary>
         /// BKA(): uses batched key access for the tables, all of them
@@ -134,7 +134,7 @@ public static partial class MySqlOptimizerHints
         /// BKA(tables): uses batched key access for the tables
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint Bka(params ITableMap[] tables) => new("BKA", MapTables(tables, required: false));
+        public static OptimizerHint Bka(params TableMapBase[] tables) => new("BKA", MapTables(tables, required: false));
 
         /// <summary>
         /// NO_BKA(): does not use batched key access for the tables, all of them
@@ -151,7 +151,7 @@ public static partial class MySqlOptimizerHints
         /// NO_BKA(tables): does not use batched key access for the tables
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint NoBka(params ITableMap[] tables) => new("NO_BKA", MapTables(tables, required: false));
+        public static OptimizerHint NoBka(params TableMapBase[] tables) => new("NO_BKA", MapTables(tables, required: false));
 
         /// <summary>
         /// MERGE(): merges the derived tables / views into the outer query, all of them
@@ -168,7 +168,7 @@ public static partial class MySqlOptimizerHints
         /// MERGE(tables): merges the derived tables / views into the outer query
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint Merge(params ITableMap[] tables) => new("MERGE", MapTables(tables, required: false));
+        public static OptimizerHint Merge(params TableMapBase[] tables) => new("MERGE", MapTables(tables, required: false));
 
         /// <summary>
         /// NO_MERGE(): materializes the derived tables / views instead of merging them, all of them
@@ -185,7 +185,7 @@ public static partial class MySqlOptimizerHints
         /// NO_MERGE(tables): materializes the derived tables / views instead of merging them
         /// </summary>
         /// <param name="tables">The mapped tables</param>
-        public static OptimizerHint NoMerge(params ITableMap[] tables) => new("NO_MERGE", MapTables(tables, required: false));
+        public static OptimizerHint NoMerge(params TableMapBase[] tables) => new("NO_MERGE", MapTables(tables, required: false));
 
         /// <summary>
         /// INDEX(table [indexes]): uses only the given indexes of the table, for every purpose (all its indexes if none is given)
@@ -199,7 +199,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint Index(ITableMap table, params string[] indexes) => new("INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint Index(TableMapBase table, params string[] indexes) => new("INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_INDEX(table [indexes]): does not use the given indexes of the table (all its indexes if none is given)
@@ -213,7 +213,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoIndex(ITableMap table, params string[] indexes) => new("NO_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoIndex(TableMapBase table, params string[] indexes) => new("NO_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// JOIN_INDEX(table [indexes]): uses the given indexes for row access and joins (all its indexes if none is given)
@@ -227,7 +227,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint JoinIndex(ITableMap table, params string[] indexes) => new("JOIN_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint JoinIndex(TableMapBase table, params string[] indexes) => new("JOIN_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_JOIN_INDEX(table [indexes]): does not use the given indexes for row access and joins (all its indexes if none is given)
@@ -241,7 +241,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoJoinIndex(ITableMap table, params string[] indexes) => new("NO_JOIN_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoJoinIndex(TableMapBase table, params string[] indexes) => new("NO_JOIN_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// GROUP_INDEX(table [indexes]): uses the given indexes for GROUP BY (all its indexes if none is given)
@@ -255,7 +255,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint GroupIndex(ITableMap table, params string[] indexes) => new("GROUP_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint GroupIndex(TableMapBase table, params string[] indexes) => new("GROUP_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_GROUP_INDEX(table [indexes]): does not use the given indexes for GROUP BY (all its indexes if none is given)
@@ -269,7 +269,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoGroupIndex(ITableMap table, params string[] indexes) => new("NO_GROUP_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoGroupIndex(TableMapBase table, params string[] indexes) => new("NO_GROUP_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// ORDER_INDEX(table [indexes]): uses the given indexes for ORDER BY (all its indexes if none is given)
@@ -283,7 +283,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint OrderIndex(ITableMap table, params string[] indexes) => new("ORDER_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint OrderIndex(TableMapBase table, params string[] indexes) => new("ORDER_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_ORDER_INDEX(table [indexes]): does not use the given indexes for ORDER BY (all its indexes if none is given)
@@ -297,7 +297,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoOrderIndex(ITableMap table, params string[] indexes) => new("NO_ORDER_INDEX", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoOrderIndex(TableMapBase table, params string[] indexes) => new("NO_ORDER_INDEX", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// SKIP_SCAN(table [indexes]): uses the skip scan access method on the given indexes (all its indexes if none is given)
@@ -311,7 +311,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint SkipScan(ITableMap table, params string[] indexes) => new("SKIP_SCAN", MapTableIndexes(table, indexes));
+        public static OptimizerHint SkipScan(TableMapBase table, params string[] indexes) => new("SKIP_SCAN", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_SKIP_SCAN(table [indexes]): does not use the skip scan access method (all its indexes if none is given)
@@ -325,7 +325,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoSkipScan(ITableMap table, params string[] indexes) => new("NO_SKIP_SCAN", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoSkipScan(TableMapBase table, params string[] indexes) => new("NO_SKIP_SCAN", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// MRR(table [indexes]): uses multi-range read on the given indexes (all its indexes if none is given)
@@ -339,7 +339,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint Mrr(ITableMap table, params string[] indexes) => new("MRR", MapTableIndexes(table, indexes));
+        public static OptimizerHint Mrr(TableMapBase table, params string[] indexes) => new("MRR", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_MRR(table [indexes]): does not use multi-range read (all its indexes if none is given)
@@ -353,7 +353,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoMrr(ITableMap table, params string[] indexes) => new("NO_MRR", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoMrr(TableMapBase table, params string[] indexes) => new("NO_MRR", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_ICP(table [indexes]): does not use index condition pushdown (all its indexes if none is given)
@@ -367,7 +367,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoIcp(ITableMap table, params string[] indexes) => new("NO_ICP", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoIcp(TableMapBase table, params string[] indexes) => new("NO_ICP", MapTableIndexes(table, indexes));
 
         /// <summary>
         /// NO_RANGE_OPTIMIZATION(table [indexes]): does not use range access on the given indexes (all its indexes if none is given)
@@ -381,7 +381,7 @@ public static partial class MySqlOptimizerHints
         /// </summary>
         /// <param name="table">The mapped table</param>
         /// <param name="indexes">The index names</param>
-        public static OptimizerHint NoRangeOptimization(ITableMap table, params string[] indexes) => new("NO_RANGE_OPTIMIZATION", MapTableIndexes(table, indexes));
+        public static OptimizerHint NoRangeOptimization(TableMapBase table, params string[] indexes) => new("NO_RANGE_OPTIMIZATION", MapTableIndexes(table, indexes));
 
     }
 
@@ -397,12 +397,12 @@ public static partial class MySqlOptimizerHints
     /// <summary>
     /// The reference of a mapped table: its alias or, if it has none, its name
     /// </summary>
-    private static string Ref(ITableMap table) => String.IsNullOrWhiteSpace(table.Alias) ? table.Name : table.Alias;
+    private static string Ref(TableMapBase table) => table.GetAlias() is { } alias && !String.IsNullOrWhiteSpace(alias) ? alias : table.GetName();
 
     /// <summary>
     /// The list of mapped tables, whose references are read when the query is built; at least one when required, checked at once
     /// </summary>
-    private static Func<string> MapTables(ITableMap[] tables, bool required)
+    private static Func<string> MapTables(TableMapBase[] tables, bool required)
     {
         if (required && tables.Length == 0) throw new ArgumentException("At least one table is required", nameof(tables));
         return () => Tables([.. tables.Select(Ref)], required);
@@ -411,7 +411,7 @@ public static partial class MySqlOptimizerHints
     /// <summary>
     /// A mapped table with optional indexes, whose reference is read when the query is built; the index names are checked at once
     /// </summary>
-    private static Func<string> MapTableIndexes(ITableMap table, string[] indexes)
+    private static Func<string> MapTableIndexes(TableMapBase table, string[] indexes)
     {
         ArgumentNullException.ThrowIfNull(table);
         if (indexes.Any(String.IsNullOrWhiteSpace)) throw new ArgumentException("Index names cannot be empty", nameof(indexes));

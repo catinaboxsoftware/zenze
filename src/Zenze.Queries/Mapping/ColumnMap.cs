@@ -17,12 +17,12 @@ namespace Zenze.Queries.Mapping;
 /// <param name="isSetOnInsert">Whether the database can assign a default value on insert</param>
 /// <param name="isUpdatedOnUpdate">Whether the database can assign a value on update</param>
 /// <param name="isConcurrencyToken">Whether the crudders use the column to refuse the update and the delete of a row changed after it was read</param>
-public abstract class ColumnMap(ITableMap owningTable, string name, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false, bool isConcurrencyToken = false) : ISqlExpression
+public abstract class ColumnMap(TableMapBase owningTable, string name, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false, bool isConcurrencyToken = false) : ISqlExpression
 {
     /// <summary>
     /// Gets the table that this column belongs to
     /// </summary>
-    public ITableMap OwningTable { get; } = owningTable;
+    public TableMapBase OwningTable { get; } = owningTable;
 
     /// <summary>
     /// Gets the name of the column in the database
@@ -87,7 +87,7 @@ public abstract class ColumnMap(ITableMap owningTable, string name, bool isPrima
 /// <param name="isSetOnInsert">Whether the database can assign a default value on insert</param>
 /// <param name="isUpdatedOnUpdate">Whether the database can assign a value on update</param>
 /// <param name="isConcurrencyToken">Whether the crudders use the column to refuse the update and the delete of a row changed after it was read</param>
-public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, object?>? toDbValue = null, string? dbTypeName = null, string? dbTypeOwnerSchema = null, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false, bool isConcurrencyToken = false) : ColumnMap(owningTable, name, isPrimaryKey, isGenerated, isAutoIncrement, isSetOnInsert, isUpdatedOnUpdate, isConcurrencyToken), ITypedExpression<T>
+public sealed class ColumnMap<T>(TableMapBase owningTable, string name, Func<T, object?>? toDbValue = null, string? dbTypeName = null, string? dbTypeOwnerSchema = null, bool isPrimaryKey = false, bool isGenerated = false, bool isAutoIncrement = false, bool isSetOnInsert = false, bool isUpdatedOnUpdate = false, bool isConcurrencyToken = false) : ColumnMap(owningTable, name, isPrimaryKey, isGenerated, isAutoIncrement, isSetOnInsert, isUpdatedOnUpdate, isConcurrencyToken), ITypedExpression<T>
 {
     /// <inheritdoc />
     /// <remarks>NULL is written as it is, also for the columns with a conversion or a cast</remarks>
@@ -95,6 +95,6 @@ public sealed class ColumnMap<T>(ITableMap owningTable, string name, Func<T, obj
     {
         if (value is null) return null;
         object? dbValue = toDbValue != null ? toDbValue(value) : value;
-        return dbTypeName == null ? dbValue : new DbValueExpression(SqlExpression.Arg(dbValue), dbTypeName, dbTypeOwnerSchema ?? OwningTable.Schema);
+        return dbTypeName == null ? dbValue : new DbValueExpression(SqlExpression.Arg(dbValue), dbTypeName, dbTypeOwnerSchema ?? OwningTable.GetSchema());
     }
 }

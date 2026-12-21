@@ -85,7 +85,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// Adds a mapped table to the FROM clause of the query; its alias is the one of the map instance
     /// </summary>
     /// <param name="table">The mapped table</param>
-    public SelectQuery From(ITableMap table)
+    public SelectQuery From(TableMapBase table)
     {
         AddSourceTable(MappedTable(table));
         return Self;
@@ -662,7 +662,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// </summary>
     /// <param name="table">The mapped table whose columns are selected; its alias (or name) qualifies the asterisk</param>
     /// <returns>The updated query</returns>
-    public SelectQuery SelectAllColumns(ITableMap table)
+    public SelectQuery SelectAllColumns(TableMapBase table)
     {
         _selectColumns.Add(new SelectColumn
         {

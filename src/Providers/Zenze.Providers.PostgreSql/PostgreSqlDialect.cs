@@ -56,6 +56,10 @@ public sealed class PostgreSqlDialect : SqlDialectBase
     public override bool CanCountIgnoredUpdates => false;
 
     /// <inheritdoc />
+    /// <remarks>PostgreSQL sets <c>lock_timeout</c> in milliseconds for the transaction only (<c>SET LOCAL</c>), where 0 means no limit, so there is nothing to put back</remarks>
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCAL lock_timeout = {(milliseconds == TransactionOptions.InfiniteLockWait ? 0 : milliseconds)}";
+
+    /// <inheritdoc />
     /// <remarks>PostgreSQL accepts up to 65,535 parameters in a statement</remarks>
     public override int MaxParameterCount => 65535;
 }

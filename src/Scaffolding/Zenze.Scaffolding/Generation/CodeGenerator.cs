@@ -164,8 +164,8 @@ public sealed class CodeGenerator(ScaffoldingOptions options)
             mapMembers.Add($"\n    /// <summary>\n    /// Gets the generated default schema reference\n    /// </summary>\n    public static string? DefaultSchema => {schemaLiteral};\n");
             string[] typeSchemaReferences = columns.Select(column => column.Column.DbTypeOwnerSchema).OfType<string>().Where(owner => owner.Length > 0).Select(owner => SchemaAliasMapping.GetGeneratedName(owner, options.SchemaAliases)).Distinct(StringComparer.Ordinal).ToArray();
             mapMembers.Add($"\n    /// <summary>\n    /// Gets the fixed schema references of column database types\n    /// </summary>\n    public static IReadOnlyList<string> TypeSchemaReferences => [{string.Join(", ", typeSchemaReferences.Select(reference => SymbolDisplay.FormatLiteral(reference, true)))}];\n");
-            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IEnumerable<ColumnMap> GetColumns() => [{string.Join(", ", columns.Select(column => column.Property))}];\n");
-            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IReadOnlyList<ColumnMap> GetPrimaryKey() => [{string.Join(", ", primaryKey.Select(column => column.Property))}];\n");
+            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IEnumerable<ColumnMap> BuildColumns() => [{string.Join(", ", columns.Select(column => column.Property))}];\n");
+            mapMembers.Add($"\n    /// <inheritdoc />\n    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [{string.Join(", ", primaryKey.Select(column => column.Property))}];\n");
             mapMembers.AddRange(columns.Select(column => $"\n    /// <summary>\n    /// {column.Doc}\n    /// </summary>\n    public ColumnMap<{column.Type}> {column.Property} {{ get; }}\n"));
             files.Add(new GeneratedFile($"TableMaps/{names.TableMap}.g.cs", CreateFile(tableMapTemplate, tableMapsNamespace, hasEnums ? [enumsNamespace] : [], $"/// <summary>\n/// Map of the {(table.IsView ? "view" : "table")} <c>{tableText}</c>, used to write queries\n/// </summary>\n", renames, mapMembers), IsUserFile: false));
 

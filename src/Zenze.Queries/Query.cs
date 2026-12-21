@@ -43,7 +43,7 @@ public static class Query
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The new query</returns>
-    public static InsertQuery InsertInto(ITableMap table) => new InsertQuery().Into(table);
+    public static InsertQuery InsertInto(TableMapBase table) => new InsertQuery().Into(table);
 
     /// <summary>
     /// Starts an UPDATE of a table
@@ -58,7 +58,7 @@ public static class Query
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The new query</returns>
-    public static UpdateQuery Update(ITableMap table) => new UpdateQuery().Update(table);
+    public static UpdateQuery Update(TableMapBase table) => new UpdateQuery().Update(table);
 
     /// <summary>
     /// Starts a DELETE from a table
@@ -73,5 +73,5 @@ public static class Query
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The new query</returns>
-    public static DeleteQuery DeleteFrom(ITableMap table) => new DeleteQuery().From(table);
+    public static DeleteQuery DeleteFrom(TableMapBase table) => new DeleteQuery().From(table);
 }

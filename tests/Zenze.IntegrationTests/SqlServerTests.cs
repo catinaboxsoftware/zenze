@@ -464,6 +464,16 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
+    /// A transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
+    /// </summary>
+    [Fact]
+    public async Task TransactionWaitsForALockAsLongAsItAsks()
+    {
+        await using DbDataSource source = CreateDataSource();
+        await LockWaitScenario.RunAsync(source, SqlServerDialect.Instance, "SELECT @@LOCK_TIMEOUT", "1000");
+    }
+
+    /// <summary>
     /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]

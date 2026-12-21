@@ -14,7 +14,7 @@ await using MySqlDataSource dataSource = new("Server=localhost;Database=shop;Use
 await using QuerySession session = new(dataSource, MySqlDialect.Instance);
 ```
 
-A session can also work on a connection and a transaction of the caller (`new DbSession(connection, transaction)`), e.g. inside code that already has them: it then never opens, commits or rolls back transactions.
+A session can also work on a connection and a transaction of the caller (`new DbSession(connection, transaction)`), e.g. inside code that already has them: it then never opens, commits or rolls back transactions. With a connection and no transaction (`new DbSession(connection)`) it opens its own transactions on that connection, as it does on its own connection.
 
 ## How a crudder knows its connection
 
@@ -109,7 +109,31 @@ The next transaction never keeps the level of the one before, but the commands t
 - **SQL Server** keeps the level on the connection until its next transaction, also when the connection goes back to the pool and another session takes it. After a transaction with `ReadUncommitted`, the plain reads of another request can see data not committed yet. `ReadCommitted` has no effect, since it is the default. For the other levels, use a data source with its own connection string (e.g. another `Application Name`), which has its own pool, and run all its commands in a transaction.
 - **MySQL and MariaDB** keep it only until the next transaction or the end of the session, with `ConnectionReset=true`, the default of MySqlConnector.
 
-On a connection of the caller without a transaction a level is refused, since the session cannot begin one. An `IExternalTransactionManager` receives the options in `BeginAsync(options)`, and begins the transaction of its library with their level.
+On a connection of the caller without a transaction the session begins its own, with the level asked. An `IExternalTransactionManager` receives the options in `BeginAsync(options)`, and begins the transaction of its library with their level.
+
+## Waiting for a lock
+
+By default a transaction that finds a row locked by another one waits as long as the server says (50 seconds on MySQL and MariaDB, forever on PostgreSQL and SQL Server). `TransactionOptions.LockWaitTimeoutMs` sets how long it waits, in milliseconds, for the transactions that the session opens: after that time the database raises its own error (1205 on MySQL and MariaDB, `55P03` on PostgreSQL, 1222 on SQL Server).
+
+```csharp
+// a session on a data source, and a transaction that gives up after 5 seconds on a locked row
+await using MySqlDataSource dataSource = new("Server=localhost;Database=shop;User ID=app;Password=...");
+await using QuerySession session = new(dataSource, MySqlDialect.Instance);
+await session.RunInTransactionAsync(async ct =>
+{
+    await session.ExecuteAsync("UPDATE orders SET status = 'shipped' WHERE id = 1", cancellationToken: ct);
+}, new TransactionOptions { LockWaitTimeoutMs = 5000 });
+```
+
+- The value goes from 1 to `Int32.MaxValue`, or `TransactionOptions.InfiniteLockWait` to wait without a limit. Zero is refused, since the databases give it opposite meanings (no limit on PostgreSQL, no wait on SQL Server).
+- The wait is per lock, not per transaction: a transaction that waits for several locks can take longer.
+- MySQL and MariaDB count in whole seconds, so the value is rounded up (1500 becomes 2 seconds).
+- The wait is put back to the one of the server when the transaction ends, also when it fails, and the connection goes back to the pool without it. On PostgreSQL it ends with the transaction by itself. On MySQL, MariaDB and SQL Server it goes back to the default of the server, so a wait you had set by hand on a connection of yours is lost; the actions run after the commit still have the wait of the transaction.
+- SQLite has no wait for a lock: with the option `NotSupportedException` is thrown before the transaction begins.
+- It works through `QuerySession`, which knows the database; a plain `DbSession` refuses it.
+- It applies to the transactions the session opens: on its own connection, on a connection of the caller without a transaction, or through an `IExternalTransactionManager`. An action with a wait joins an open transaction only if the session began it with the same wait; otherwise `InvalidOperationException` is thrown before the action runs, because the wait of an open transaction cannot change: ask for it where the transaction begins.
+
+Two cases are worth knowing, in a transaction that is not the one the session began: a handler passed to `RunInTransactionAsync` that absorbs the error of an action leaves in the transaction what the action had already written, since nothing is rolled back; and the error of a hook leaves the write in the transaction of the caller, which must be rolled back by whoever opened it.
 
 ## Before the commit
 

@@ -617,6 +617,16 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
+    /// A transaction waits for a lock as long as it asks and the wait ends with the transaction, also on the pooled connection.
+    /// </summary>
+    [Fact]
+    public async Task TransactionWaitsForALockAsLongAsItAsks()
+    {
+        await using NpgsqlDataSource source = NpgsqlDataSource.Create(db.ConnectionString);
+        await LockWaitScenario.RunAsync(source, PostgreSqlDialect.Instance, "SHOW lock_timeout", "1s");
+    }
+
+    /// <summary>
     /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]

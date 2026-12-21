@@ -52,11 +52,11 @@ public sealed class SchemaTests
         CrudderFactory crudders = new(tenantSession, new TableMapFactory(tenantSession, "tenant_1"));
 
         FixtureCrudder tenantCrudder = crudders.Create<FixtureCrudder>("t");
-        Assert.Equal(("tenant_1", "t"), (((ITableMap)tenantCrudder.Table).Schema, ((ITableMap)tenantCrudder.Table).Alias));
-        Assert.Null(((ITableMap)crudders.Create<FixtureCrudder>("t", null).Table).Schema);
-        Assert.Equal("tenant_1", ((ITableMap)crudders.TableMapFactory.Create<FixtureTableMap>()).Schema);
-        Assert.Equal("common", ((ITableMap)crudders.TableMapFactory.Create<FixtureTableMap>("c", "common")).Schema);
-        Assert.Equal("archive", ((ITableMap)new TableMapFactory().Create<FixtureTableMap>(null, "archive")).Schema);
+        Assert.Equal(("tenant_1", "t"), (tenantCrudder.Table.GetSchema(), tenantCrudder.Table.GetAlias()));
+        Assert.Null(crudders.Create<FixtureCrudder>("t", null).Table.GetSchema());
+        Assert.Equal("tenant_1", crudders.TableMapFactory.Create<FixtureTableMap>().GetSchema());
+        Assert.Equal("common", crudders.TableMapFactory.Create<FixtureTableMap>("c", "common").GetSchema());
+        Assert.Equal("archive", new TableMapFactory().Create<FixtureTableMap>(null, "archive").GetSchema());
 
         await tenantCrudder.SelectByPrimaryKeyAsync(1);
         Assert.Contains("FROM `tenant_1`.`template` AS `t` WHERE `t`.`id` = @p0", recording.Sql[0]);

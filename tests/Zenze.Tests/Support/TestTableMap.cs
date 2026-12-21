@@ -1,15 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
-using Zenze.Queries;
-using Zenze.Queries.Dialects;
 using Zenze.Queries.Mapping;
 
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// A minimal <see cref="ITableMap"/> for tests, with columns accessible by name
+/// A minimal <see cref="TableMapBase"/> for tests, with columns accessible by name
 /// </summary>
-public sealed class TestTableMap : ITableMap
+public sealed class TestTableMap : TableMapBase
 {
     /// <summary>
     /// Columns of the table, by name
@@ -22,10 +20,8 @@ public sealed class TestTableMap : ITableMap
     /// <param name="name">The table name</param>
     /// <param name="alias">The table alias, or null for none</param>
     /// <param name="columns">The column names</param>
-    public TestTableMap(string name, string? alias, params string[] columns)
+    public TestTableMap(string name, string? alias, params string[] columns) : base(name, alias)
     {
-        Name = name;
-        Alias = alias;
         foreach (var column in columns)
         {
             _columns[column] = new ColumnMap<object>(this, column);
@@ -37,16 +33,10 @@ public sealed class TestTableMap : ITableMap
     /// </summary>
     /// <param name="column">The column name</param>
     public ColumnMap<object> this[string column] => _columns[column];
-    /// <inheritdoc />
-    public string Name { get; }
-    /// <inheritdoc />
-    public string? Alias { get; }
-    /// <inheritdoc />
-    public string? Schema { get; init; }
-    /// <inheritdoc />
-    public IEnumerable<ColumnMap> Columns => _columns.Values;
-    /// <inheritdoc />
-    public IReadOnlyList<ColumnMap> PrimaryKey { get; private set; } = [];
+    /// <summary>
+    /// Holds the primary key, set by <see cref="SetPrimaryKey"/>
+    /// </summary>
+    private IReadOnlyList<ColumnMap> _primaryKey = [];
 
     /// <summary>
     /// Sets the primary key.
@@ -59,13 +49,13 @@ public sealed class TestTableMap : ITableMap
         {
             _columns[column] = new ColumnMap<object>(this, column, isPrimaryKey: columns.Contains(column));
         }
-        PrimaryKey = [.. columns.Select(column => _columns[column])];
+        _primaryKey = [.. columns.Select(column => _columns[column])];
         return this;
     }
 
     /// <inheritdoc />
-    public string GetFullTableName(SqlDialectBase dialect, bool includeAlias = true) => dialect.WrapTableName(this.QualifiedName) + (includeAlias && Alias != null ? " AS " + dialect.WrapAlias(Alias) : "");
+    protected override IEnumerable<ColumnMap> BuildColumns() => _columns.Values;
 
     /// <inheritdoc />
-    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Sql.Append(GetFullTableName(ctx.Dialect));
+    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => _primaryKey;
 }

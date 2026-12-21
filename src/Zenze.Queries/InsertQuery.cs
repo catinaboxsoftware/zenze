@@ -20,7 +20,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <summary>
     /// Mapped table the rows are inserted into, when given by map: its qualified name is read when the query is built
     /// </summary>
-    private ITableMap? _table;
+    private TableMapBase? _table;
 
     /// <summary>
     /// The sources of the rows, in order, read when the query is built: a row written with <c>Values</c> or the items of <c>Rows</c>
@@ -70,7 +70,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The updated query</returns>
-    public InsertQuery Into(ITableMap table)
+    public InsertQuery Into(TableMapBase table)
     {
         ArgumentNullException.ThrowIfNull(table);
         _table = table;
@@ -275,7 +275,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
 
     /// <inheritdoc />
     /// <remarks>Null when the query returns rows, which are the count</remarks>
-    internal override ITableMap? ChangedTable => _returningColumns.Count == 0 ? _table : null;
+    internal override TableMapBase? ChangedTable => _returningColumns.Count == 0 ? _table : null;
 
     /// <inheritdoc />
     private protected override void AppendQuery(QueryBuildContext ctx)

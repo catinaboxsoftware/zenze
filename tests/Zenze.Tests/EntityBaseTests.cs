@@ -156,7 +156,7 @@ public sealed class EntityBaseTests
                     Wide entity = new();
                     ColumnMap[] columns = [table.C0, table.C63, table.C64, table.C127, table.C128, table.C129];
                     Action<Wide, int>[] setters = [(row, value) => row.C0 = value, (row, value) => row.C63 = value, (row, value) => row.C64 = value, (row, value) => row.C127 = value, (row, value) => row.C128 = value, (row, value) => row.C129 = value];
-                    foreach (ColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         entity.SetColumnChange(column, false);
@@ -195,19 +195,19 @@ public sealed class EntityBaseTests
                     }
                     Assert.False(clone.IsColumnChanged(table.C130));
                     entity.MarkAllColumnsChanged();
-                    foreach (ColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in table.GetColumns())
                     {
                         Assert.True(entity.IsColumnChanged(column));
                     }
                     entity.Hydrate(clone);
-                    foreach (ColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         Assert.Null(entity.GetOriginalValue(column));
                     }
                     entity.MarkAllColumnsChanged();
                     entity.ClearChangedColumns();
-                    foreach (ColumnMap column in ((ITableMap)table).Columns)
+                    foreach (ColumnMap column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                     }

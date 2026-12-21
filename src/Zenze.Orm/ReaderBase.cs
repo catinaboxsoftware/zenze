@@ -17,7 +17,7 @@ namespace Zenze.Orm;
 /// <summary>
 /// Base class of what reads the rows of a table or of a view through a database session: the generated readers of the views, which only read, and the crudders (<see cref="CrudderBase{TSelf, TTableMap, TEntity}"/>), which also write.
 /// Every query is tagged with the class and the method that ran it (e.g. <c>/* UsersCrudder.SelectWhereAsync */</c>), so a DBA can find it in the logs.
-/// It is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it keeps the joins added with <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>,
+/// It is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it keeps the joins added with <see cref="JoinTableMap(TableMapBase, ColumnMap, ColumnMap, JoinType)"/>,
 /// used by every following read it builds (not by the queries passed to <see cref="SelectQueryAsync"/>, written by the caller), so it must not be shared.
 /// A view has no primary key, so its rows have the order of <c>orderBy</c> alone and each is counted once by all its columns
 /// </summary>
@@ -30,7 +30,7 @@ namespace Zenze.Orm;
 /// <exception cref="ArgumentNullException">Thrown when the map is null</exception>
 public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session, TTableMap table, TableMapFactory tableMapFactory)
     where TSelf : ReaderBase<TSelf, TTableMap, TEntity>
-    where TTableMap : ITableMap<TTableMap>
+    where TTableMap : TableMapBase, ITableMap<TTableMap>
     where TEntity : class
 {
     /// <summary>
@@ -124,17 +124,17 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     /// <param name="joinType">The type of join, INNER by default</param>
     /// <returns>The crudder</returns>
     /// <exception cref="ArgumentException">Thrown when the name of the table is already used, or a column belongs to another table</exception>
-    public TSelf JoinTableMap(ITableMap table, ColumnMap column, ColumnMap relatedColumn, JoinType joinType = JoinType.Inner) => JoinTableMap(table, [(column, relatedColumn)], joinType);
+    public TSelf JoinTableMap(TableMapBase table, ColumnMap column, ColumnMap relatedColumn, JoinType joinType = JoinType.Inner) => JoinTableMap(table, [(column, relatedColumn)], joinType);
 
     /// <summary>
-    /// Adds a join on more pairs of columns (a composite key), as <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>
+    /// Adds a join on more pairs of columns (a composite key), as <see cref="JoinTableMap(TableMapBase, ColumnMap, ColumnMap, JoinType)"/>
     /// </summary>
     /// <param name="table">The joined table, with a name or alias not used yet by the crudder</param>
     /// <param name="columns">The pairs of joined columns, at least one: the column of the crudder table or of a table joined before, and the column of the joined table</param>
     /// <param name="joinType">The type of join, INNER by default</param>
     /// <returns>The crudder</returns>
     /// <exception cref="ArgumentException">Thrown when there are no columns, the name of the table is already used, or a column belongs to another table</exception>
-    public TSelf JoinTableMap(ITableMap table, IReadOnlyList<(ColumnMap Column, ColumnMap RelatedColumn)> columns, JoinType joinType = JoinType.Inner)
+    public TSelf JoinTableMap(TableMapBase table, IReadOnlyList<(ColumnMap Column, ColumnMap RelatedColumn)> columns, JoinType joinType = JoinType.Inner)
     {
         if (columns.Count == 0) throw new ArgumentException("At least one pair of columns is required", nameof(columns));
         PredicateCollection on = new();
@@ -148,14 +148,14 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     }
 
     /// <summary>
-    /// Adds a join on a condition written by the caller (e.g. on a range of dates), as <see cref="JoinTableMap(ITableMap, ColumnMap, ColumnMap, JoinType)"/>
+    /// Adds a join on a condition written by the caller (e.g. on a range of dates), as <see cref="JoinTableMap(TableMapBase, ColumnMap, ColumnMap, JoinType)"/>
     /// </summary>
     /// <param name="table">The joined table, with a name or alias not used yet by the crudder</param>
     /// <param name="on">The join condition, at least one, on the joined table, the crudder table and the tables joined before; it is kept, not copied, so later changes to it change the reads</param>
     /// <param name="joinType">The type of join, INNER by default; not CROSS, which has no condition</param>
     /// <returns>The crudder</returns>
     /// <exception cref="ArgumentException">Thrown when the condition is empty, the join is CROSS, or the name of the table is already used</exception>
-    public TSelf JoinTableMap(ITableMap table, PredicateCollection on, JoinType joinType = JoinType.Inner)
+    public TSelf JoinTableMap(TableMapBase table, PredicateCollection on, JoinType joinType = JoinType.Inner)
     {
         if (on.Count == 0) throw new ArgumentException("The join condition is empty", nameof(on));
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition", nameof(joinType));
@@ -191,7 +191,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     /// <returns>True if a row matches</returns>
     private async Task<bool> ExistsRowsAsync(PredicateCollection where, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
-        SelectQuery existsQuery = CreateJoinedSelect(where).Select(Table.PrimaryKey.Count > 0 ? Table.PrimaryKey[0] : SqlExpression.Int(1)).Limit(1);
+        SelectQuery existsQuery = CreateJoinedSelect(where).Select(Table.GetPrimaryKey().Count > 0 ? Table.GetPrimaryKey()[0] : SqlExpression.Int(1)).Limit(1);
         return (await Session.GetRowsAsync(AddCallerTag(existsQuery, caller), reader => 1, cancellationToken)).Count > 0;
     }
 
@@ -310,14 +310,14 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     /// <returns>The select</returns>
     public SelectQuery CreateSelectQuery(PredicateCollection? where = null, bool distinct = false, long? limit = null, long? offset = null, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>? orderBy = null, [CallerMemberName] string caller = "")
     {
-        SelectQuery selectQuery = CreateJoinedSelect(where ?? new PredicateCollection()).Select([.. Table.Columns.Cast<ISqlExpression>()]).Distinct(distinct).Limit(limit).Offset(offset);
+        SelectQuery selectQuery = CreateJoinedSelect(where ?? new PredicateCollection()).Select([.. Table.GetColumns().Cast<ISqlExpression>()]).Distinct(distinct).Limit(limit).Offset(offset);
         foreach ((ISqlExpression column, SortDirection direction) in orderBy ?? [])
         {
             selectQuery.OrderBy(column, direction);
         }
 
         //aggiungo la chiave come ultimo ordine, senza le colonne già usate per ordinare, che SQL Server non accetta due volte
-        foreach (ColumnMap column in Table.PrimaryKey.Where(key => orderBy?.Any(item => ReferenceEquals(item.Column, key)) != true))
+        foreach (ColumnMap column in Table.GetPrimaryKey().Where(key => orderBy?.Any(item => ReferenceEquals(item.Column, key)) != true))
         {
             selectQuery.OrderBy(column);
         }
@@ -374,8 +374,8 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     private Task<long> CountEntitiesAsync(PredicateCollection where, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         SelectQuery selectQuery = CreateJoinedSelect(where);
-        if (Table.PrimaryKey.Count == 1) return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select(SqlExpression.Count(Table.PrimaryKey[0], distinct: true)), caller), cancellationToken);
-        return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select([.. (Table.PrimaryKey.Count > 0 ? Table.PrimaryKey : Table.Columns).Cast<ISqlExpression>()]).Distinct().CreateCountQuery(), caller), cancellationToken);
+        if (Table.GetPrimaryKey().Count == 1) return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select(SqlExpression.Count(Table.GetPrimaryKey()[0], distinct: true)), caller), cancellationToken);
+        return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select([.. (Table.GetPrimaryKey().Count > 0 ? Table.GetPrimaryKey() : Table.GetColumns()).Cast<ISqlExpression>()]).Distinct().CreateCountQuery(), caller), cancellationToken);
     }
 
     /// <summary>

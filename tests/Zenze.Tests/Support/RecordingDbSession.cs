@@ -35,6 +35,26 @@ public sealed class RecordingDbSession : IDbSession
     public List<IsolationLevel> IsolationLevels { get; } = [];
 
     /// <summary>
+    /// Gets the wait for a lock of each transaction begun with options and of each action run in a transaction with options, in order: null when the options give none
+    /// </summary>
+    public List<uint?> LockWaits { get; } = [];
+
+    /// <summary>
+    /// Gets or sets whether <c>RunInTransactionAsync</c> opens a transaction: when false it runs the action without one, as a session on the connection and the transaction of a caller does
+    /// </summary>
+    public bool CanBeginTransactions { get; set; } = true;
+
+    /// <summary>
+    /// Whether a transaction is open: begun by <see cref="BeginTransactionAsync(TransactionOptions, CancellationToken)"/> and not ended, or the one an action runs in
+    /// </summary>
+    private bool _isInTransaction;
+
+    /// <summary>
+    /// Gets how many times an action was run in a transaction of its own, with or without options
+    /// </summary>
+    public int TransactionCount { get; private set; }
+
+    /// <summary>
     /// Gets how many actions were registered to run before the commit
     /// </summary>
     public int BeforeCommitCount { get; private set; }
@@ -48,7 +68,7 @@ public sealed class RecordingDbSession : IDbSession
     public DbTransaction? CurrentTransaction => null;
 
     /// <inheritdoc />
-    public bool InTransaction => false;
+    public bool InTransaction => _isInTransaction;
 
     /// <inheritdoc />
     public bool PrepareCommands { get; set; }
@@ -57,29 +77,67 @@ public sealed class RecordingDbSession : IDbSession
     public Task<DbCommand> GetCommandAsync(string sql, CommandOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException("The recording session has no connection");
 
     /// <inheritdoc />
-    public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        _isInTransaction = true;
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default)
     {
         IsolationLevels.Add(options.IsolationLevel);
+        LockWaits.Add(options.LockWaitTimeoutMs);
+        _isInTransaction = true;
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    /// <inheritdoc />
-    public Task RollbackTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    /// <inheritdoc />
-    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default) => action(cancellationToken);
-
-    /// <inheritdoc />
-    public Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    public Task CommitTransactionAsync(CancellationToken cancellationToken = default)
     {
+        _isInTransaction = false;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        _isInTransaction = false;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    {
+        TransactionCount++;
+        bool isOpened = !_isInTransaction && CanBeginTransactions;
+        if (isOpened) _isInTransaction = true;
+        try
+        {
+            await action(cancellationToken);
+        }
+        finally
+        {
+            if (isOpened) _isInTransaction = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    {
+        TransactionCount++;
         IsolationLevels.Add(options.IsolationLevel);
-        return action(cancellationToken);
+        LockWaits.Add(options.LockWaitTimeoutMs);
+        bool isOpened = !_isInTransaction && CanBeginTransactions;
+        if (isOpened) _isInTransaction = true;
+        try
+        {
+            await action(cancellationToken);
+        }
+        finally
+        {
+            if (isOpened) _isInTransaction = false;
+        }
     }
 
     /// <inheritdoc />

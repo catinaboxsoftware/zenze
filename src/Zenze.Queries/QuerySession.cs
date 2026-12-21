@@ -36,6 +36,11 @@ public sealed class QuerySession : DbSessionDecoratorBase
     }
 
     /// <summary>
+    /// The wait for a lock set on the transaction in progress, with the statement that puts it back when the transaction is over (null when the database does it by itself), or null when none was set
+    /// </summary>
+    private (uint Milliseconds, string? RestoreSql)? _lockWait;
+
+    /// <summary>
     /// Gets the SQL dialect used to build the queries
     /// </summary>
     public SqlDialectBase Dialect { get; }
@@ -57,7 +62,7 @@ public sealed class QuerySession : DbSessionDecoratorBase
         CommandOptions options = new() { Parameters = parameters, Prepare = query.GetPrepared() };
 
         //dove il driver somma le righe scritte dai trigger chiedo al database quelle della sola istruzione
-        if (Dialect.OwnRowCountSql is { } rowCountSql && query is IChangeQuery { ChangedTable.HasTriggers: true })
+        if (Dialect.OwnRowCountSql is { } rowCountSql && query is IChangeQuery { ChangedTable: { } changedTable } && changedTable.GetHasTriggers())
         {
             return Session.GetScalarAsync<int>(sql + rowCountSql, options, cancellationToken);
         }
@@ -168,5 +173,149 @@ public sealed class QuerySession : DbSessionDecoratorBase
     {
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
         return Session.GetDataRowViewAsync(sql, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
+    }
+    /// <inheritdoc />
+    /// <remarks>With <see cref="TransactionOptions.LockWaitTimeoutMs"/> it sets the wait for a lock of the dialect on the transaction, put back when the transaction is over</remarks>
+    /// <exception cref="NotSupportedException">Thrown when the database cannot set the wait for a lock</exception>
+    public override async Task BeginTransactionAsync(TransactionOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        //un'attesa rimasta da una transazione persa, per una connessione caduta, non vale per la successiva
+        if (!Session.InTransaction) await RestoreLockWaitAsync();
+        if (options.LockWaitTimeoutMs is not { } milliseconds)
+        {
+            await Session.BeginTransactionAsync(options, cancellationToken);
+            return;
+        }
+
+        //chiedo l'istruzione prima di aprire la transazione, così un database che non l'ha non lascia niente di aperto
+        string setSql = Dialect.GetLockWaitTimeoutSql(milliseconds);
+        await Session.BeginTransactionAsync(options with { LockWaitTimeoutMs = null }, cancellationToken);
+        try
+        {
+            await Session.ExecuteAsync(setSql, cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await Session.RollbackTransactionAsync(CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                //ignoro: l'errore da riportare è quello dell'istruzione
+            }
+            throw;
+        }
+        _lockWait = (milliseconds, Dialect.GetLockWaitTimeoutRestoreSql());
+    }
+
+    /// <inheritdoc />
+    /// <remarks>It puts back the wait for a lock set when the transaction began, once the transaction is over</remarks>
+    public override async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await Session.CommitTransactionAsync(cancellationToken);
+        }
+        finally
+        {
+            //un commit rifiutato lascia la transazione aperta: rimetto l'attesa solo quando è finita
+            if (!Session.InTransaction) await RestoreLockWaitAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>It puts back the wait for a lock set when the transaction began</remarks>
+    public override async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await Session.RollbackTransactionAsync(cancellationToken);
+        }
+        finally
+        {
+            if (!Session.InTransaction) await RestoreLockWaitAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// With <see cref="TransactionOptions.LockWaitTimeoutMs"/> it sets the wait for a lock of the dialect on the transaction it begins and puts it back when the transaction is over, also when it fails.
+    /// The wait of a transaction in progress cannot be changed: the action joins it only if this session began it with the same wait, otherwise it throws
+    /// </remarks>
+    /// <exception cref="NotSupportedException">Thrown when the database cannot set the wait for a lock</exception>
+    /// <exception cref="InvalidOperationException">Thrown when a transaction is open and was not begun by this session with the same wait for a lock, or the session cannot begin one</exception>
+    public override async Task RunInTransactionAsync(Func<CancellationToken, Task> action, TransactionOptions options, Func<Exception, CancellationToken, Task<bool>>? exceptionHandler = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!Session.InTransaction) await RestoreLockWaitAsync();
+        if (options.LockWaitTimeoutMs is not { } milliseconds)
+        {
+            await Session.RunInTransactionAsync(action, options, exceptionHandler, cancellationToken);
+            return;
+        }
+        string setSql = Dialect.GetLockWaitTimeoutSql(milliseconds);
+        TransactionOptions sessionOptions = options with { LockWaitTimeoutMs = null };
+
+        //in una transazione aperta mi unisco solo se l'ho aperta io con la stessa attesa, che non si può cambiare
+        if (Session.InTransaction)
+        {
+            if (_lockWait is not { } open || open.Milliseconds != milliseconds) throw new InvalidOperationException("The open transaction was not begun by this session with this wait for a lock, and cannot change it: ask for the wait where the transaction begins");
+            await Session.RunInTransactionAsync(action, sessionOptions, exceptionHandler, cancellationToken);
+            return;
+        }
+        try
+        {
+            await Session.RunInTransactionAsync(async ct =>
+            {
+                //la sessione di una transazione del chiamante non ne apre una, e l'attesa senza transazione resterebbe sulla connessione
+                if (!Session.InTransaction) throw new InvalidOperationException("The session cannot begin a transaction, which the wait for a lock needs");
+                await Session.ExecuteAsync(setSql, cancellationToken: ct);
+                _lockWait = (milliseconds, Dialect.GetLockWaitTimeoutRestoreSql());
+                await action(ct);
+            }, sessionOptions, exceptionHandler, cancellationToken);
+        }
+        finally
+        {
+            await RestoreLockWaitAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>A transaction begun with a wait for a lock and left open is rolled back, and the wait put back, before the session is disposed</remarks>
+    public override async ValueTask DisposeAsync()
+    {
+        if (_lockWait != null)
+        {
+            try
+            {
+                await RollbackTransactionAsync();
+            }
+            catch (Exception)
+            {
+                //ignoro: la sessione viene chiusa comunque
+            }
+        }
+        await base.DisposeAsync();
+    }
+
+    /// <summary>
+    /// Puts back the wait for a lock set on the transaction that is over, on the connection of the session; an error is ignored, since a broken connection is not reused
+    /// </summary>
+    private async Task RestoreLockWaitAsync()
+    {
+        if (_lockWait is not { } lockWait) return;
+        _lockWait = null;
+        if (lockWait.RestoreSql == null) return;
+        try
+        {
+            await Session.ExecuteAsync(lockWait.RestoreSql, cancellationToken: CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            //ignoro: se la connessione è caduta il pool la scarta, e l'errore da riportare è un altro
+        }
     }
 }

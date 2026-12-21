@@ -16,4 +16,4 @@ namespace Zenze.Queries;
 /// <param name="ReturningColumns">The columns of the inserted rows the query returns, empty for none</param>
 /// <param name="Modifiers">The modifiers of the statement, empty for none; the dialect must write or refuse each of them</param>
 /// <param name="Hints">The optimizer hints, empty for none; the dialect must write or refuse them</param>
-public sealed record InsertStatement(string TableName, ITableMap? Table, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<ISqlExpression>> Rows, IQuery? Source, InsertConflict? Conflict, IReadOnlyList<string> ReturningColumns, IReadOnlyList<IQueryModifier> Modifiers, IReadOnlyList<OptimizerHint> Hints);
+public sealed record InsertStatement(string TableName, TableMapBase? Table, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<ISqlExpression>> Rows, IQuery? Source, InsertConflict? Conflict, IReadOnlyList<string> ReturningColumns, IReadOnlyList<IQueryModifier> Modifiers, IReadOnlyList<OptimizerHint> Hints);

@@ -133,7 +133,7 @@ public sealed class JoinTests
         Assert.Throws<InvalidOperationException>(() => new SelectQuery().From("t").AddTableHint(users, IndexHint.Use("a")));
         Assert.Throws<ArgumentException>(() => new SelectQuery().From("t").AddTableHint(" ", IndexHint.Use("a")));
         ITableHint? noHint = null;
-        ITableMap? noTable = null;
+        TableMapBase? noTable = null;
 #pragma warning disable CS8604
         Assert.Throws<ArgumentNullException>(() => new SelectQuery().From("t").AddTableHint("t", noHint));
         Assert.Throws<ArgumentNullException>(() => new SelectQuery().From(users).AddTableHint(users, noHint));

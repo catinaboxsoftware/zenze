@@ -134,6 +134,17 @@ public class MySqlDialect : SqlDialectBase
     public override int MaxParameterCount => 65535;
 
     /// <inheritdoc />
+    /// <remarks>MySQL waits for a row lock for a number of seconds (<c>innodb_lock_wait_timeout</c>, at most 1,073,741,824): the wait is rounded up to whole seconds, and the limit stands for waiting without one</remarks>
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET SESSION innodb_lock_wait_timeout = {(milliseconds == TransactionOptions.InfiniteLockWait ? 1073741824 : (milliseconds + 999) / 1000)}";
+
+    /// <inheritdoc />
+    public override string? GetLockWaitTimeoutRestoreSql() => "SET SESSION innodb_lock_wait_timeout = DEFAULT";
+
+    /// <inheritdoc />
+    /// <remarks>MySqlConnector gives the rows written by the whole batch, not by each command, so each statement is followed by a read of its count</remarks>
+    public override string? GetAffectedRowsSql() => "SELECT ROW_COUNT()";
+
+    /// <inheritdoc />
     /// <remarks>MySQL has no RETURNING: the generated key is read with <see cref="GetLastInsertId"/></remarks>
     public override bool CanReturn => false;
 

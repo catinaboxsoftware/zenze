@@ -8,8 +8,8 @@ namespace Zenze.Queries.Expressions;
 /// </summary>
 /// <param name="table">The mapped table</param>
 /// <param name="column">The column name, optionally qualified</param>
-internal sealed class MappedTableColumnExpression(ITableMap table, string column) : IUntypedExpression
+internal sealed class MappedTableColumnExpression(TableMapBase table, string column) : IUntypedExpression
 {
     /// <inheritdoc />
-    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Sql.Append(ctx.Dialect.WrapColumnName(column.Contains('.') ? column : $"{(String.IsNullOrWhiteSpace(table.Alias) ? table.QualifiedName : table.Alias)}.{column}"));
+    void IQueryStub.AppendQueryStub(QueryBuildContext ctx) => ctx.Sql.Append(ctx.Dialect.WrapColumnName(column.Contains('.') ? column : $"{(String.IsNullOrWhiteSpace(table.GetAlias()) ? table.QualifiedName : table.GetAlias())}.{column}"));
 }

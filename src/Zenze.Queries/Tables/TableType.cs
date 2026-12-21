@@ -12,7 +12,7 @@ public enum TableType
     /// </summary>
     Table,
     /// <summary>
-    /// Represents a table mapped via a <see cref="ITableMap"/> instance
+    /// Represents a table mapped via a <see cref="TableMapBase"/> instance
     /// </summary>
     TableMap,
     /// <summary>

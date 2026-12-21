@@ -32,17 +32,17 @@ public sealed class SchemaResolutionTests
         CrudderFactory firstFactory = first.ServiceProvider.GetRequiredService<CrudderFactory>();
         Assert.Same(first.ServiceProvider.GetRequiredService<TableMapFactory>(), firstFactory.TableMapFactory);
         FixtureTableMap firstMap = firstFactory.TableMapFactory.Create<FixtureTableMap>();
-        Assert.Equal("tenant_123", ((ITableMap)firstMap).Schema);
-        Assert.Equal("tenant_123", ((ITableMap)firstFactory.Create<FixtureCrudder>().Table).Schema);
-        Assert.Null(((ITableMap)firstFactory.TableMapFactory.Create<FixtureTableMap>(null, (string?)null)).Schema);
+        Assert.Equal("tenant_123", firstMap.GetSchema());
+        Assert.Equal("tenant_123", firstFactory.Create<FixtureCrudder>().Table.GetSchema());
+        Assert.Null(firstFactory.TableMapFactory.Create<FixtureTableMap>(null, (string?)null).GetSchema());
         using IServiceScope second = provider.CreateScope();
         second.ServiceProvider.GetRequiredService<TenantChoice>().Server = "456";
-        Assert.Equal("tenant_456", ((ITableMap)second.ServiceProvider.GetRequiredService<CrudderFactory>().TableMapFactory.Create<FixtureTableMap>()).Schema);
-        Assert.Equal("tenant_123", ((ITableMap)firstMap).Schema);
+        Assert.Equal("tenant_456", second.ServiceProvider.GetRequiredService<CrudderFactory>().TableMapFactory.Create<FixtureTableMap>().GetSchema());
+        Assert.Equal("tenant_123", firstMap.GetSchema());
         Assert.Throws<ArgumentException>(() => new TableMapFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), "tenant_#", _ => "").Create<FixtureTableMap>());
         FixtureTableMap shared = new("s", "shared");
         Assert.Same(shared, firstFactory.Create<FixtureCrudder, FixtureTableMap>(shared).Table);
-        Assert.Equal("tenant_#", ((ITableMap)new TableMapFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), "tenant_#").Create<FixtureTableMap>()).Schema);
+        Assert.Equal("tenant_#", new TableMapFactory(new QuerySession(new RecordingDbSession(), MySqlDialect.Instance), "tenant_#").Create<FixtureTableMap>().GetSchema());
     }
 
     /// <summary>
@@ -68,8 +68,8 @@ public sealed class SchemaResolutionTests
         Assert.Same(keyedMaps, first.ServiceProvider.GetRequiredKeyedService<CrudderFactory>("other").TableMapFactory);
         Assert.Same(first.ServiceProvider.GetRequiredService<QuerySession>(), maps.Session);
         Assert.Same(first.ServiceProvider.GetRequiredKeyedService<QuerySession>("other"), keyedMaps.Session);
-        Assert.Equal("tenant_123", ((ITableMap)maps.Create<FixtureTableMap>()).Schema);
-        Assert.Equal("shared_123", ((ITableMap)keyedMaps.Create<FixtureTableMap>()).Schema);
+        Assert.Equal("tenant_123", maps.Create<FixtureTableMap>().GetSchema());
+        Assert.Equal("shared_123", keyedMaps.Create<FixtureTableMap>().GetSchema());
         using IServiceScope second = provider.CreateScope();
         Assert.NotSame(maps, second.ServiceProvider.GetRequiredService<TableMapFactory>());
     }

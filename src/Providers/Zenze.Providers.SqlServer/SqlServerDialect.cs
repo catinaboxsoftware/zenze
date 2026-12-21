@@ -215,8 +215,8 @@ public sealed class SqlServerDialect : SqlDialectBase
         }
 
         //su una tabella con trigger raccolgo le chiavi in una tabella temporanea con i tipi delle colonne; la UNION toglie alla copia la proprietà IDENTITY, che rifiuterebbe i valori
-        ITableMap? triggerTable = statement is { ReturningColumns.Count: > 0, Table: { HasTriggers: true, PrimaryKey.Count: > 0 } map } ? map : null;
-        string keys = triggerTable == null ? "" : string.Join(", ", triggerTable.PrimaryKey.Select(column => WrapColumnName(column.Name)));
+        TableMapBase? triggerTable = statement is { ReturningColumns.Count: > 0, Table: { } map } && map.GetHasTriggers() && map.GetPrimaryKey().Count > 0 ? statement.Table : null;
+        string keys = triggerTable == null ? "" : string.Join(", ", triggerTable.GetPrimaryKey().Select(column => WrapColumnName(column.Name)));
         if (triggerTable != null)
         {
             ctx.Sql.Append($"DROP TABLE IF EXISTS {INSERTED_KEYS_TABLE}; SELECT {keys} INTO {INSERTED_KEYS_TABLE} FROM {table} WHERE 1 = 0 UNION ALL SELECT {keys} FROM {table} WHERE 1 = 0; ");
@@ -224,7 +224,7 @@ public sealed class SqlServerDialect : SqlDialectBase
 
         string output = statement.ReturningColumns.Count == 0 ? "" : triggerTable == null
             ? $" OUTPUT {string.Join(", ", statement.ReturningColumns.Select(column => $"inserted.{WrapColumnName(column)}"))}"
-            : $" OUTPUT {string.Join(", ", triggerTable.PrimaryKey.Select(column => $"inserted.{WrapColumnName(column.Name)}"))} INTO {INSERTED_KEYS_TABLE} ({keys})";
+            : $" OUTPUT {string.Join(", ", triggerTable.GetPrimaryKey().Select(column => $"inserted.{WrapColumnName(column.Name)}"))} INTO {INSERTED_KEYS_TABLE} ({keys})";
         string columns = string.Join(", ", statement.Columns.Select(WrapColumnName));
         if (statement.Conflict == null)
         {
@@ -256,13 +256,13 @@ public sealed class SqlServerDialect : SqlDialectBase
         if (triggerTable != null)
         {
             ctx.Sql.Append($"; SELECT {string.Join(", ", statement.ReturningColumns.Select(column => $"[t].{WrapColumnName(column)}"))} FROM {table} AS [t] INNER JOIN {INSERTED_KEYS_TABLE} AS [k] ON ")
-                .Append(string.Join(" AND ", triggerTable.PrimaryKey.Select(column => $"[k].{WrapColumnName(column.Name)} = [t].{WrapColumnName(column.Name)}"))).Append($"; DROP TABLE {INSERTED_KEYS_TABLE}");
+                .Append(string.Join(" AND ", triggerTable.GetPrimaryKey().Select(column => $"[k].{WrapColumnName(column.Name)} = [t].{WrapColumnName(column.Name)}"))).Append($"; DROP TABLE {INSERTED_KEYS_TABLE}");
         }
 
         //un comando con parametri riporta da sé l'impostazione com'era; senza parametri lo faccio io, dopo aver letto il conteggio delle righe che il SET azzererebbe
         if (isIdentityInsert && ctx.Parameters.Count == 0)
         {
-            if (statement is { ReturningColumns.Count: 0, Table.HasTriggers: true })
+            if (statement.ReturningColumns.Count == 0 && statement.Table is { } changed && changed.GetHasTriggers())
             {
                 ctx.Sql.Append(OwnRowCountSql);
             }
@@ -286,6 +286,13 @@ public sealed class SqlServerDialect : SqlDialectBase
     /// <inheritdoc />
     /// <remarks>False: SQL Server syntax is <c>UPDATE o SET ... FROM orders AS o</c></remarks>
     public override bool CanAliasUpdateAndDelete => false;
+
+    /// <inheritdoc />
+    /// <remarks>SQL Server sets <c>LOCK_TIMEOUT</c> in milliseconds for the session, where -1 means no limit</remarks>
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCK_TIMEOUT {(milliseconds == TransactionOptions.InfiniteLockWait ? -1 : milliseconds)}";
+
+    /// <inheritdoc />
+    public override string? GetLockWaitTimeoutRestoreSql() => "SET LOCK_TIMEOUT -1";
 
     /// <inheritdoc />
     /// <remarks>SQL Server accepts up to 2,100 parameters in a request, two of which carry the text of the command and the list of its parameters</remarks>

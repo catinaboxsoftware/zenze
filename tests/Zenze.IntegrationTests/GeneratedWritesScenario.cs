@@ -153,6 +153,77 @@ public static class GeneratedWritesScenario
                 Check("y", (await pairs.SelectAllAsync()).Single().Note, "upsert by composite key updates");
             }
 
+            private sealed class CountingHook : ICrudderHook
+            {
+                public int Count { get; private set; }
+
+                public Task OnWrittenAsync(CrudderChange change, QuerySession session, System.Threading.CancellationToken cancellationToken)
+                {
+                    Count++;
+                    return Task.CompletedTask;
+                }
+            }
+
+            private sealed class BatchCounter(IDbSession session) : DbSessionDecoratorBase(session)
+            {
+                public int Commands { get; private set; }
+
+                public override Task<Zenze.Ado.DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, System.Threading.CancellationToken cancellationToken = default)
+                {
+                    Commands += commands.Count;
+                    return base.GetBatchReaderAsync(commands, options, cancellationToken);
+                }
+            }
+
+            public static async Task MultiRowAsync(QuerySession session, ICrudderHook hook)
+            {
+                //scrivo e cancello molte righe con meno giri, e il risultato è quello di una riga per volta
+                WrPairsCrudder pairs = new CrudderFactory(session).Create<WrPairsCrudder>();
+                List<WrPairs> many = [.. Enumerable.Range(0, 40).Select(i => new WrPairs { LeftId = 100 + i / 4, RightId = i % 4, Note = "n" + i })];
+                Check(40, await pairs.InsertManyAsync(many), "multi-row insert");
+                Check(40, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 100), "rows of the multi-row insert");
+                await CheckThrowsAsync<Exception>(() => pairs.InsertManyAsync([new WrPairs { LeftId = 200, RightId = 1, Note = "a" }, new WrPairs { LeftId = 100, RightId = 0, Note = "again" }]), "multi-row insert of a row that exists");
+                Check(0, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 200), "insert undone");
+
+                //con gli hook la cancellazione li fa girare solo per le righe che c'erano
+                CountingHook counting = new();
+                WrPairsCrudder hooked = new CrudderFactory(session, hooks: [counting]).Create<WrPairsCrudder>();
+                Check(20, await hooked.DeleteManyAsync(many.Take(20)), "multi-row delete with hooks");
+                Check(20, counting.Count, "hooks of the batch");
+                Check(5, await hooked.DeleteManyAsync(many.Take(25)), "multi-row delete with missing rows");
+                Check(25, counting.Count, "hooks of the rows that existed");
+
+                //senza hook, con una riga ripetuta, che si cancella una volta sola
+                Check(15, await pairs.DeleteManyAsync(many.Skip(25).Concat(many.Skip(30))), "delete with repeated rows");
+                Check(0, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 100), "rows left");
+
+                //i DELETE vanno in batch dove il driver li esegue, uno per riga
+                BatchCounter counter = new(session);
+                WrPairsCrudder batched = new CrudderFactory(new QuerySession(counter, session.Dialect)).Create<WrPairsCrudder>();
+                //rileggo le stesse chiavi in entità nuove, perché quelle inserite non hanno più colonne modificate
+                await pairs.InsertManyAsync(many.Select(pair => new WrPairs { LeftId = pair.LeftId, RightId = pair.RightId, Note = pair.Note }));
+                Check(40, await batched.DeleteManyAsync(many), "delete in a batch");
+                Check(!session.CanBatch ? 0 : session.Dialect.GetAffectedRowsSql() == null ? 40 : 80, counter.Commands, "statements sent in a batch");
+
+                //una riga figlia prima del padre si cancella come con un comando alla volta, anche con la cascata sulla stessa tabella
+                WrTreeCrudder tree = new CrudderFactory(session).Create<WrTreeCrudder>();
+                WrTree root = new() { Id = 1 };
+                WrTree child = new() { Id = 2, ParentId = 1 };
+                await tree.InsertAsync(root);
+                await tree.InsertAsync(child);
+                Check(2, await tree.DeleteManyAsync([child, root]), "delete of a child and its parent");
+                WrCascadeCrudder cascade = new CrudderFactory(session).Create<WrCascadeCrudder>();
+                await cascade.InsertAsync(new WrCascade { Id = 1 });
+                await cascade.InsertAsync(new WrCascade { Id = 2, ParentId = 1 });
+                Check(2, await cascade.DeleteManyAsync([new WrCascade { Id = 2 }, new WrCascade { Id = 1 }]), "delete with a cascade on the same table");
+
+                //anche le chiavi di testo vanno nel batch
+                WrTokensCrudder tokens = new CrudderFactory(session).Create<WrTokensCrudder>();
+                List<WrTokens> named = [new WrTokens { Id = "m1", Code = "mc1", Kind = "k", Name = "a" }, new WrTokens { Id = "m2", Code = "mc2", Kind = "k", Name = "b" }, new WrTokens { Id = "m3", Code = "mc3", Kind = "k", Name = "c" }];
+                Check(3, await tokens.InsertManyAsync(named), "insert with text keys");
+                Check(3, await tokens.DeleteManyAsync(named), "delete with text keys");
+            }
+
             public static async Task ConcurrencyAsync(QuerySession session, ICrudderHook hook)
             {
                 WrDocsCrudder docs = new CrudderFactory(session, hooks: [hook]).Create<WrDocsCrudder>();
@@ -378,6 +449,9 @@ public static class GeneratedWritesScenario
         await session.ExecuteAsync("CREATE TABLE wr_tokens (id VARCHAR(20) NOT NULL DEFAULT 'made' PRIMARY KEY, code VARCHAR(20) NULL UNIQUE, kind VARCHAR(20) NOT NULL DEFAULT 'k', name VARCHAR(20) NOT NULL)");
         await session.ExecuteAsync($"CREATE TABLE wr_nulls (id {identity}, a INT NOT NULL DEFAULT 0, b INT NULL, name VARCHAR(20) NOT NULL, UNIQUE (a, b))");
         await session.ExecuteAsync("CREATE TABLE wr_parts (id INT NOT NULL, rev INT NOT NULL DEFAULT 0, note VARCHAR(20) NULL, PRIMARY KEY (id, rev))");
+        await session.ExecuteAsync("CREATE TABLE wr_tree (id INT NOT NULL PRIMARY KEY, parent_id INT NULL, FOREIGN KEY (parent_id) REFERENCES wr_tree (id))");
+        //sql server non permette una cascata sulla stessa tabella
+        await session.ExecuteAsync("CREATE TABLE wr_cascade (id INT NOT NULL PRIMARY KEY, parent_id INT NULL, FOREIGN KEY (parent_id) REFERENCES wr_cascade (id)" + (provider == "sqlserver" ? ")" : " ON DELETE CASCADE)"));
         string directory = Directory.CreateTempSubdirectory("zenze-writes-").FullName;
         ScaffoldArguments Parse(params string[] options) => ScaffoldArguments.Parse(["scaffold", "--provider", provider, "--output", directory, "--namespace", "Writes.Data", .. options], connectionString);
         try
@@ -411,7 +485,7 @@ public static class GeneratedWritesScenario
             }
             Type runner = generated.GetType("WritesRunner") ?? throw new InvalidOperationException("The runner was not compiled");
             RecordingHook hook = new();
-            foreach (string method in new[] { "UpsertAsync", "ConcurrencyAsync", "StreamAsync" })
+            foreach (string method in new[] { "UpsertAsync", "MultiRowAsync", "ConcurrencyAsync", "StreamAsync" })
             {
                 MethodInfo run = runner.GetMethod(method) ?? throw new InvalidOperationException($"The runner has no {method}");
                 await (Task)(run.Invoke(null, [session, hook]) ?? throw new InvalidOperationException("The runner returned nothing"));

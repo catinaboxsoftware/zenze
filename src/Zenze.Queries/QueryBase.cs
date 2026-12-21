@@ -53,10 +53,10 @@ public abstract class QueryBase<TQuery> : IQuery, IChangeQuery
     /// <summary>
     /// Gets the mapped table the query changes, or null for a query that only reads or a table given by name
     /// </summary>
-    internal virtual ITableMap? ChangedTable => null;
+    internal virtual TableMapBase? ChangedTable => null;
 
     /// <inheritdoc />
-    ITableMap? IChangeQuery.ChangedTable => ChangedTable;
+    TableMapBase? IChangeQuery.ChangedTable => ChangedTable;
 
     /// <inheritdoc />
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)

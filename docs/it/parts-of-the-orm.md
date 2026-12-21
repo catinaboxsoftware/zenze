@@ -47,7 +47,7 @@ Le mappe delle colonne contengono anche il comportamento del database usato da `
 
 | Flag | Significato |
 |---|---|
-| `IsPrimaryKey` | La colonna appartiene alla primary key; `ITableMap.PrimaryKey` conserva l’ordine dichiarato delle componenti. |
+| `IsPrimaryKey` | La colonna appartiene alla primary key; `TableMapBase.GetPrimaryKey()` conserva l’ordine dichiarato delle componenti. |
 | `IsGenerated` | La colonna è calcolata dal database e viene omessa da INSERT e UPDATE. |
 | `IsAutoIncrement` | Il database assegna un numero incrementale quando la colonna è omessa nell’insert. |
 | `IsSetOnInsert` | Il database può fornire un valore all’insert: default, NULL implicito, auto-increment o valore calcolato. |
@@ -93,7 +93,7 @@ I metodi `List` accettano anche `where`, `orderBy` e `limit`: `where` e `orderBy
 | `SelectQueryAsync(query)` | esegue la tua `SelectQuery` e ne legge le righe come entity, trovando le colonne per nome |
 | `CountAsync()`, `CountWhereAsync(condition)`, `CountDistinctAsync()`, `CountDistinctWhereAsync(condition)` | `COUNT(*)`, `COUNT(DISTINCT chiave)` |
 | `InsertAsync(entity)` | `INSERT` delle colonne impostate, poi rilegge la chiave, i default e le colonne generate (con `RETURNING` dove c'è, altrimenti con `LAST_INSERT_ID()` e una select per chiave, in una transazione) |
-| `InsertManyAsync(entities)` | `InsertAsync` per ogni entity, inviati in batch da 500 entity, un round trip ciascuno, quando il driver supporta i batch (altrimenti uno alla volta) |
+| `InsertManyAsync(entities)` | `InsertAsync` per ogni entity, inviati in batch da 500 entity, un round trip ciascuno, quando il driver supporta i batch (altrimenti uno alla volta); quando si scrivono tutte le colonne della tabella, e quindi non si rilegge niente, le righe vanno in `INSERT` a più righe dentro il batch |
 | `BulkInsertAsync(entities)` | `INSERT` su più righe, il più veloce, senza rilettura e senza hook |
 | `BulkInsertUnnestAsync(entities)` (`Zenze.Orm.PostgreSql`) | un solo `INSERT ... SELECT unnest(...)` con un array per colonna, senza il limite di 65.535 parametri; niente colonne array, senza rilettura e senza hook |
 | `BulkCopyAsync(entities)` (`Zenze.Orm.PostgreSql.Npgsql`) | `COPY` binario di PostgreSQL, più veloce di `BulkInsertAsync` per migliaia di righe; non salta le righe rifiutate, senza rilettura e senza hook |
@@ -102,7 +102,7 @@ I metodi `List` accettano anche `where`, `orderBy` e `limit`: `where` e `orderBy
 | `InsertIgnoreAsync`, `InsertManyIgnoreAsync`, `BulkInsertIgnoreAsync` | lo stesso, saltando le righe che il database rifiuta, come lo fa il database (vedi sotto); una riga saltata non viene riletta, tiene le sue modifiche (tranne con `BulkInsertIgnoreAsync`) e non esegue hook |
 | `UpdateIgnoreAsync`, `UpdateManyIgnoreAsync`, `DeleteIgnoreAsync`, `DeleteManyIgnoreAsync`, `DeleteWhereIgnoreAsync`, `DeleteAllIgnoreAsync` (`Zenze.Orm.MySql`; `Zenze.Orm.Sqlite` ha quelli di update) | lo stesso, saltando le righe che il database rifiuta con `UPDATE IGNORE` e `DELETE IGNORE` (MySQL, MariaDB) o `UPDATE OR IGNORE` (SQLite); dove il database non ha quell'istruzione (PostgreSQL, SQL Server, e `DELETE` su SQLite) lo rifiuta con `NotSupportedException` quando la query viene costruita |
 | `RefreshAsync(entity)` | rilegge la riga |
-| `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` per chiave (una istruzione per entity, in una transazione per più entity), o per condizioni (mai con condizioni vuote) |
+| `DeleteAsync(entity)`, `DeleteManyAsync(entities)`, `DeleteWhereAsync(where)` | `DELETE` per chiave (una istruzione per entity, in una transazione per più entity, inviate in batch da 500 quando il driver supporta i batch e la tabella non ha una colonna di concorrenza né trigger), o per condizioni (mai con condizioni vuote) |
 | `DeleteAllAsync()` | `DELETE` di tutte le righe, senza condizioni: il modo esplicito di svuotare la tabella (è una `DELETE`, non una `TRUNCATE`: fa scattare i trigger e non azzera gli auto-increment) |
 
 Le varianti `Ignore` usano la forma nativa di ogni database, con il suo significato:
