@@ -15,22 +15,27 @@ internal class Predicate : IPredicate
     /// Gets or sets the type of the predicate, which determines how the predicate is structured and evaluated
     /// </summary>
     public PredicateType PredicateType { get; set; }
+
     /// <summary>
     /// Gets or sets the raw predicate expression, if this predicate is defined as a raw string rather than structured components
     /// </summary>
     public string? Raw { get; set; }
+
     /// <summary>
     /// Gets or sets the left-hand side operand of the predicate
     /// </summary>
     public PredicateOperand? LeftOperand { get; set; }
+
     /// <summary>
     /// Gets or sets the operator of the predicate, such as =, &lt;, &gt;, IN, etc.
     /// </summary>
     public Operator? Operator { get; set; }
+
     /// <summary>
     /// Gets or sets the value of the right-hand side of the predicate
     /// </summary>
     public PredicateOperand? RightOperand { get; set; }
+
     /// <summary>
     /// Gets or sets the escape character of a LIKE pattern, written as <c>ESCAPE '\'</c>, or null for none: the wildcards after it in the pattern are matched as text
     /// </summary>
@@ -60,7 +65,7 @@ internal class Predicate : IPredicate
 
             //scrivo un parametro per ogni valore, e così com'è un valore che è un'espressione (ad esempio il cast di una colonna tipizzata)
             LeftOperand?.AppendTo(ctx);
-            ctx.Sql.Append(' ').Append(OperatorToString(Operator.Value)).Append(" (");
+            ctx.Sql.Append(' ').Append(ConvertOperatorToString(Operator.Value)).Append(" (");
             for (int i = 0; i < values.Count; i++)
             {
                 if (i > 0) ctx.Sql.Append(", ");
@@ -78,7 +83,7 @@ internal class Predicate : IPredicate
 
             if (Operator != null)
             {
-                ctx.Sql.Append(' ').Append(OperatorToString(Operator.Value));
+                ctx.Sql.Append(' ').Append(ConvertOperatorToString(Operator.Value));
                 if (!isUnary) ctx.Sql.Append(' ');
             }
 
@@ -93,7 +98,7 @@ internal class Predicate : IPredicate
     /// <param name="op">The operator enum value</param>
     /// <returns>The string representation of the operator</returns>
     /// <exception cref="InvalidOperationException">Thrown when an unsupported operator is encountered</exception>
-    private static string OperatorToString(Operator op)
+    private static string ConvertOperatorToString(Operator op)
     {
         return op switch
         {

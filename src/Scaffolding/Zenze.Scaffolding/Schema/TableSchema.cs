@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// A table or a view of the database
+/// Represents a table or a view of the database
 /// </summary>
 /// <param name="Name">The table name</param>
 /// <param name="Comment">The table comment, or null if empty</param>

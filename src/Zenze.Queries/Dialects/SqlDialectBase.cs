@@ -58,15 +58,10 @@ public abstract class SqlDialectBase
     /// <returns>The wrapped column name</returns>
     public string WrapColumnName(string tableName, string columnName)
     {
-        if (_wrappedColumns.TryGetValue((tableName, columnName), out string? wrapped))
-        {
-            return wrapped;
-        }
+        //tengo in cache il nome fino a un massimo, per non crescere senza limite
+        if (_wrappedColumns.TryGetValue((tableName, columnName), out string? wrapped)) return wrapped;
         wrapped = WrapColumnName($"{tableName}.{columnName}");
-        if (Volatile.Read(ref _wrappedColumnsCount) < MAX_WRAPPED_NAMES && _wrappedColumns.TryAdd((tableName, columnName), wrapped))
-        {
-            Interlocked.Increment(ref _wrappedColumnsCount);
-        }
+        if (Volatile.Read(ref _wrappedColumnsCount) < MAX_WRAPPED_NAMES && _wrappedColumns.TryAdd((tableName, columnName), wrapped)) Interlocked.Increment(ref _wrappedColumnsCount);
         return wrapped;
     }
 
@@ -279,7 +274,6 @@ public abstract class SqlDialectBase
     /// <param name="modifier">The modifier</param>
     /// <returns>True if the modifier was written; false for a database without it for that statement, which refuses it, except for the <see cref="IgnoreModifier"/> of an INSERT, which skips the rows that conflict on a unique key with <c>ON CONFLICT DO NOTHING</c></returns>
     public virtual bool AppendModifier(QueryBuildContext ctx, QueryKind kind, IQueryModifier modifier) => false;
-
 
     /// <summary>
     /// Gets the text added to a statement on a table with triggers to read how many rows the statement itself wrote (e.g. <c>; SELECT @@ROWCOUNT</c> in SQL Server),
@@ -607,15 +601,10 @@ public abstract class SqlDialectBase
     /// <returns>The wrapped name</returns>
     protected string WrapQualifiedName(string name)
     {
-        if (_wrappedNames.TryGetValue(name, out string? wrapped))
-        {
-            return wrapped;
-        }
+        //tengo in cache il nome fino a un massimo, per non crescere senza limite
+        if (_wrappedNames.TryGetValue(name, out string? wrapped)) return wrapped;
         wrapped = string.Join('.', name.Split('.').Select(part => part == "*" ? part : QuoteIdentifier(part)));
-        if (Volatile.Read(ref _wrappedNamesCount) < MAX_WRAPPED_NAMES && _wrappedNames.TryAdd(name, wrapped))
-        {
-            Interlocked.Increment(ref _wrappedNamesCount);
-        }
+        if (Volatile.Read(ref _wrappedNamesCount) < MAX_WRAPPED_NAMES && _wrappedNames.TryAdd(name, wrapped)) Interlocked.Increment(ref _wrappedNamesCount);
         return wrapped;
     }
 }

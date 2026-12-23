@@ -8,7 +8,7 @@ using Zenze.Queries;
 namespace Zenze.Migrations.MySql;
 
 /// <summary>
-/// The history and the lock of the migrations on MySQL (and on MariaDB, through its own package): a named lock of the server (<c>GET_LOCK</c>), the database of the schema chosen with <c>USE</c>.
+/// Represents the history and the lock of the migrations on MySQL (and on MariaDB, through its own package): a named lock of the server (<c>GET_LOCK</c>), the database of the schema chosen with <c>USE</c>.
 /// MySQL commits the DDL statements by itself, so a script with DDL that fails halfway stays applied halfway: keep one change of the schema for each script.
 /// </summary>
 /// <param name="session">The session on the database</param>

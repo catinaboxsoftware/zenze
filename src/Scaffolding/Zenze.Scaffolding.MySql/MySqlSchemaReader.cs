@@ -22,7 +22,7 @@ namespace Zenze.Scaffolding.MySql;
 public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
-    /// The columns holding GUIDs, as <c>[schema.]table.column</c>
+    /// Holds the columns holding GUIDs, as <c>[schema.]table.column</c>
     /// </summary>
     private readonly HashSet<string> _guidColumns = new(guidColumns ?? [], StringComparer.Ordinal);
 
@@ -36,14 +36,7 @@ public sealed class MySqlSchemaReader(IEnumerable<string>? guidColumns = null, G
         Dictionary<string, object?> parameters = new() { ["@schema"] = database };
 
         //limito le colonne convertite ai modelli richiesti, senza leggere i tipi delle altre tabelle
-        List<string> tableParameters = [];
-        for (int index = 0; index < (tableNames?.Count ?? 0); index++)
-        {
-            string parameter = "@table" + index;
-            parameters[parameter] = tableNames?[index];
-            tableParameters.Add(parameter);
-        }
-        string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND TABLE_NAME IN ({string.Join(", ", tableParameters)})";
+        string tableFilterQuery = SchemaComposer.GetTableFilter("TABLE_NAME", tableNames, parameters);
 
         string viewFilterQuery = SchemaComposer.GetViewFilter("t.TABLE_TYPE = 'BASE TABLE'", "t.TABLE_NAME", viewNames, parameters);
 

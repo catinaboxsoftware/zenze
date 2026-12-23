@@ -12,18 +12,22 @@ internal class PredicateOperand : IQueryStub
     /// Gets or sets the raw SQL of the operand, for <see cref="PredicateOperandType.Raw"/> operands
     /// </summary>
     public string? Raw { get; set; }
+
     /// <summary>
     /// Gets or sets the column name, optionally qualified, for <see cref="PredicateOperandType.Column"/> operands
     /// </summary>
     public string? ColumnName { get; set; }
+
     /// <summary>
     /// Gets or sets the value, for <see cref="PredicateOperandType.Value"/> operands: written as a parameter, a query as a subquery, a predicate collection in parentheses
     /// </summary>
     public object? Value { get; set; }
+
     /// <summary>
     /// Gets or sets the SQL expression, for <see cref="PredicateOperandType.Expression"/> operands
     /// </summary>
     public ISqlExpression? Expression { get; set; }
+
     /// <summary>
     /// Gets or sets the type of the operand, which determines how the operand is structured and evaluated
     /// </summary>

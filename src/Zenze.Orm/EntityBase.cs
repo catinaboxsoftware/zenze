@@ -5,7 +5,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Base class of the entities, generated or written by hand: it implements entity copying, hydration and entity-owned bitmap change tracking.
+/// Provides the base class of the entities, generated or written by hand: it implements entity copying, hydration and entity-owned bitmap change tracking.
 /// It is a class and not an interface, so that a member added later reaches every entity without changing it; the new members are protected or explicit, never public, since an entity has a public property for each column
 /// </summary>
 /// <typeparam name="TSelf">The concrete entity type with a public parameterless constructor</typeparam>
@@ -81,10 +81,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     public void Hydrate(TSelf entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (!ReferenceEquals(entity, this))
-        {
-            entity.CopyTo((TSelf)this, includePrimaryKey: true);
-        }
+        if (!ReferenceEquals(entity, this)) entity.CopyTo((TSelf)this, includePrimaryKey: true);
         ClearChangedColumns();
     }
 
@@ -94,10 +91,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     public void ClearChangedColumns()
     {
         _changedColumns = 0;
-        if (_additionalChangedColumns != null)
-        {
-            Array.Clear(_additionalChangedColumns);
-        }
+        if (_additionalChangedColumns != null) Array.Clear(_additionalChangedColumns);
         _originalValues = null;
         _isStored = true;
     }
@@ -155,10 +149,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     public void MarkAllColumnsChanged()
     {
         _changedColumns = ulong.MaxValue;
-        if (_columnOrdinals.Count > 64)
-        {
-            Array.Fill(GetAdditionalChangedColumns(), ulong.MaxValue);
-        }
+        if (_columnOrdinals.Count > 64) Array.Fill(GetAdditionalChangedColumns(), ulong.MaxValue);
     }
 
     /// <summary>
@@ -172,6 +163,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     {
         ArgumentOutOfRangeException.ThrowIfNegative(column);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(column, _columnOrdinals.Count);
+        //se l'entity è già salvata tengo il valore originale della prima modifica
         if (_isStored && !IsColumnChanged(column))
         {
             _originalValues ??= new object?[_columnOrdinals.Count];
@@ -188,23 +180,12 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     /// <param name="isChanged">Whether its bit should be set</param>
     private void SetColumnChange(int column, bool isChanged)
     {
+        //segno le prime 64 colonne in un campo e le altre in un array, che creo solo quando serve
         ulong mask = 1UL << (column % 64);
-        if (column < 64)
-        {
-            _changedColumns = isChanged ? _changedColumns | mask : _changedColumns & ~mask;
-        }
-        else if (isChanged)
-        {
-            GetAdditionalChangedColumns()[column / 64 - 1] |= mask;
-        }
-        else if (_additionalChangedColumns != null)
-        {
-            _additionalChangedColumns[column / 64 - 1] &= ~mask;
-        }
-        if (!isChanged && _originalValues != null)
-        {
-            _originalValues[column] = null;
-        }
+        if (column < 64) _changedColumns = isChanged ? _changedColumns | mask : _changedColumns & ~mask;
+        else if (isChanged) GetAdditionalChangedColumns()[column / 64 - 1] |= mask;
+        else if (_additionalChangedColumns != null) _additionalChangedColumns[column / 64 - 1] &= ~mask;
+        if (!isChanged && _originalValues != null) _originalValues[column] = null;
     }
 
     /// <summary>
@@ -229,10 +210,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     private int GetColumnOrdinal(ColumnMap column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        if (column.OwningTable.GetName() != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal))
-        {
-            throw new ArgumentException("The mapped column does not belong to this entity", nameof(column));
-        }
+        if (column.OwningTable.GetName() != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal)) throw new ArgumentException("The mapped column does not belong to this entity", nameof(column));
         return ordinal;
     }
 }

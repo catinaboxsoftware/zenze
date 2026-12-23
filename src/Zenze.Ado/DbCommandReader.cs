@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace Zenze.Ado;
 
 /// <summary>
-/// A data reader together with the command that produced it: disposing it closes the reader and then the command, so neither is left open
+/// Represents a data reader together with the command that produced it: disposing it closes the reader and then the command, so neither is left open
 /// </summary>
 /// <param name="command">The command</param>
 /// <param name="reader">The reader of the command</param>

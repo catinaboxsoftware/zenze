@@ -28,10 +28,7 @@ public class IndexHint : ITableHint
     /// <remarks>MySQL syntax: <c>USE|FORCE|IGNORE INDEX [FOR JOIN|ORDER BY|GROUP BY] (...)</c></remarks>
     public void Append(QueryBuildContext ctx)
     {
-        if (ctx.Dialect is not MySqlDialect)
-        {
-            throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support index hints");
-        }
+        if (ctx.Dialect is not MySqlDialect) throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support index hints");
         foreach (IndexHintClause clause in Clauses)
         {
             ctx.Sql.Append(clause.Type switch
@@ -58,26 +55,26 @@ public class IndexHint : ITableHint
     /// </summary>
     /// <param name="indexNames">The names of the indexes, at least one</param>
     /// <exception cref="ArgumentException">Thrown when no index name is given or a name is empty</exception>
-    public static UseIndexHint Use(params string[] indexNames) => new([Clause(IndexHintType.Use, indexNames)]);
+    public static UseIndexHint Use(params string[] indexNames) => new([CreateClause(IndexHintType.Use, indexNames)]);
 
     /// <summary>
     /// Forces the use of the indexes (MySQL: <c>FORCE INDEX (...)</c>); IGNORE clauses can be added with <c>.Ignore(...)</c>
     /// </summary>
     /// <param name="indexNames">The names of the indexes, at least one</param>
     /// <exception cref="ArgumentException">Thrown when no index name is given or a name is empty</exception>
-    public static ForceIndexHint Force(params string[] indexNames) => new([Clause(IndexHintType.Force, indexNames)]);
+    public static ForceIndexHint Force(params string[] indexNames) => new([CreateClause(IndexHintType.Force, indexNames)]);
 
     /// <summary>
     /// Excludes the indexes (MySQL: <c>IGNORE INDEX (...)</c>)
     /// </summary>
     /// <param name="indexNames">The names of the indexes, at least one</param>
     /// <exception cref="ArgumentException">Thrown when no index name is given or a name is empty</exception>
-    public static IgnoreIndexHint Ignore(params string[] indexNames) => new([Clause(IndexHintType.Ignore, indexNames)]);
+    public static IgnoreIndexHint Ignore(params string[] indexNames) => new([CreateClause(IndexHintType.Ignore, indexNames)]);
 
     /// <summary>
     /// Creates a clause, checking the index names
     /// </summary>
-    private protected static IndexHintClause Clause(IndexHintType type, string[] indexNames)
+    private protected static IndexHintClause CreateClause(IndexHintType type, string[] indexNames)
     {
         if (indexNames is null || indexNames.Length == 0 || indexNames.Any(String.IsNullOrWhiteSpace)) throw new ArgumentException("At least one index name is required, and index names cannot be empty", nameof(indexNames));
         return new(type, [.. indexNames]);

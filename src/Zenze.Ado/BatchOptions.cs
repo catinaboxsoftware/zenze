@@ -1,7 +1,7 @@
 namespace Zenze.Ado;
 
 /// <summary>
-/// The options of a batch: the parameters stay on each command, here go the choices of the whole batch.
+/// Represents the options of a batch: the parameters stay on each command, here go the choices of the whole batch.
 /// The options are properties and not constructor parameters, so that a new one can be added without changing the calls already written.
 /// </summary>
 public sealed record BatchOptions

@@ -11,7 +11,7 @@ namespace Zenze.Tests;
 public sealed class GeneratedFileWriterTests
 {
     /// <summary>
-    /// Without generated files the writer deletes nothing, while the comparison reports the files that are there.
+    /// Checks that without generated files the writer deletes nothing, while the comparison reports the files that are there.
     /// </summary>
     [Fact]
     public async Task AnEmptyGenerationDeletesNothingButDoesNotMatch()

@@ -6,7 +6,7 @@ using System.Linq;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// The parts shared by the schema readers of the databases: the GUID columns check, the texts that may be empty and the composition of the tables from the rows read
+/// Provides the parts shared by the schema readers of the databases: the GUID columns check, the texts that may be empty and the composition of the tables from the rows read
 /// </summary>
 public static class SchemaComposer
 {
@@ -23,18 +23,9 @@ public static class SchemaComposer
         foreach (string guid in guidColumns)
         {
             string[] parts = guid.Split('.');
-            if (parts.Length is not (2 or 3) || parts.Any(string.IsNullOrWhiteSpace))
-            {
-                throw new ArgumentException($"The GUID column {guid} must be written as [schema.]table.column", nameof(guidColumns));
-            }
-            if (parts.Length == 2)
-            {
-                selected.Add(guid);
-            }
-            else if (string.Equals(parts[0], database, StringComparison.Ordinal))
-            {
-                selected.Add(parts[1] + "." + parts[2]);
-            }
+            if (parts.Length is not (2 or 3) || parts.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException($"The GUID column {guid} must be written as [schema.]table.column", nameof(guidColumns));
+            if (parts.Length == 2) selected.Add(guid);
+            else if (string.Equals(parts[0], database, StringComparison.Ordinal)) selected.Add(parts[1] + "." + parts[2]);
         }
         return selected;
     }
@@ -61,9 +52,29 @@ public static class SchemaComposer
     public static string? GetText(DbDataReader reader, int ordinal) => reader.IsDBNull(ordinal) || reader.GetString(ordinal).Length == 0 ? null : reader.GetString(ordinal);
 
     /// <summary>
-    /// The name that asks for every view
+    /// Holds the name that asks for every view
     /// </summary>
     public const string ALL_VIEWS = "*";
+
+    /// <summary>
+    /// Creates the condition that limits a reading to the tables requested, adding their parameters
+    /// </summary>
+    /// <param name="column">The column with the table name</param>
+    /// <param name="tableNames">The tables requested, or null for every table</param>
+    /// <param name="parameters">The parameters of the query, which get the names</param>
+    /// <returns>The condition, starting with AND, or an empty text for every table</returns>
+    public static string GetTableFilter(string column, IReadOnlyList<string>? tableNames, Dictionary<string, object?> parameters)
+    {
+        if (tableNames == null) return "";
+        List<string> tableParameters = [];
+        for (int index = 0; index < tableNames.Count; index++)
+        {
+            string parameter = "@table" + index;
+            parameters[parameter] = tableNames[index];
+            tableParameters.Add(parameter);
+        }
+        return tableParameters.Count == 0 ? " AND 1 = 0" : $" AND {column} IN ({string.Join(", ", tableParameters)})";
+    }
 
     /// <summary>
     /// Writes the condition that keeps the tables and the views asked for, adding the names as parameters
@@ -75,14 +86,8 @@ public static class SchemaComposer
     /// <returns>The condition, starting with AND</returns>
     public static string GetViewFilter(string isTable, string name, IReadOnlyList<string>? viewNames, IDictionary<string, object?> parameters)
     {
-        if (viewNames == null || viewNames.Count == 0)
-        {
-            return $" AND {isTable}";
-        }
-        if (viewNames.Contains(ALL_VIEWS))
-        {
-            return "";
-        }
+        if (viewNames == null || viewNames.Count == 0) return $" AND {isTable}";
+        if (viewNames.Contains(ALL_VIEWS)) return "";
         for (int i = 0; i < viewNames.Count; i++)
         {
             parameters["@view" + i] = viewNames[i];
@@ -101,11 +106,7 @@ public static class SchemaComposer
         HashSet<string> views = [.. viewNames];
         return schema with
         {
-            Tables = [.. schema.Tables.Select(table => !views.Contains(table.Name) ? table : table with
-            {
-                IsView = true,
-                Columns = [.. table.Columns.Select(column => column with { IsAutoIncrement = false, IsGenerated = false, IsUpdatedOnUpdate = false, IsSetOnInsert = true, IsConcurrencyToken = false })]
-            })]
+            Tables = [.. schema.Tables.Select(table => !views.Contains(table.Name) ? table : table with { IsView = true, Columns = [.. table.Columns.Select(column => column with { IsAutoIncrement = false, IsGenerated = false, IsUpdatedOnUpdate = false, IsSetOnInsert = true, IsConcurrencyToken = false })] })]
         };
     }
 

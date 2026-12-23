@@ -14,7 +14,7 @@ namespace Zenze.IntegrationTests;
 public static class GeneratedReadsScenario
 {
     /// <summary>
-    /// The program compiled with the generated code: it throws at the first result different from the expected one
+    /// Holds the program compiled with the generated code: it throws at the first result different from the expected one
     /// </summary>
     private const string RUNNER = """
         using System;
@@ -62,7 +62,7 @@ public static class GeneratedReadsScenario
                 Check("7,,", string.Join(",", (await people.SelectAllAsync(limit: 3)).Select(row => row.Score)), "value type read");
 
                 //una modifica dentro l'oggetto non si vede finché non lo si assegna di nuovo
-                read.Address!.City = "Cesena";
+                (read.Address ?? throw new InvalidOperationException("no address")).City = "Cesena";
                 Check(0, await people.UpdateAsync(read), "change inside the object");
                 read.Address = read.Address;
                 Check(1, await people.UpdateAsync(read), "object assigned again");

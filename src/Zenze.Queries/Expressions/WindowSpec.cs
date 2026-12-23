@@ -12,7 +12,7 @@ namespace Zenze.Queries.Expressions;
 public class WindowSpec
 {
     /// <summary>
-    /// The empty window: <c>OVER ()</c>, the whole result
+    /// Gets the empty window: <c>OVER ()</c>, the whole result
     /// </summary>
     public static WindowSpec Empty { get; } = new([], [], null);
 
@@ -30,10 +30,12 @@ public class WindowSpec
     /// Gets the expressions dividing the rows into partitions
     /// </summary>
     public IReadOnlyList<ISqlExpression> PartitionByItems { get; }
+
     /// <summary>
     /// Gets the order of the rows within each partition
     /// </summary>
     public IReadOnlyList<(ISqlExpression Expression, SortDirection Direction)> OrderByItems { get; }
+
     /// <summary>
     /// Gets the frame clause (e.g. <c>ROWS BETWEEN 6 PRECEDING AND CURRENT ROW</c>), or null for the default frame
     /// </summary>
@@ -76,7 +78,7 @@ public class WindowSpec
     /// <param name="start">The first row of the frame</param>
     /// <param name="end">The last row of the frame</param>
     /// <returns>A new window</returns>
-    public WindowSpec Rows(WindowFrameBound start, WindowFrameBound end) => WithFrame("ROWS", start, end);
+    public WindowSpec Rows(WindowFrameBound start, WindowFrameBound end) => CreateWithFrame("ROWS", start, end);
 
     /// <summary>
     /// Sets a frame by distance from the value of the current row, according to ORDER BY: <c>RANGE BETWEEN start AND end</c>.
@@ -85,12 +87,12 @@ public class WindowSpec
     /// <param name="start">The first bound of the frame</param>
     /// <param name="end">The last bound of the frame</param>
     /// <returns>A new window</returns>
-    public WindowSpec Range(WindowFrameBound start, WindowFrameBound end) => WithFrame("RANGE", start, end);
+    public WindowSpec Range(WindowFrameBound start, WindowFrameBound end) => CreateWithFrame("RANGE", start, end);
 
     /// <summary>
     /// Creates a copy of the window with the given frame
     /// </summary>
-    private WindowSpec WithFrame(string unit, WindowFrameBound start, WindowFrameBound end) => new(PartitionByItems, OrderByItems, $"{unit} BETWEEN {start} AND {end}");
+    private WindowSpec CreateWithFrame(string unit, WindowFrameBound start, WindowFrameBound end) => new(PartitionByItems, OrderByItems, $"{unit} BETWEEN {start} AND {end}");
 
     /// <summary>
     /// Writes the window in parentheses: <c>(PARTITION BY ... ORDER BY ... ROWS ...)</c>

@@ -16,12 +16,12 @@ namespace Zenze.Scaffolding.Generation;
 public static class GeneratedFileWriter
 {
     /// <summary>
-    /// The folders that contain only generated files (<c>.g.cs</c>) in the ORM mode, relative to the output directory
+    /// Holds the folders that contain only generated files (<c>.g.cs</c>) in the ORM mode, relative to the output directory
     /// </summary>
     private static readonly string[] ORM_FOLDERS = ["Entities/Generated", "Enums", "TableMaps", "Crudders/Generated", "Readers/Generated"];
 
     /// <summary>
-    /// The folders that contain only generated files in the query mode: the folders of the entities and the crudders are left as they are
+    /// Holds the folders that contain only generated files in the query mode: the folders of the entities and the crudders are left as they are
     /// </summary>
     private static readonly string[] QUERY_FOLDERS = ["Enums", "TableMaps"];
 
@@ -69,10 +69,7 @@ public static class GeneratedFileWriter
         foreach (GeneratedFile file in files.Where(file => !file.IsUserFile))
         {
             string path = Path.Combine(directory, file.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(path) || (await File.ReadAllTextAsync(path, cancellationToken)).ReplaceLineEndings("\n") != file.Content.ReplaceLineEndings("\n"))
-            {
-                outdated.Add(file.RelativePath);
-            }
+            if (!File.Exists(path) || (await File.ReadAllTextAsync(path, cancellationToken)).ReplaceLineEndings("\n") != file.Content.ReplaceLineEndings("\n")) outdated.Add(file.RelativePath);
         }
         return (outdated, GetObsoleteFiles(directory, files, mode));
     }

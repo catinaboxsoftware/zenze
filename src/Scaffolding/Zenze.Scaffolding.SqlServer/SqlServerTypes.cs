@@ -20,10 +20,7 @@ public static class SqlServerTypes
     /// <exception cref="NotSupportedException">Thrown when the type has no .NET mapping, or a GUID is asked on a type other than <c>uniqueidentifier</c></exception>
     public static Type GetClrType(string typeName, string fullType, bool isGuid)
     {
-        if (isGuid && typeName != "uniqueidentifier")
-        {
-            throw new NotSupportedException($"A GUID column must be uniqueidentifier, not {fullType}: Microsoft.Data.SqlClient cannot read nor compare other types as Guid");
-        }
+        if (isGuid && typeName != "uniqueidentifier") throw new NotSupportedException($"A GUID column must be uniqueidentifier, not {fullType}: Microsoft.Data.SqlClient cannot read nor compare other types as Guid");
         return typeName switch
         {
             "bit" => typeof(bool),

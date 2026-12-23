@@ -26,7 +26,7 @@ public sealed class SelectQueryMySqlTests(MySqlFixture db)
     private static int[] GetInts(List<object?[]> rows, int column = 0) => [.. rows.Select(row => Convert.ToInt32(row[column]))];
 
     /// <summary>
-    /// LIKE with ESCAPE matches a wildcard of the searched text as text, also with the backslash, which MySQL writes doubled in the literal.
+    /// Checks that LIKE with ESCAPE matches a wildcard of the searched text as text, also with the backslash, which MySQL writes doubled in the literal.
     /// </summary>
     [Fact]
     public async Task LikeEscapesTheWildcards()
@@ -277,7 +277,7 @@ public sealed class SelectQueryMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// Checks that hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
     public async Task HostileTextIsDataAndNotSql()
@@ -288,7 +288,7 @@ public sealed class SelectQueryMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A select query given through Subquery runs as a value on a real server: as the argument of a function, with the parameters numbered with the ones around it.
+    /// Checks that a select query given through Subquery runs as a value on a real server: as the argument of a function, with the parameters numbered with the ones around it.
     /// </summary>
     [Fact]
     public async Task SubqueryRunsAsAValue()

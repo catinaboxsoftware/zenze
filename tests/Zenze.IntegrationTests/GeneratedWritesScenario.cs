@@ -15,13 +15,14 @@ namespace Zenze.IntegrationTests;
 public static class GeneratedWritesScenario
 {
     /// <summary>
-    /// The program compiled with the generated code: it throws at the first result different from the expected one
+    /// Holds the program compiled with the generated code: it throws at the first result different from the expected one
     /// </summary>
     private const string RUNNER = """
         using System;
         using System.Collections.Generic;
         using System.Diagnostics;
         using System.Linq;
+        using System.Threading;
         using System.Threading.Tasks;
         using Writes.Data.Crudders;
         using Writes.Data.Entities;
@@ -52,7 +53,7 @@ public static class GeneratedWritesScenario
 
             private sealed class AfterCommitHook : ICrudderHook
             {
-                public Task OnWrittenAsync(CrudderChange change, QuerySession session, System.Threading.CancellationToken cancellationToken) => session.AfterCommitAsync(_ => throw new FormatException(), cancellationToken);
+                public Task OnWrittenAsync(CrudderChange change, QuerySession session, CancellationToken cancellationToken) => session.AfterCommitAsync(_ => throw new FormatException(), cancellationToken);
             }
 
             public static async Task UpsertAsync(QuerySession session, ICrudderHook hook)
@@ -157,9 +158,12 @@ public static class GeneratedWritesScenario
             {
                 public int Count { get; private set; }
 
-                public Task OnWrittenAsync(CrudderChange change, QuerySession session, System.Threading.CancellationToken cancellationToken)
+                public List<object?> OldValues { get; } = [];
+
+                public Task OnWrittenAsync(CrudderChange change, QuerySession session, CancellationToken cancellationToken)
                 {
                     Count++;
+                    OldValues.AddRange(change.Changes.Select(column => column.OldValue));
                     return Task.CompletedTask;
                 }
             }
@@ -168,7 +172,7 @@ public static class GeneratedWritesScenario
             {
                 public int Commands { get; private set; }
 
-                public override Task<Zenze.Ado.DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, System.Threading.CancellationToken cancellationToken = default)
+                public override Task<DbBatchReader> GetBatchReaderAsync(IReadOnlyList<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands, BatchOptions? options = null, CancellationToken cancellationToken = default)
                 {
                     Commands += commands.Count;
                     return base.GetBatchReaderAsync(commands, options, cancellationToken);
@@ -184,6 +188,56 @@ public static class GeneratedWritesScenario
                 Check(40, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 100), "rows of the multi-row insert");
                 await CheckThrowsAsync<Exception>(() => pairs.InsertManyAsync([new WrPairs { LeftId = 200, RightId = 1, Note = "a" }, new WrPairs { LeftId = 100, RightId = 0, Note = "again" }]), "multi-row insert of a row that exists");
                 Check(0, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 200), "insert undone");
+
+                //le modifiche vanno in batch, con gli hook solo per le righe aggiornate, e un'entità ripetuta si scrive una volta
+                CountingHook updating = new();
+                BatchCounter updates = new(session);
+                WrPairsCrudder updated = new CrudderFactory(new QuerySession(updates, session.Dialect), hooks: [updating]).Create<WrPairsCrudder>();
+                List<WrPairs> read = [.. (await pairs.SelectAllAsync()).Where(pair => pair.LeftId >= 100)];
+                string oldNotes = string.Join(",", read.Skip(1).Select(pair => pair.Note));
+                foreach (WrPairs pair in read.Skip(1))
+                {
+                    pair.Note = "u" + pair.Note;
+                }
+                WrPairs missing = new() { LeftId = 300, RightId = 0, Note = "x" };
+                Check(39, await updated.UpdateManyAsync([.. read, read[1], missing]), "update in a batch");
+                Check(39, updating.Count, "hooks of the updated rows");
+                Check(oldNotes, string.Join(",", updating.OldValues), "old values in the order of the entities");
+                Check((false, true), (read[1].IsColumnChanged(pairs.Table.Note), missing.IsColumnChanged(pairs.Table.Note)), "entities after the update");
+                Check(39, (await pairs.SelectAllAsync()).Count(pair => pair.LeftId >= 100 && pair.Note?.StartsWith('u') == true), "rows of the update");
+                Check(!session.CanBatch ? 0 : session.Dialect.GetAffectedRowsSql() == null ? 40 : 80, updates.Commands, "updates sent in a batch");
+
+                //dove il database cambia delle colonne la riga si rilegge nello stesso batch, anche oltre il blocco di 500
+                WrItemsCrudder items = new CrudderFactory(session).Create<WrItemsCrudder>();
+                List<WrItems> stored = [.. Enumerable.Range(0, 600).Select(i => new WrItems { Code = "u" + i, Qty = i })];
+                await items.InsertManyAsync(stored);
+                await items.DeleteWhereAsync(items.Table.Code.EqualTo("u1"));
+                foreach (WrItems item in stored)
+                {
+                    item.Qty += 1000;
+                }
+                Check(599, await items.UpdateManyAsync(stored), "update with the reading of the rows");
+                Check(true, stored.Where((_, i) => i != 1).All(item => Convert.ToInt32(item.Doubled) == item.Qty * 2 && !item.IsColumnChanged(items.Table.Qty)), "rows read back");
+                Check((2, true), (Convert.ToInt32(stored[1].Doubled), stored[1].IsColumnChanged(items.Table.Qty)), "row not found left as it was");
+
+                //un errore a metà del batch annulla tutto e le entità tornano come prima
+                stored[0].Qty = 1;
+                stored[2].Code = stored[3].Code;
+                stored[4].Qty = 1;
+                await CheckThrowsAsync<Exception>(() => items.UpdateManyAsync(stored), "update with a duplicate key");
+                Check((1000, true, true), ((await items.SelectWhereAsync(items.Table.Code.EqualTo("u0"))).Single().Qty, stored[0].IsColumnChanged(items.Table.Qty), stored[4].IsColumnChanged(items.Table.Qty)), "update undone");
+                await items.DeleteManyAsync(stored);
+
+                //lo stesso senza rilettura, con una chiave esterna che non c'è
+                WrTreeCrudder branches = new CrudderFactory(session).Create<WrTreeCrudder>();
+                List<WrTree> leaves = [new WrTree { Id = 11 }, new WrTree { Id = 12 }, new WrTree { Id = 13 }];
+                await branches.InsertManyAsync(leaves);
+                leaves[0].ParentId = 13;
+                leaves[1].ParentId = 999;
+                leaves[2].ParentId = 11;
+                await CheckThrowsAsync<Exception>(() => branches.UpdateManyAsync(leaves), "update with a missing parent");
+                Check(0, (await branches.SelectAllAsync()).Count(row => row.ParentId != null), "updates undone");
+                await branches.DeleteManyAsync(leaves);
 
                 //con gli hook la cancellazione li fa girare solo per le righe che c'erano
                 CountingHook counting = new();
@@ -359,7 +413,7 @@ public static class GeneratedWritesScenario
         """;
 
     /// <summary>
-    /// The program for the table whose version the database changes by itself, compiled with the other where there is one
+    /// Holds the program for the table whose version the database changes by itself, compiled with the other where there is one
     /// </summary>
     private const string AUTOMATIC_RUNNER = """
         using System;
@@ -435,14 +489,8 @@ public static class GeneratedWritesScenario
     /// <returns>The task</returns>
     public static async Task RunAsync(QuerySession session, string provider, string connectionString, string identity, string doubled, string? stamp = null, string? triggerSql = null)
     {
-        if (stamp != null)
-        {
-            await session.ExecuteAsync($"CREATE TABLE wr_auto (id INT NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL, touched INT NULL, stamp {stamp})");
-        }
-        if (triggerSql != null)
-        {
-            await session.ExecuteAsync(triggerSql);
-        }
+        if (stamp != null) await session.ExecuteAsync($"CREATE TABLE wr_auto (id INT NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL, touched INT NULL, stamp {stamp})");
+        if (triggerSql != null) await session.ExecuteAsync(triggerSql);
         await session.ExecuteAsync($"CREATE TABLE wr_items (id {identity}, code VARCHAR(20) NOT NULL UNIQUE, qty INT NOT NULL, note VARCHAR(50) NULL, born DATE NULL, doubled {doubled})");
         await session.ExecuteAsync("CREATE TABLE wr_docs (id INT NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL, version INT NOT NULL DEFAULT 1)");
         await session.ExecuteAsync("CREATE TABLE wr_pairs (left_id INT NOT NULL, right_id INT NOT NULL, note VARCHAR(50) NULL, PRIMARY KEY (left_id, right_id))");

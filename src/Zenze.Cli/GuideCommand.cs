@@ -10,7 +10,7 @@ namespace Zenze.Cli;
 public static class GuideCommand
 {
     /// <summary>
-    /// The usage of the command
+    /// Holds the usage of the command
     /// </summary>
     public const string USAGE = """
         Usage: zenze guide

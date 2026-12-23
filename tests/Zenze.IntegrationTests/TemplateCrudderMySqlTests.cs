@@ -45,7 +45,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A crudder that prepares sends its commands prepared, its batches included (the update with the reading back of the row), and with the choice back to the session it prepares nothing
+    /// Checks that a crudder that prepares sends its commands prepared, its batches included (the update with the reading back of the row), and with the choice back to the session it prepares nothing
     /// </summary>
     [Fact]
     public async Task PreparedCrudderPreparesItsCommandsAndBatches()
@@ -72,7 +72,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE and UPDATE IGNORE.
+    /// Checks that the Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE and UPDATE IGNORE.
     /// </summary>
     [Fact]
     public async Task IgnoreVariantsSkipTheDuplicates()
@@ -87,7 +87,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// DELETE IGNORE skips the row a foreign key protects, and does not count it among the rows deleted.
+    /// Checks that DELETE IGNORE skips the row a foreign key protects, and does not count it among the rows deleted.
     /// </summary>
     [Fact]
     public async Task DeleteIgnoreSkipsTheProtectedRows()
@@ -98,7 +98,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Insert writes the columns set and reads back the generated key, the defaults and the generated column; update writes the changed columns and reads back the generated column,
+    /// Checks that insert writes the columns set and reads back the generated key, the defaults and the generated column; update writes the changed columns and reads back the generated column,
     /// and without changes does nothing; refresh reads the row again; a copy is inserted with every column marked; the entity is read by primary key and deleted;
     /// an update that finds no row keeps the changes, so the entity can be inserted, with the auto-increment key chosen by hand.
     /// </summary>
@@ -150,7 +150,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// More entities are inserted, paged in key order, filtered, counted, updated and deleted by conditions; deleting without conditions is refused.
+    /// Checks that more entities are inserted, paged in key order, filtered, counted, updated and deleted by conditions; deleting without conditions is refused.
     /// </summary>
     [Fact]
     public async Task WorksOnMoreEntities()
@@ -196,7 +196,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Rows are read by column name: a column added before the others does not shift the values, and a query may return the columns in any order.
+    /// Checks that rows are read by column name: a column added before the others does not shift the values, and a query may return the columns in any order.
     /// </summary>
     [Fact]
     public async Task ReadsColumnsByName()
@@ -253,7 +253,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The hooks see every write with the entity, its key and the columns with their old and new values, in the transaction of the write:
+    /// Checks that the hooks see every write with the entity, its key and the columns with their old and new values, in the transaction of the write:
     /// a failing hook rolls the write back. InsertManyAsync sends the inserts in a batch and reads back the key, the defaults and the generated column of every entity.
     /// </summary>
     [Fact]
@@ -291,7 +291,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A crudder on a table of another schema (on MySQL, another database) of the same connection inserts and reads back the key and the generated column there,
+    /// Checks that a crudder on a table of another schema (on MySQL, another database) of the same connection inserts and reads back the key and the generated column there,
     /// updates and refreshes there, and joins the same table of the default schema in one query; a crudder created on an existing map uses it.
     /// </summary>
     [Fact]
@@ -329,7 +329,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Insert sends the INSERT and the select of the row in one batch, without a transaction, and still reads back the generated key and the generated column.
+    /// Checks that insert sends the INSERT and the select of the row in one batch, without a transaction, and still reads back the generated key and the generated column.
     /// </summary>
     [Fact]
     public async Task InsertReadsTheRowBackInOneRoundTrip()
@@ -349,7 +349,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Update, which sends the UPDATE and the select of the row in one batch, reads back the generated column and leaves the entity alone when no row is found.
+    /// Checks that update, which sends the UPDATE and the select of the row in one batch, reads back the generated column and leaves the entity alone when no row is found.
     /// </summary>
     [Fact]
     public async Task UpdateReadsTheGeneratedColumnAndSkipsMissingRows()
@@ -374,7 +374,7 @@ public sealed class TemplateCrudderMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// With a hook, the batched insert and update read the row back and run the hook for each write, and a failing hook rolls both writes back.
+    /// Checks that with a hook, the batched insert and update read the row back and run the hook for each write, and a failing hook rolls both writes back.
     /// </summary>
     [Fact]
     public async Task BatchedWritesWithAHookAreRolledBackWhenTheHookFails()

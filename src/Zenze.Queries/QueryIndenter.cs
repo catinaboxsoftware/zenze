@@ -11,12 +11,12 @@ namespace Zenze.Queries;
 internal static class QueryIndenter
 {
     /// <summary>
-    /// The indentation of each level of subquery
+    /// Holds the indentation of each level of subquery
     /// </summary>
     private const string INDENT = "    ";
 
     /// <summary>
-    /// The keywords that start a line; a keyword is matched only as a whole word, so the order does not matter
+    /// Holds the keywords that start a line; a keyword is matched only as a whole word, so the order does not matter
     /// </summary>
     private static readonly string[] _clauseKeywords =
     [

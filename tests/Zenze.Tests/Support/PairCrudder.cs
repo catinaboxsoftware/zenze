@@ -8,7 +8,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// Crudder of the test table with a composite primary key, whose rows are read as pairs
+/// Represents the crudder of the test table with a composite primary key, whose rows are read as pairs
 /// </summary>
 public sealed class PairCrudder : CrudderBase<PairCrudder, PairTableMap, PairEntity>, ICrudder<PairCrudder, PairTableMap>
 {
@@ -42,5 +42,4 @@ public sealed class PairCrudder : CrudderBase<PairCrudder, PairTableMap, PairEnt
         "second" => entity.Second,
         _ => throw new ArgumentException("The mapped column does not belong to this entity", nameof(column))
     };
-
 }

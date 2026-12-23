@@ -6,11 +6,12 @@ namespace Zenze.Queries;
 public enum LockMode
 {
     /// <summary>
-    /// Exclusive lock on the selected rows (FOR UPDATE)
+    /// Represents an exclusive lock on the selected rows (FOR UPDATE)
     /// </summary>
     Update,
+
     /// <summary>
-    /// Shared lock on the selected rows (FOR SHARE / LOCK IN SHARE MODE)
+    /// Represents a shared lock on the selected rows (FOR SHARE / LOCK IN SHARE MODE)
     /// </summary>
     Share
 }

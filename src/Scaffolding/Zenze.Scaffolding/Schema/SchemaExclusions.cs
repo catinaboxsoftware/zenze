@@ -6,7 +6,7 @@ using Zenze.Scaffolding.Generation;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// The tables and the columns left out of the generated code. Their types are not mapped, so a type without a .NET one in them does not stop the reading of the schema
+/// Represents the tables and the columns left out of the generated code. Their types are not mapped, so a type without a .NET one in them does not stop the reading of the schema
 /// </summary>
 /// <param name="Tables">The tables, by name</param>
 /// <param name="Columns">The columns, as <c>[schema.]table.column</c></param>
@@ -26,10 +26,7 @@ public sealed record SchemaExclusions(IReadOnlyList<string> Tables, IReadOnlyLis
     /// <exception cref="NotSupportedException">Thrown when the type has no .NET mapping, with the options that leave out the column or the table</exception>
     public static Type GetClrType(SchemaExclusions? exclusions, string schema, string table, string column, bool isGuid, Func<Type> getType)
     {
-        if (exclusions != null && (exclusions.Tables.Contains(table) || exclusions.FindColumns(schema, table, column).Any()))
-        {
-            return typeof(object);
-        }
+        if (exclusions != null && (exclusions.Tables.Contains(table) || exclusions.GetEntries(schema, table, column).Any())) return typeof(object);
         try
         {
             return getType();
@@ -55,7 +52,7 @@ public sealed record SchemaExclusions(IReadOnlyList<string> Tables, IReadOnlyLis
         List<ColumnSchema> kept = [];
         foreach (ColumnSchema column in table.Columns)
         {
-            string[] entries = [.. FindColumns(schema, table.Name, column.Name)];
+            string[] entries = [.. GetEntries(schema, table.Name, column.Name)];
             if (entries.Length == 0)
             {
                 kept.Add(column);
@@ -63,18 +60,9 @@ public sealed record SchemaExclusions(IReadOnlyList<string> Tables, IReadOnlyLis
             }
             removed.UnionWith(entries);
             string excluded = entries[0];
-            if (table.PrimaryKey.Contains(column.Name))
-            {
-                throw new InvalidOperationException($"The column {excluded} cannot be left out: it belongs to the primary key{(IsExternal ? "" : ". Leave out the table instead")}");
-            }
-            if (table.ForeignKeys.Any(key => key.Columns.Contains(column.Name)))
-            {
-                throw new InvalidOperationException($"The column {excluded} cannot be left out: it belongs to a foreign key");
-            }
-            if (mode == ScaffoldMode.Orm && !column.IsSetOnInsert && !table.IsView)
-            {
-                throw new InvalidOperationException($"The column {excluded} cannot be left out: it does not accept NULL and has no default, so the generated code could not insert a row. Give it a default,{(IsExternal ? "" : " leave out the table,")} or generate only the maps with --mode query");
-            }
+            if (table.PrimaryKey.Contains(column.Name)) throw new InvalidOperationException($"The column {excluded} cannot be left out: it belongs to the primary key{(IsExternal ? "" : ". Leave out the table instead")}");
+            if (table.ForeignKeys.Any(key => key.Columns.Contains(column.Name))) throw new InvalidOperationException($"The column {excluded} cannot be left out: it belongs to a foreign key");
+            if (mode == ScaffoldMode.Orm && !column.IsSetOnInsert && !table.IsView) throw new InvalidOperationException($"The column {excluded} cannot be left out: it does not accept NULL and has no default, so the generated code could not insert a row. Give it a default,{(IsExternal ? "" : " leave out the table,")} or generate only the maps with --mode query");
         }
         return table with { Columns = kept };
     }
@@ -86,7 +74,5 @@ public sealed record SchemaExclusions(IReadOnlyList<string> Tables, IReadOnlyLis
     /// <param name="table">The table</param>
     /// <param name="column">The column</param>
     /// <returns>The entries, none when the column is not left out</returns>
-    private IEnumerable<string> FindColumns(string schema, string table, string column) => Columns.Where(excluded =>
-        string.Equals(excluded, $"{table}.{column}", StringComparison.OrdinalIgnoreCase)
-        || (excluded.StartsWith(schema + ".", StringComparison.Ordinal) && string.Equals(excluded[(schema.Length + 1)..], $"{table}.{column}", StringComparison.OrdinalIgnoreCase)));
+    private IEnumerable<string> GetEntries(string schema, string table, string column) => Columns.Where(excluded => string.Equals(excluded, $"{table}.{column}", StringComparison.OrdinalIgnoreCase) || (excluded.StartsWith(schema + ".", StringComparison.Ordinal) && string.Equals(excluded[(schema.Length + 1)..], $"{table}.{column}", StringComparison.OrdinalIgnoreCase)));
 }

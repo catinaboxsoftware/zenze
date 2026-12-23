@@ -80,10 +80,7 @@ public static class SqlServerHostApplicationBuilderExtensions
     private static string GetConnectionString(IHostApplicationBuilder builder, string connectionName)
     {
         string? connectionString = builder.Configuration.GetConnectionString(connectionName);
-        if (String.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException($"The connection string {connectionName} is missing from the ConnectionStrings section of the configuration");
-        }
+        if (String.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException($"The connection string {connectionName} is missing from the ConnectionStrings section of the configuration");
         return connectionString;
     }
 

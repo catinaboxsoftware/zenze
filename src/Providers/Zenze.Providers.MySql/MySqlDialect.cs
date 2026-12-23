@@ -12,7 +12,7 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// MySQL dialect: identifiers in backticks, backslash escaping in string literals. For MariaDB use <c>MariaDbDialect</c> (Zenze.Providers.MariaDb), which differs in the upsert and has RETURNING.
+/// Implements the MySQL dialect: identifiers in backticks, backslash escaping in string literals. For MariaDB use <c>MariaDbDialect</c> (Zenze.Providers.MariaDb), which differs in the upsert and has RETURNING.
 /// </summary>
 public class MySqlDialect : SqlDialectBase
 {
@@ -45,7 +45,7 @@ public class MySqlDialect : SqlDialectBase
     }
 
     /// <summary>
-    /// The codes of the warnings with which MySQL skips a row of an UPDATE IGNORE: duplicate key (1022, 1062, 1586), foreign key (1451, 1452), CHECK constraint (3819)
+    /// Holds the codes of the warnings with which MySQL skips a row of an UPDATE IGNORE: duplicate key (1022, 1062, 1586), foreign key (1451, 1452), CHECK constraint (3819)
     /// </summary>
     private static readonly HashSet<int> _skippedRowWarnings = [1022, 1062, 1586, 1451, 1452, 3819];
 
@@ -93,7 +93,7 @@ public class MySqlDialect : SqlDialectBase
     public override void AppendGroupingSets(QueryBuildContext ctx, IReadOnlyList<IReadOnlyList<GroupByColumn>> sets) => throw new NotSupportedException("MySQL does not support GROUPING SETS: use WITH ROLLUP, or a UNION ALL of GROUP BY queries");
 
     /// <summary>
-    /// Alias of the inserted row, used to read the new values in ON DUPLICATE KEY UPDATE
+    /// Holds the alias of the inserted row, used to read the new values in ON DUPLICATE KEY UPDATE
     /// </summary>
     private const string NEW_ROW_ALIAS = "new";
 
@@ -183,7 +183,7 @@ public class MySqlDialect : SqlDialectBase
         };
 
     /// <summary>
-    /// Maximum value accepted by LIMIT, used to express "no limit" when only an offset is set (MySQL does not allow OFFSET without LIMIT)
+    /// Holds the maximum value accepted by LIMIT, used to express "no limit" when only an offset is set (MySQL does not allow OFFSET without LIMIT)
     /// </summary>
     private const string NO_LIMIT = "18446744073709551615";
 

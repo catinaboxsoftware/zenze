@@ -8,47 +8,47 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// An INSERT query, independent of the database: the SQL dialect is chosen only when the query is built
+/// Represents an INSERT query, independent of the database: the SQL dialect is chosen only when the query is built
 /// </summary>
 public sealed class InsertQuery : QueryBase<InsertQuery>
 {
     /// <summary>
-    /// Name of the table the rows are inserted into, when given by name
+    /// Holds the name of the table the rows are inserted into, when given by name
     /// </summary>
     private string? _tableName;
 
     /// <summary>
-    /// Mapped table the rows are inserted into, when given by map: its qualified name is read when the query is built
+    /// Holds the mapped table the rows are inserted into, when given by map: its qualified name is read when the query is built
     /// </summary>
     private TableMapBase? _table;
 
     /// <summary>
-    /// The sources of the rows, in order, read when the query is built: a row written with <c>Values</c> or the items of <c>Rows</c>
+    /// Holds the sources of the rows, in order, read when the query is built: a row written with <c>Values</c> or the items of <c>Rows</c>
     /// </summary>
     private readonly List<Func<IEnumerable<List<(ColumnReference Column, ISqlExpression Value)>>>> _rowSources = [];
 
     /// <summary>
-    /// The row <c>Values</c> adds to, or null when the next <c>Values</c> starts a new one (at the start and after <c>Rows</c>)
+    /// Holds the row <c>Values</c> adds to, or null when the next <c>Values</c> starts a new one (at the start and after <c>Rows</c>)
     /// </summary>
     private List<(ColumnReference Column, ISqlExpression Value)>? _currentRow;
 
     /// <summary>
-    /// Query returning the rows, for INSERT ... SELECT, or null for a list of values
+    /// Holds the query returning the rows, for INSERT ... SELECT, or null for a list of values
     /// </summary>
     private IQuery? _source;
 
     /// <summary>
-    /// Columns filled by the query of INSERT ... SELECT, in the order of its columns
+    /// Holds the columns filled by the query of INSERT ... SELECT, in the order of its columns
     /// </summary>
     private readonly List<ColumnReference> _sourceColumns = [];
 
     /// <summary>
-    /// Columns of the inserted rows the query returns (RETURNING), empty for none
+    /// Holds the columns of the inserted rows the query returns (RETURNING), empty for none
     /// </summary>
     private readonly List<ColumnReference> _returningColumns = [];
 
     /// <summary>
-    /// Handling of unique key conflicts, or null to raise an error
+    /// Holds the handling of unique key conflicts, or null to raise an error
     /// </summary>
     private InsertConflict? _conflict;
 
@@ -204,10 +204,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
     /// <exception cref="ArgumentException">Thrown when no column to update is given or a column is null</exception>
     public InsertQuery OnConflictUpdate(ColumnMap[] keyColumns, params ColumnMap[] updateColumns)
     {
-        if (updateColumns.Length == 0 || updateColumns.Any(column => column is null))
-        {
-            throw new ArgumentException("At least one column to update is required, and none can be null", nameof(updateColumns));
-        }
+        if (updateColumns.Length == 0 || updateColumns.Any(column => column is null)) throw new ArgumentException("At least one column to update is required, and none can be null", nameof(updateColumns));
         _conflict = new InsertConflict(GetKeyNames(keyColumns), [.. updateColumns.Select(column => column.Name)]);
         return Self;
     }
@@ -307,10 +304,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         //lascio scrivere l'intero INSERT al dialetto che ne ha una forma propria
         AppendHeader(ctx);
         List<string> returningColumns = [.. _returningColumns.Select(column => column.GetName())];
-        if (ctx.Dialect.AppendInsert(ctx, new InsertStatement(tableName, _table, columns, rows, _source, _conflict, returningColumns, Modifiers, Hints)))
-        {
-            return;
-        }
+        if (ctx.Dialect.AppendInsert(ctx, new InsertStatement(tableName, _table, columns, rows, _source, _conflict, returningColumns, Modifiers, Hints))) return;
 
         //scrivo la destinazione e le colonne
         ctx.Sql.Append("INSERT ");
@@ -372,7 +366,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
             _currentRow = row;
             _rowSources.Add(() => [row]);
         }
-        _currentRow.AddRange(values.Select(value => (value.Column, SqlExpression.Arg(value.Value))));
+        _currentRow.AddRange(values.Select(value => (value.Column, SqlExpression.ConvertToArgument(value.Value))));
         return Self;
     }
 
@@ -389,7 +383,7 @@ public sealed class InsertQuery : QueryBase<InsertQuery>
         ArgumentNullException.ThrowIfNull(values);
         if (_currentRow?.Count == 0) _rowSources.RemoveAt(_rowSources.Count - 1);
         _currentRow = null;
-        _rowSources.Add(() => items.Select(item => values(item).Select(value => (value.Column, SqlExpression.Arg(value.Value))).ToList()));
+        _rowSources.Add(() => items.Select(item => values(item).Select(value => (value.Column, SqlExpression.ConvertToArgument(value.Value))).ToList()));
         return Self;
     }
 

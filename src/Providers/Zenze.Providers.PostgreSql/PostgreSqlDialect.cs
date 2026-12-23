@@ -7,7 +7,7 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Providers.PostgreSql;
 
 /// <summary>
-/// PostgreSQL dialect: identifiers in double quotes, standard string literals (standard_conforming_strings on, the default), <c>LIMIT</c> and <c>OFFSET</c> for paging.
+/// Implements the PostgreSQL dialect: identifiers in double quotes, standard string literals (standard_conforming_strings on, the default), <c>LIMIT</c> and <c>OFFSET</c> for paging.
 /// The rest is the standard SQL of the base dialect, which PostgreSQL follows: RETURNING, <c>ON CONFLICT ... DO UPDATE SET c = EXCLUDED.c</c>,
 /// <c>FOR UPDATE</c> / <c>FOR SHARE</c> with NOWAIT and SKIP LOCKED, ROLLUP, CUBE and GROUPING SETS. PostgreSQL has no index and optimizer hints.
 /// Enumerations, json, jsonb and xml: PostgreSQL does not convert a text parameter to them, so the values are cast (<c>CAST(@p0 AS status)</c>),
@@ -33,10 +33,7 @@ public sealed class PostgreSqlDialect : SqlDialectBase
         ctx.Sql.Append("CAST(");
         expression.AppendQueryStub(ctx);
         ctx.Sql.Append(" AS ");
-        if (!string.IsNullOrEmpty(dbTypeOwnerSchema))
-        {
-            ctx.Sql.Append(QuoteIdentifier(dbTypeOwnerSchema)).Append('.');
-        }
+        if (!string.IsNullOrEmpty(dbTypeOwnerSchema)) ctx.Sql.Append(QuoteIdentifier(dbTypeOwnerSchema)).Append('.');
         ctx.Sql.Append(dbTypeName).Append(')');
     }
 

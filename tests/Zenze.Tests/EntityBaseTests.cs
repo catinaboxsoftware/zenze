@@ -141,7 +141,7 @@ public sealed class EntityBaseTests
     {
         DatabaseSchema schema = new("shop", [new TableSchema("wide", null, [.. Enumerable.Range(0, 131).Select(index => new ColumnSchema("c" + index, "int", typeof(int), false, false, index == 130, null, []))], ["c0", "c64", "c128"], [])]);
         var files = new CodeGenerator(new ScaffoldingOptions("WideEntity.Data")).CreateFiles(schema);
-        const string probe = """
+        const string PROBE = """
             using System;
             using WideEntity.Data.Entities;
             using WideEntity.Data.TableMaps;
@@ -218,7 +218,7 @@ public sealed class EntityBaseTests
             }
             """;
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("WideEntityRegression", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(probe)), assemblies.Append(typeof(EntityBase<>).Assembly.Location).Append(typeof(EntityBaseTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("WideEntityRegression", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(PROBE)), assemblies.Append(typeof(EntityBase<>).Assembly.Location).Append(typeof(EntityBaseTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var emitted = compilation.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

@@ -34,14 +34,17 @@ public class GroupConcatExpression : IUntypedExpression
     /// Gets the values to concatenate
     /// </summary>
     public ISqlExpression Argument { get; }
+
     /// <summary>
     /// Gets whether only distinct values are concatenated
     /// </summary>
     public bool Distinct { get; }
+
     /// <summary>
     /// Gets the order of the concatenated values
     /// </summary>
     public IReadOnlyList<(ISqlExpression Expression, SortDirection Direction)> OrderByItems { get; }
+
     /// <summary>
     /// Gets the separator, or null for the default (a comma)
     /// </summary>

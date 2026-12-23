@@ -12,7 +12,7 @@ namespace Zenze.Tests;
 public sealed class MySqlTypesTests
 {
     /// <summary>
-    /// tinyint(1) and bit(1) are booleans, unsigned integers keep their sign, with the manual GUID policy a char(36) or binary(16) column is a GUID only when listed.
+    /// Checks that tinyint(1) and bit(1) are booleans, unsigned integers keep their sign, with the manual GUID policy a char(36) or binary(16) column is a GUID only when listed.
     /// </summary>
     [Fact]
     public void MapsTypesThatDependOnTheFullType()
@@ -29,7 +29,7 @@ public sealed class MySqlTypesTests
     }
 
     /// <summary>
-    /// The GUID policy reads as Guid every column that can hold one (auto), the uuid columns plus the listed ones (manual), or none (never: uuid and char(36) as text, binary(16) as bytes).
+    /// Checks that the GUID policy reads as Guid every column that can hold one (auto), the uuid columns plus the listed ones (manual), or none (never: uuid and char(36) as text, binary(16) as bytes).
     /// </summary>
     [Fact]
     public void FollowsTheGuidPolicy()
@@ -41,7 +41,7 @@ public sealed class MySqlTypesTests
     }
 
     /// <summary>
-    /// ENUM values are read in order, decoding doubled quotes and backslash escapes, keeping commas and parentheses inside values.
+    /// Checks that ENUM values are read in order, decoding doubled quotes and backslash escapes, keeping commas and parentheses inside values.
     /// </summary>
     [Fact]
     public void ReadsEnumValues()
@@ -51,7 +51,7 @@ public sealed class MySqlTypesTests
     }
 
     /// <summary>
-    /// The numeric, time and year types map to their .NET types, signed or unsigned, and the ENUM escapes for return, NUL and Ctrl-Z are decoded.
+    /// Checks that the numeric, time and year types map to their .NET types, signed or unsigned, and the ENUM escapes for return, NUL and Ctrl-Z are decoded.
     /// </summary>
     [Fact]
     public void MapsTheRemainingTypesAndDecodesEveryEscape()

@@ -64,7 +64,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The migrations apply the scripts to MariaDB with the store of MySQL.
+    /// Checks that the migrations apply the scripts to MariaDB with the store of MySQL.
     /// </summary>
     [Fact]
     public async Task MigrationsApplyTheScripts()
@@ -76,7 +76,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE ... RETURNING; an update with the modifier is refused, as MariaDB does not tell the rows UPDATE IGNORE skips.
+    /// Checks that the Ignore variants of the crudder skip the duplicate rows with INSERT IGNORE ... RETURNING; an update with the modifier is refused, as MariaDB does not tell the rows UPDATE IGNORE skips.
     /// </summary>
     [Fact]
     public async Task IgnoreVariantsSkipTheDuplicates()
@@ -105,7 +105,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// DELETE IGNORE skips the row a foreign key protects, and does not count it among the rows deleted.
+    /// Checks that DELETE IGNORE skips the row a foreign key protects, and does not count it among the rows deleted.
     /// </summary>
     [Fact]
     public async Task DeleteIgnoreSkipsTheProtectedRows()
@@ -116,7 +116,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The crudder inserts with RETURNING and reads back the key, the defaults and the generated column, then updates and reads back the generated column; InsertManyAsync batches the inserts with RETURNING.
+    /// Checks that the crudder inserts with RETURNING and reads back the key, the defaults and the generated column, then updates and reads back the generated column; InsertManyAsync batches the inserts with RETURNING.
     /// </summary>
     [Fact]
     public async Task CrudderReadsTheInsertedRowWithReturning()
@@ -150,7 +150,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// On a table of another database of the same connection, the crudder inserts with RETURNING and reads back the key, the default and the generated column there.
+    /// Checks that on a table of another database of the same connection, the crudder inserts with RETURNING and reads back the key, the default and the generated column there.
     /// </summary>
     [Fact]
     public async Task CrudderReturnsFromAnotherSchema()
@@ -171,7 +171,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The upsert updates the existing rows with VALUES(), also from a query, and keeps them when ignoring duplicates.
+    /// Checks that the upsert updates the existing rows with VALUES(), also from a query, and keeps them when ignoring duplicates.
     /// </summary>
     [Fact]
     public async Task UpsertUsesValues()
@@ -191,7 +191,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The schema reader maps inet6 to string and the GUID columns (uuid, char(36), binary(16)) as the GUID policy says.
+    /// Checks that the schema reader maps inet6 to string and the GUID columns (uuid, char(36), binary(16)) as the GUID policy says.
     /// </summary>
     [Fact]
     public async Task SchemaReaderMapsMariaDbTypes()
@@ -211,7 +211,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The code generated for GUIDs stored as text (char(36) read as Guid or as string, uuid) inserts, reads by key and updates the row with the default GUID format of
+    /// Checks that the code generated for GUIDs stored as text (char(36) read as Guid or as string, uuid) inserts, reads by key and updates the row with the default GUID format of
     /// MySqlConnector, with GuidFormat=None and with GuidFormat=Char36; with the auto policy, binary(16) is a Guid too and needs GuidFormat=Binary16.
     /// </summary>
     [Fact]
@@ -287,7 +287,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// Checks that hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
     public async Task HostileTextIsDataAndNotSql()
@@ -298,7 +298,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// Checks that the generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
     /// </summary>
     [Fact]
     public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
@@ -317,7 +317,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// Checks that a transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
     /// </summary>
     [Fact]
     public async Task TransactionsUseTheIsolationLevelAsked()
@@ -328,7 +328,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// A transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
+    /// Checks that a transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
     /// </summary>
     [Fact]
     public async Task TransactionWaitsForALockAsLongAsItAsks()
@@ -338,7 +338,7 @@ public sealed class MariaDbTests(MariaDbFixture db)
     }
 
     /// <summary>
-    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// Checks that the actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]
     public async Task ActionsRunBeforeTheCommit()

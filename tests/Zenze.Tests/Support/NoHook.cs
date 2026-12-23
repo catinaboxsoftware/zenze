@@ -6,7 +6,7 @@ using Zenze.Queries;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// A crudder hook that does nothing, to check how the hooks are registered
+/// Represents a crudder hook that does nothing, to check how the hooks are registered
 /// </summary>
 public sealed class NoHook : ICrudderHook
 {

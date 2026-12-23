@@ -9,7 +9,7 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Providers.Sqlite;
 
 /// <summary>
-/// SQLite dialect: identifiers in double quotes, <c>LIMIT</c> and <c>OFFSET</c> for paging, RETURNING, <c>ON CONFLICT ... DO UPDATE SET c = excluded.c</c>,
+/// Implements the SQLite dialect: identifiers in double quotes, <c>LIMIT</c> and <c>OFFSET</c> for paging, RETURNING, <c>ON CONFLICT ... DO UPDATE SET c = excluded.c</c>,
 /// RIGHT and FULL joins (SQLite 3.39 and later, as bundled by Microsoft.Data.Sqlite), window functions and common table expressions.
 /// SQLite has no row locks (a write transaction locks the whole database), no ROLLUP, CUBE and GROUPING SETS, no INTERSECT ALL and EXCEPT ALL,
 /// no index and optimizer hints: the queries that use them throw <see cref="NotSupportedException"/>.

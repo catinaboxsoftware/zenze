@@ -13,14 +13,17 @@ internal class BetweenPredicate(PredicateOperand operand, PredicateOperand low, 
     /// Gets the operand to test
     /// </summary>
     public PredicateOperand Operand { get; } = operand;
+
     /// <summary>
     /// Gets the lower bound
     /// </summary>
     public PredicateOperand Low { get; } = low;
+
     /// <summary>
     /// Gets the upper bound
     /// </summary>
     public PredicateOperand High { get; } = high;
+
     /// <summary>
     /// Gets whether the predicate is NOT BETWEEN
     /// </summary>

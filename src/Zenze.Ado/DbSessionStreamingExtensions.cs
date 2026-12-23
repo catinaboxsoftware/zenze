@@ -75,10 +75,7 @@ public static class DbSessionStreamingExtensions
 
             //annullo il comando lasciato a metà, perché chiudendolo il driver leggerebbe tutte le righe rimaste; non in una transazione, che PostgreSQL renderebbe inutilizzabile
             bool isCanceled = isRowHeld && !session.InTransaction;
-            if (isCanceled)
-            {
-                result.Command.Cancel();
-            }
+            if (isCanceled) result.Command.Cancel();
             try
             {
                 await result.DisposeAsync();

@@ -5,12 +5,12 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// A minimal <see cref="TableMapBase"/> for tests, with columns accessible by name
+/// Represents a minimal <see cref="TableMapBase"/> for tests, with columns accessible by name
 /// </summary>
 public sealed class TestTableMap : TableMapBase
 {
     /// <summary>
-    /// Columns of the table, by name
+    /// Holds the columns of the table, by name
     /// </summary>
     private readonly Dictionary<string, ColumnMap<object>> _columns = [];
 
@@ -33,6 +33,7 @@ public sealed class TestTableMap : TableMapBase
     /// </summary>
     /// <param name="column">The column name</param>
     public ColumnMap<object> this[string column] => _columns[column];
+
     /// <summary>
     /// Holds the primary key, set by <see cref="SetPrimaryKey"/>
     /// </summary>

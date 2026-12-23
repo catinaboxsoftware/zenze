@@ -6,32 +6,32 @@ namespace Zenze.Ado;
 public enum DatabaseProvider
 {
     /// <summary>
-    /// A dialect of another package, or the standard one
+    /// Represents a dialect of another package, or the standard one
     /// </summary>
     Other,
 
     /// <summary>
-    /// MySQL
+    /// Represents MySQL
     /// </summary>
     MySql,
 
     /// <summary>
-    /// MariaDB
+    /// Represents MariaDB
     /// </summary>
     MariaDb,
 
     /// <summary>
-    /// PostgreSQL
+    /// Represents PostgreSQL
     /// </summary>
     PostgreSql,
 
     /// <summary>
-    /// SQLite
+    /// Represents SQLite
     /// </summary>
     Sqlite,
 
     /// <summary>
-    /// SQL Server
+    /// Represents SQL Server
     /// </summary>
     SqlServer
 }

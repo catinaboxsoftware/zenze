@@ -17,7 +17,7 @@ namespace Zenze.Tests;
 public sealed class QuerySessionDelegationTests
 {
     /// <summary>
-    /// The transaction methods and the data readers given as text go to the wrapped session, which has no connection here.
+    /// Checks that the transaction methods and the data readers given as text go to the wrapped session, which has no connection here.
     /// </summary>
     [Fact]
     public async Task TransactionsAndTextCommandsGoToTheWrappedSession()
@@ -60,7 +60,7 @@ public sealed class QuerySessionDelegationTests
     }
 
     /// <summary>
-    /// A query given to a reader or a data method is built with the dialect of the session, and its text goes to the wrapped session.
+    /// Checks that a query given to a reader or a data method is built with the dialect of the session, and its text goes to the wrapped session.
     /// </summary>
     [Fact]
     public async Task QueriesAreBuiltWithTheDialectOfTheSession()
@@ -77,7 +77,7 @@ public sealed class QuerySessionDelegationTests
     }
 
     /// <summary>
-    /// The options of a transaction go to the wrapped session.
+    /// Checks that the options of a transaction go to the wrapped session.
     /// </summary>
     [Fact]
     public async Task TransactionOptionsGoToTheWrappedSession()

@@ -12,7 +12,7 @@ namespace Zenze.Queries.Predicates;
 public class PredicateCollection : IPredicate
 {
     /// <summary>
-    /// Predicates of the collection, with the logical operator linking each to the previous one
+    /// Holds the predicates of the collection, with the logical operator linking each to the previous one
     /// </summary>
     private readonly List<LinkedPredicate> _linkedPredicates = [];
 
@@ -39,12 +39,14 @@ public class PredicateCollection : IPredicate
         _linkedPredicates.Add(new LinkedPredicate(predicate, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a predicate to the collection with an AND logical operator
     /// </summary>
     /// <param name="predicate">The predicate to add</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddAnd(IPredicate predicate) => Add(predicate, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison predicate to the collection with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -62,10 +64,11 @@ public class PredicateCollection : IPredicate
             PredicateType = PredicateType.Comparison,
             LeftOperand = new PredicateOperand { ColumnName = columnName, OperandType = PredicateOperandType.Column },
             Operator = op,
-            RightOperand = ValueOperand(value)
+            RightOperand = CreateValueOperand(value)
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a comparison predicate to the collection with an AND logical operator
     /// </summary>
@@ -75,6 +78,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<TValue>(string columnName, TValue value, Operator op = Operator.Equals) => AddComparison(columnName, value, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison predicate to the collection with an OR logical operator
     /// </summary>
@@ -84,6 +88,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<TValue>(string columnName, TValue value, Operator op = Operator.Equals) => AddComparison(columnName, value, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a comparison predicate between an SQL expression (e.g. <c>SqlExpression.Count()</c>) and a value, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -95,6 +100,7 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparison<TExpression, TValue>(TExpression expression, TValue value, Operator op = Operator.Equals, LogicalOperator logicalOperator = LogicalOperator.And) where TExpression : IUntypedExpression => AddExpressionComparison(expression, value, op, logicalOperator);
+
     /// <summary>
     /// Adds a comparison predicate between an SQL expression (e.g. <c>SqlExpression.Count()</c>) and a value with an AND logical operator
     /// </summary>
@@ -105,6 +111,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<TExpression, TValue>(TExpression expression, TValue value, Operator op = Operator.Equals) where TExpression : IUntypedExpression => AddComparison(expression, value, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison predicate between an SQL expression (e.g. <c>SqlExpression.Count()</c>) and a value with an OR logical operator
     /// </summary>
@@ -115,6 +122,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<TExpression, TValue>(TExpression expression, TValue value, Operator op = Operator.Equals) where TExpression : IUntypedExpression => AddComparison(expression, value, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a value of its type, written as the database stores it (e.g. an enumeration as its text), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -126,6 +134,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     [OverloadResolutionPriority(1)]
     public PredicateCollection AddComparison<T>(ITypedExpression<T> expression, T value, Operator op = Operator.Equals, LogicalOperator logicalOperator = LogicalOperator.And) => AddExpressionComparison(expression, expression.GetDbValue(value), op, logicalOperator);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a value of its type, written as the database stores it (e.g. an enumeration as its text) with an AND logical operator
     /// </summary>
@@ -136,6 +145,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     [OverloadResolutionPriority(1)]
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T> expression, T value, Operator op = Operator.Equals) => AddComparison(expression, value, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a value of its type, written as the database stores it (e.g. an enumeration as its text) with an OR logical operator
     /// </summary>
@@ -146,6 +156,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     [OverloadResolutionPriority(1)]
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T> expression, T value, Operator op = Operator.Equals) => AddComparison(expression, value, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IN or NOT IN between a typed expression and values of its type, each written as the database stores it, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -161,6 +172,7 @@ public class PredicateCollection : IPredicate
         ArgumentNullException.ThrowIfNull(values);
         return AddExpressionComparison(expression, values.Select(value => expression.GetDbValue(value)), op, logicalOperator);
     }
+
     /// <summary>
     /// Adds an IN or NOT IN between a typed expression and values of its type, each written as the database stores it with an AND logical operator
     /// </summary>
@@ -170,6 +182,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">In or NotIn</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T> expression, IEnumerable<T> values, Operator op) => AddComparison(expression, values, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IN or NOT IN between a typed expression and values of its type, each written as the database stores it with an OR logical operator
     /// </summary>
@@ -179,6 +192,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">In or NotIn</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T> expression, IEnumerable<T> values, Operator op) => AddComparison(expression, values, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a query (e.g. <c>IN (SELECT ...)</c>, or a scalar subquery), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -189,6 +203,7 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparison<T>(ITypedExpression<T> expression, IQuery query, Operator op = Operator.Equals, LogicalOperator logicalOperator = LogicalOperator.And) => AddExpressionComparison(expression, query, op, logicalOperator);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a query (e.g. <c>IN (SELECT ...)</c>, or a scalar subquery) with an AND logical operator
     /// </summary>
@@ -198,6 +213,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T> expression, IQuery query, Operator op = Operator.Equals) => AddComparison(expression, query, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison between a typed expression and a query (e.g. <c>IN (SELECT ...)</c>, or a scalar subquery) with an OR logical operator
     /// </summary>
@@ -207,6 +223,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T> expression, IQuery query, Operator op = Operator.Equals) => AddComparison(expression, query, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a comparison between two typed expressions of the same type (e.g. two columns of the same type), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -217,6 +234,7 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparison<T>(ITypedExpression<T> expression, ITypedExpression<T> other, Operator op = Operator.Equals, LogicalOperator logicalOperator = LogicalOperator.And) => AddExpressionComparison(expression, other, op, logicalOperator);
+
     /// <summary>
     /// Adds a comparison between two typed expressions of the same type (e.g. two columns of the same type) with an AND logical operator
     /// </summary>
@@ -226,6 +244,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T> expression, ITypedExpression<T> other, Operator op = Operator.Equals) => AddComparison(expression, other, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison between two typed expressions of the same type (e.g. two columns of the same type) with an OR logical operator
     /// </summary>
@@ -235,6 +254,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T> expression, ITypedExpression<T> other, Operator op = Operator.Equals) => AddComparison(expression, other, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a comparison between a typed expression and an expression without a type (e.g. <c>SqlExpression.CurrentTimestamp()</c>), written as it is, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -245,6 +265,7 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparison<T>(ITypedExpression<T> expression, IUntypedExpression value, Operator op = Operator.Equals, LogicalOperator logicalOperator = LogicalOperator.And) => AddExpressionComparison(expression, value, op, logicalOperator);
+
     /// <summary>
     /// Adds a comparison between a typed expression and an expression without a type (e.g. <c>SqlExpression.CurrentTimestamp()</c>), written as it is with an AND logical operator
     /// </summary>
@@ -254,6 +275,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T> expression, IUntypedExpression value, Operator op = Operator.Equals) => AddComparison(expression, value, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a comparison between a typed expression and an expression without a type (e.g. <c>SqlExpression.CurrentTimestamp()</c>), written as it is with an OR logical operator
     /// </summary>
@@ -263,6 +285,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T> expression, IUntypedExpression value, Operator op = Operator.Equals) => AddComparison(expression, value, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a LIKE predicate on a typed expression, with an optional escape character, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -272,7 +295,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddLike<T>(ITypedExpression<T> expression, string pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(ExpressionOperand(expression), Operator.Like, pattern, escape, logicalOperator);
+    public PredicateCollection AddLike<T>(ITypedExpression<T> expression, string pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(CreateExpressionOperand(expression), Operator.Like, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a LIKE predicate on a typed expression, with an optional escape character with an AND logical operator
     /// </summary>
@@ -282,6 +306,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeAnd<T>(ITypedExpression<T> expression, string pattern, char? escape = null) => AddLike(expression, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a LIKE predicate on a typed expression, with an optional escape character with an OR logical operator
     /// </summary>
@@ -291,6 +316,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeOr<T>(ITypedExpression<T> expression, string pattern, char? escape = null) => AddLike(expression, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT LIKE predicate on a typed expression, with an optional escape character, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -300,7 +326,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddNotLike<T>(ITypedExpression<T> expression, string pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(ExpressionOperand(expression), Operator.NotLike, pattern, escape, logicalOperator);
+    public PredicateCollection AddNotLike<T>(ITypedExpression<T> expression, string pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(CreateExpressionOperand(expression), Operator.NotLike, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a NOT LIKE predicate on a typed expression, with an optional escape character with an AND logical operator
     /// </summary>
@@ -310,6 +337,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeAnd<T>(ITypedExpression<T> expression, string pattern, char? escape = null) => AddNotLike(expression, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT LIKE predicate on a typed expression, with an optional escape character with an OR logical operator
     /// </summary>
@@ -319,6 +347,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeOr<T>(ITypedExpression<T> expression, string pattern, char? escape = null) => AddNotLike(expression, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) on a typed expression, with bounds of its type, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -328,7 +357,8 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddBetween<T>(ITypedExpression<T> expression, T low, T high, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new BetweenPredicate(ExpressionOperand(expression), ValueOperand(expression.GetDbValue(low)), ValueOperand(expression.GetDbValue(high)), negated: false), logicalOperator);
+    public PredicateCollection AddBetween<T>(ITypedExpression<T> expression, T low, T high, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new BetweenPredicate(CreateExpressionOperand(expression), CreateValueOperand(expression.GetDbValue(low)), CreateValueOperand(expression.GetDbValue(high)), negated: false), logicalOperator);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) on a typed expression, with bounds of its type with an AND logical operator
     /// </summary>
@@ -338,6 +368,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenAnd<T>(ITypedExpression<T> expression, T low, T high) => AddBetween(expression, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) on a typed expression, with bounds of its type with an OR logical operator
     /// </summary>
@@ -347,6 +378,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenOr<T>(ITypedExpression<T> expression, T low, T high) => AddBetween(expression, low, high, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) on a typed expression, with bounds of its type, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -356,7 +388,8 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddNotBetween<T>(ITypedExpression<T> expression, T low, T high, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new BetweenPredicate(ExpressionOperand(expression), ValueOperand(expression.GetDbValue(low)), ValueOperand(expression.GetDbValue(high)), negated: true), logicalOperator);
+    public PredicateCollection AddNotBetween<T>(ITypedExpression<T> expression, T low, T high, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new BetweenPredicate(CreateExpressionOperand(expression), CreateValueOperand(expression.GetDbValue(low)), CreateValueOperand(expression.GetDbValue(high)), negated: true), logicalOperator);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) on a typed expression, with bounds of its type with an AND logical operator
     /// </summary>
@@ -366,6 +399,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotBetweenAnd<T>(ITypedExpression<T> expression, T low, T high) => AddNotBetween(expression, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) on a typed expression, with bounds of its type with an OR logical operator
     /// </summary>
@@ -375,6 +409,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, of the type of the expression, parametrized</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotBetweenOr<T>(ITypedExpression<T> expression, T low, T high) => AddNotBetween(expression, low, high, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IN or NOT IN between a nullable typed expression and values of its type without nullability (e.g. an <c>int?</c> column and an <c>int[]</c>), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -386,6 +421,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     /// <exception cref="ArgumentException">Thrown when the operator is not In or NotIn</exception>
     public PredicateCollection AddComparison<T>(ITypedExpression<T?> expression, IEnumerable<T> values, Operator op, LogicalOperator logicalOperator = LogicalOperator.And) where T : struct => AddComparison(expression, values.Select(value => (T?)value), op, logicalOperator);
+
     /// <summary>
     /// Adds an IN or NOT IN between a nullable typed expression and values of its type without nullability (e.g. an <c>int?</c> column and an <c>int[]</c>) with an AND logical operator
     /// </summary>
@@ -396,6 +432,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     /// <exception cref="ArgumentException">Thrown when the operator is not In or NotIn</exception>
     public PredicateCollection AddComparisonAnd<T>(ITypedExpression<T?> expression, IEnumerable<T> values, Operator op) where T : struct => AddComparison(expression, values.Select(value => (T?)value), op, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IN or NOT IN between a nullable typed expression and values of its type without nullability (e.g. an <c>int?</c> column and an <c>int[]</c>) with an OR logical operator
     /// </summary>
@@ -406,6 +443,7 @@ public class PredicateCollection : IPredicate
     /// <returns>The updated collection</returns>
     /// <exception cref="ArgumentException">Thrown when the operator is not In or NotIn</exception>
     public PredicateCollection AddComparisonOr<T>(ITypedExpression<T?> expression, IEnumerable<T> values, Operator op) where T : struct => AddComparison(expression, values.Select(value => (T?)value), op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a nested predicate collection. Will be wrapped in parentheses.
     /// </summary>
@@ -421,12 +459,14 @@ public class PredicateCollection : IPredicate
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a nested predicate collection with an AND logical operator. Will be wrapped in parentheses.
     /// </summary>
     /// <param name="predicateCollection">The predicates to add, written in parentheses</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNestedAnd(PredicateCollection predicateCollection) => AddNested(predicateCollection, LogicalOperator.And);
+
     /// <summary>
     /// Adds a nested predicate collection with an OR logical operator. Will be wrapped in parentheses.
     /// </summary>
@@ -440,6 +480,7 @@ public class PredicateCollection : IPredicate
     /// <param name="predicate">The predicate to add</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddOr(IPredicate predicate) => Add(predicate, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a raw predicate to the collection with an optional logical operator to combine it with the previous predicate. A raw predicate is a custom predicate that is not parsed or validated by the query builder and is included in the query as-is, allowing for complex or database-specific expressions that may not be supported by the structured predicate methods
     /// </summary>
@@ -455,18 +496,21 @@ public class PredicateCollection : IPredicate
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a raw predicate to the collection with an AND logical operator. A raw predicate is a custom predicate that is not parsed or validated by the query builder and is included in the query as-is, allowing for complex or database-specific expressions that may not be supported by the structured predicate methods
     /// </summary>
     /// <param name="rawPredicate">The raw SQL condition, written as-is</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRawAnd(string rawPredicate) => AddRaw(rawPredicate, LogicalOperator.And);
+
     /// <summary>
     /// Adds a raw predicate to the collection with an OR logical operator. A raw predicate is a custom predicate that is not parsed or validated by the query builder and is included in the query as-is, allowing for complex or database-specific expressions that may not be supported by the structured predicate methods
     /// </summary>
     /// <param name="rawPredicate">The raw SQL condition, written as-is</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRawOr(string rawPredicate) => AddRaw(rawPredicate, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -488,6 +532,7 @@ public class PredicateCollection : IPredicate
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a relation predicate to the collection with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -503,12 +548,13 @@ public class PredicateCollection : IPredicate
         _linkedPredicates.Add(new LinkedPredicate(new Predicate
         {
             PredicateType = PredicateType.ColumnRelation,
-            LeftOperand = ExpressionOperand(leftExpression),
+            LeftOperand = CreateExpressionOperand(leftExpression),
             Operator = op,
-            RightOperand = ExpressionOperand(rightExpression)
+            RightOperand = CreateExpressionOperand(rightExpression)
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a relation predicate to the collection with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -526,10 +572,11 @@ public class PredicateCollection : IPredicate
             PredicateType = PredicateType.ColumnRelation,
             LeftOperand = new PredicateOperand { ColumnName = leftColumnName, OperandType = PredicateOperandType.Column },
             Operator = op,
-            RightOperand = ExpressionOperand(rightExpression)
+            RightOperand = CreateExpressionOperand(rightExpression)
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a relation predicate to the collection with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -545,12 +592,13 @@ public class PredicateCollection : IPredicate
         _linkedPredicates.Add(new LinkedPredicate(new Predicate
         {
             PredicateType = PredicateType.ColumnRelation,
-            LeftOperand = ExpressionOperand(leftExpression),
+            LeftOperand = CreateExpressionOperand(leftExpression),
             Operator = op,
             RightOperand = new PredicateOperand { ColumnName = rightColumnName, OperandType = PredicateOperandType.Column }
         }, logicalOperator));
         return this;
     }
+
     /// <summary>
     /// Adds a relation predicate to the collection with an AND logical operator
     /// </summary>
@@ -559,6 +607,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationAnd(string leftColumnName, string rightColumnName, Operator op = Operator.Equals) => AddRelation(leftColumnName, rightColumnName, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an AND logical operator
     /// </summary>
@@ -567,6 +616,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationAnd(ISqlExpression leftExpression, ISqlExpression rightExpression, Operator op = Operator.Equals) => AddRelation(leftExpression, rightExpression, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an AND logical operator
     /// </summary>
@@ -575,6 +625,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationAnd(string leftColumnName, ISqlExpression rightExpression, Operator op = Operator.Equals) => AddRelation(leftColumnName, rightExpression, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an AND logical operator
     /// </summary>
@@ -583,6 +634,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationAnd(ISqlExpression leftExpression, string rightColumnName, Operator op = Operator.Equals) => AddRelation(leftExpression, rightColumnName, op, LogicalOperator.And);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an OR logical operator
     /// </summary>
@@ -591,6 +643,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationOr(string leftColumnName, string rightColumnName, Operator op = Operator.Equals) => AddRelation(leftColumnName, rightColumnName, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an OR logical operator
     /// </summary>
@@ -599,6 +652,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationOr(ISqlExpression leftExpression, ISqlExpression rightExpression, Operator op = Operator.Equals) => AddRelation(leftExpression, rightExpression, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an OR logical operator
     /// </summary>
@@ -607,6 +661,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationOr(string leftColumnName, ISqlExpression rightExpression, Operator op = Operator.Equals) => AddRelation(leftColumnName, rightExpression, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a relation predicate to the collection with an OR logical operator
     /// </summary>
@@ -615,6 +670,7 @@ public class PredicateCollection : IPredicate
     /// <param name="op">The comparison operator (default: Equals)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddRelationOr(ISqlExpression leftExpression, string rightColumnName, Operator op = Operator.Equals) => AddRelation(leftExpression, rightColumnName, op, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a LIKE predicate, with an optional escape character (<c>LIKE @p0 ESCAPE '\\'</c>) so that the wildcards of a text searched by the user are matched as text
     /// (see <see cref="LikePattern.Escape"/>), and an optional logical operator to combine it with the previous predicate
@@ -625,7 +681,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddLike<TValue>(string columnName, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(ColumnOperand(columnName), Operator.Like, pattern, escape, logicalOperator);
+    public PredicateCollection AddLike<TValue>(string columnName, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(CreateColumnOperand(columnName), Operator.Like, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a LIKE predicate with an AND logical operator
     /// </summary>
@@ -635,6 +692,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeAnd<TValue>(string columnName, TValue pattern, char? escape = null) => AddLike(columnName, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a LIKE predicate with an OR logical operator
     /// </summary>
@@ -644,6 +702,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeOr<TValue>(string columnName, TValue pattern, char? escape = null) => AddLike(columnName, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a LIKE predicate, with an optional escape character (<c>LIKE @p0 ESCAPE '\\'</c>) so that the wildcards of a text searched by the user are matched as text
     /// (see <see cref="LikePattern.Escape"/>), and an optional logical operator to combine it with the previous predicate
@@ -655,7 +714,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddLike<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) where TExpression : IUntypedExpression => AddLikePredicate(ExpressionOperand(expression), Operator.Like, pattern, escape, logicalOperator);
+    public PredicateCollection AddLike<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) where TExpression : IUntypedExpression => AddLikePredicate(CreateExpressionOperand(expression), Operator.Like, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a LIKE predicate with an AND logical operator
     /// </summary>
@@ -666,6 +726,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeAnd<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null) where TExpression : IUntypedExpression => AddLike(expression, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a LIKE predicate with an OR logical operator
     /// </summary>
@@ -676,6 +737,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddLikeOr<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null) where TExpression : IUntypedExpression => AddLike(expression, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT LIKE predicate, with an optional escape character (<c>NOT LIKE @p0 ESCAPE '\\'</c>) so that the wildcards of a text searched by the user are matched as text
     /// (see <see cref="LikePattern.Escape"/>), and an optional logical operator to combine it with the previous predicate
@@ -686,7 +748,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddNotLike<TValue>(string columnName, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(ColumnOperand(columnName), Operator.NotLike, pattern, escape, logicalOperator);
+    public PredicateCollection AddNotLike<TValue>(string columnName, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) => AddLikePredicate(CreateColumnOperand(columnName), Operator.NotLike, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a NOT LIKE predicate with an AND logical operator
     /// </summary>
@@ -696,6 +759,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeAnd<TValue>(string columnName, TValue pattern, char? escape = null) => AddNotLike(columnName, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT LIKE predicate with an OR logical operator
     /// </summary>
@@ -705,6 +769,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeOr<TValue>(string columnName, TValue pattern, char? escape = null) => AddNotLike(columnName, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT LIKE predicate, with an optional escape character (<c>NOT LIKE @p0 ESCAPE '\\'</c>) so that the wildcards of a text searched by the user are matched as text
     /// (see <see cref="LikePattern.Escape"/>), and an optional logical operator to combine it with the previous predicate
@@ -716,7 +781,8 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddNotLike<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) where TExpression : IUntypedExpression => AddLikePredicate(ExpressionOperand(expression), Operator.NotLike, pattern, escape, logicalOperator);
+    public PredicateCollection AddNotLike<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null, LogicalOperator logicalOperator = LogicalOperator.And) where TExpression : IUntypedExpression => AddLikePredicate(CreateExpressionOperand(expression), Operator.NotLike, pattern, escape, logicalOperator);
+
     /// <summary>
     /// Adds a NOT LIKE predicate with an AND logical operator
     /// </summary>
@@ -727,6 +793,7 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeAnd<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null) where TExpression : IUntypedExpression => AddNotLike(expression, pattern, escape, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT LIKE predicate with an OR logical operator
     /// </summary>
@@ -737,76 +804,88 @@ public class PredicateCollection : IPredicate
     /// <param name="escape">The escape character of the pattern, or null for none</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotLikeOr<TExpression, TValue>(TExpression expression, TValue pattern, char? escape = null) where TExpression : IUntypedExpression => AddNotLike(expression, pattern, escape, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IS NULL predicate on a column, with an optional logical operator to combine it with the previous predicate
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddIsNull(string columnName, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(ColumnOperand(columnName), Operator.IsNull, logicalOperator);
+    public PredicateCollection AddIsNull(string columnName, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(CreateColumnOperand(columnName), Operator.IsNull, logicalOperator);
+
     /// <summary>
     /// Adds an IS NULL predicate on a column with an AND logical operator
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNullAnd(string columnName) => AddIsNull(columnName, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IS NULL predicate on a column with an OR logical operator
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNullOr(string columnName) => AddIsNull(columnName, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a column, with an optional logical operator to combine it with the previous predicate
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddIsNotNull(string columnName, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(ColumnOperand(columnName), Operator.IsNotNull, logicalOperator);
+    public PredicateCollection AddIsNotNull(string columnName, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(CreateColumnOperand(columnName), Operator.IsNotNull, logicalOperator);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a column with an AND logical operator
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNotNullAnd(string columnName) => AddIsNotNull(columnName, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a column with an OR logical operator
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified (e.g. "u.deleted_at")</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNotNullOr(string columnName) => AddIsNotNull(columnName, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IS NULL predicate on a mapped column or an expression, with an optional logical operator to combine it with the previous predicate
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddIsNull(ISqlExpression expression, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(ExpressionOperand(expression), Operator.IsNull, logicalOperator);
+    public PredicateCollection AddIsNull(ISqlExpression expression, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(CreateExpressionOperand(expression), Operator.IsNull, logicalOperator);
+
     /// <summary>
     /// Adds an IS NULL predicate on a mapped column or an expression with an AND logical operator
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNullAnd(ISqlExpression expression) => AddIsNull(expression, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IS NULL predicate on a mapped column or an expression with an OR logical operator
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNullOr(ISqlExpression expression) => AddIsNull(expression, LogicalOperator.Or);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a mapped column or an expression, with an optional logical operator to combine it with the previous predicate
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
-    public PredicateCollection AddIsNotNull(ISqlExpression expression, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(ExpressionOperand(expression), Operator.IsNotNull, logicalOperator);
+    public PredicateCollection AddIsNotNull(ISqlExpression expression, LogicalOperator logicalOperator = LogicalOperator.And) => AddNullCheck(CreateExpressionOperand(expression), Operator.IsNotNull, logicalOperator);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a mapped column or an expression with an AND logical operator
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddIsNotNullAnd(ISqlExpression expression) => AddIsNotNull(expression, LogicalOperator.And);
+
     /// <summary>
     /// Adds an IS NOT NULL predicate on a mapped column or an expression with an OR logical operator
     /// </summary>
@@ -821,18 +900,21 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddExists(IQuery subquery, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new ExistsPredicate(subquery, negated: false), logicalOperator);
+
     /// <summary>
     /// Adds an EXISTS predicate on a subquery with an AND logical operator
     /// </summary>
     /// <param name="subquery">The subquery</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddExistsAnd(IQuery subquery) => AddExists(subquery, LogicalOperator.And);
+
     /// <summary>
     /// Adds an EXISTS predicate on a subquery with an OR logical operator
     /// </summary>
     /// <param name="subquery">The subquery</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddExistsOr(IQuery subquery) => AddExists(subquery, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT EXISTS predicate on a subquery, with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -840,18 +922,21 @@ public class PredicateCollection : IPredicate
     /// <param name="logicalOperator">The logical operator combining this predicate with the previous one</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotExists(IQuery subquery, LogicalOperator logicalOperator = LogicalOperator.And) => Add(new ExistsPredicate(subquery, negated: true), logicalOperator);
+
     /// <summary>
     /// Adds a NOT EXISTS predicate on a subquery with an AND logical operator
     /// </summary>
     /// <param name="subquery">The subquery</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotExistsAnd(IQuery subquery) => AddNotExists(subquery, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT EXISTS predicate on a subquery with an OR logical operator
     /// </summary>
     /// <param name="subquery">The subquery</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotExistsOr(IQuery subquery) => AddNotExists(subquery, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -866,8 +951,9 @@ public class PredicateCollection : IPredicate
     {
         ThrowIfOperator(low, nameof(low));
         ThrowIfOperator(high, nameof(high));
-        return Add(new BetweenPredicate(ColumnOperand(columnName), ValueOperand(low), ValueOperand(high), negated: false), logicalOperator);
+        return Add(new BetweenPredicate(CreateColumnOperand(columnName), CreateValueOperand(low), CreateValueOperand(high), negated: false), logicalOperator);
     }
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) with an AND logical operator
     /// </summary>
@@ -878,6 +964,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column is written as a column)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenAnd<TLow, THigh>(string columnName, TLow low, THigh high) => AddBetween(columnName, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) with an OR logical operator
     /// </summary>
@@ -888,6 +975,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column is written as a column)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenOr<TLow, THigh>(string columnName, TLow low, THigh high) => AddBetween(columnName, low, high, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -903,8 +991,9 @@ public class PredicateCollection : IPredicate
     {
         ThrowIfOperator(low, nameof(low));
         ThrowIfOperator(high, nameof(high));
-        return Add(new BetweenPredicate(ExpressionOperand(expression), ValueOperand(low), ValueOperand(high), negated: false), logicalOperator);
+        return Add(new BetweenPredicate(CreateExpressionOperand(expression), CreateValueOperand(low), CreateValueOperand(high), negated: false), logicalOperator);
     }
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) with an AND logical operator
     /// </summary>
@@ -916,6 +1005,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column or an expression is written as-is)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenAnd<TExpression, TLow, THigh>(TExpression expression, TLow low, THigh high) where TExpression : IUntypedExpression => AddBetween(expression, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a BETWEEN predicate (bounds included) with an OR logical operator
     /// </summary>
@@ -927,6 +1017,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column or an expression is written as-is)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddBetweenOr<TExpression, TLow, THigh>(TExpression expression, TLow low, THigh high) where TExpression : IUntypedExpression => AddBetween(expression, low, high, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -941,8 +1032,9 @@ public class PredicateCollection : IPredicate
     {
         ThrowIfOperator(low, nameof(low));
         ThrowIfOperator(high, nameof(high));
-        return Add(new BetweenPredicate(ColumnOperand(columnName), ValueOperand(low), ValueOperand(high), negated: true), logicalOperator);
+        return Add(new BetweenPredicate(CreateColumnOperand(columnName), CreateValueOperand(low), CreateValueOperand(high), negated: true), logicalOperator);
     }
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) with an AND logical operator
     /// </summary>
@@ -953,6 +1045,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column is written as a column)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotBetweenAnd<TLow, THigh>(string columnName, TLow low, THigh high) => AddNotBetween(columnName, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) with an OR logical operator
     /// </summary>
@@ -963,6 +1056,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column is written as a column)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotBetweenOr<TLow, THigh>(string columnName, TLow low, THigh high) => AddNotBetween(columnName, low, high, LogicalOperator.Or);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included), with an optional logical operator to combine it with the previous predicate
     /// </summary>
@@ -978,8 +1072,9 @@ public class PredicateCollection : IPredicate
     {
         ThrowIfOperator(low, nameof(low));
         ThrowIfOperator(high, nameof(high));
-        return Add(new BetweenPredicate(ExpressionOperand(expression), ValueOperand(low), ValueOperand(high), negated: true), logicalOperator);
+        return Add(new BetweenPredicate(CreateExpressionOperand(expression), CreateValueOperand(low), CreateValueOperand(high), negated: true), logicalOperator);
     }
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) with an AND logical operator
     /// </summary>
@@ -991,6 +1086,7 @@ public class PredicateCollection : IPredicate
     /// <param name="high">The upper bound, parametrized (a mapped column or an expression is written as-is)</param>
     /// <returns>The updated collection</returns>
     public PredicateCollection AddNotBetweenAnd<TExpression, TLow, THigh>(TExpression expression, TLow low, THigh high) where TExpression : IUntypedExpression => AddNotBetween(expression, low, high, LogicalOperator.And);
+
     /// <summary>
     /// Adds a NOT BETWEEN predicate (bounds included) with an OR logical operator
     /// </summary>
@@ -1030,7 +1126,7 @@ public class PredicateCollection : IPredicate
             PredicateType = PredicateType.Comparison,
             LeftOperand = operand,
             Operator = op,
-            RightOperand = ValueOperand(pattern),
+            RightOperand = CreateValueOperand(pattern),
             Escape = escape
         }, logicalOperator));
         return this;
@@ -1057,22 +1153,22 @@ public class PredicateCollection : IPredicate
     /// <summary>
     /// Creates a column operand from a column name
     /// </summary>
-    private static PredicateOperand ColumnOperand(string columnName) => new() { ColumnName = columnName, OperandType = PredicateOperandType.Column };
+    private static PredicateOperand CreateColumnOperand(string columnName) => new() { ColumnName = columnName, OperandType = PredicateOperandType.Column };
 
     /// <summary>
     /// Creates an operand for a value: an expression (mapped columns included) is written as-is, so it works even when the overload
     /// resolution picks the value-value comparison (e.g. with a concrete expression type), anything else as a value
     /// </summary>
-    private static PredicateOperand ValueOperand(object? value) => value switch
+    private static PredicateOperand CreateValueOperand(object? value) => value switch
     {
-        ISqlExpression expression => ExpressionOperand(expression),
+        ISqlExpression expression => CreateExpressionOperand(expression),
         _ => new() { Value = value, OperandType = PredicateOperandType.Value }
     };
 
     /// <summary>
     /// Creates an operand from an SQL expression
     /// </summary>
-    private static PredicateOperand ExpressionOperand(ISqlExpression expression) => new() { Expression = expression, OperandType = PredicateOperandType.Expression };
+    private static PredicateOperand CreateExpressionOperand(ISqlExpression expression) => new() { Expression = expression, OperandType = PredicateOperandType.Expression };
 
     /// <summary>
     /// Adds a comparison between an expression and a value, a list, a query or another expression, for the typed and the untyped overloads
@@ -1088,9 +1184,9 @@ public class PredicateCollection : IPredicate
         _linkedPredicates.Add(new LinkedPredicate(new Predicate
         {
             PredicateType = PredicateType.Comparison,
-            LeftOperand = ExpressionOperand(expression),
+            LeftOperand = CreateExpressionOperand(expression),
             Operator = op,
-            RightOperand = ValueOperand(value)
+            RightOperand = CreateValueOperand(value)
         }, logicalOperator));
         return this;
     }

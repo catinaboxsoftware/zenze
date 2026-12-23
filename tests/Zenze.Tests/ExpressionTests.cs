@@ -19,6 +19,7 @@ public sealed class ExpressionTests
     /// Gets the MySQL text of an expression used as a selected column
     /// </summary>
     private static string GetMySqlSelect(ISqlExpression expression) => GetMySql(new SelectQuery().Select(expression).From("t"))["SELECT ".Length..^" FROM `t`".Length];
+
     /// <summary>
     /// Gets the standard SQL text of an expression used as a selected column
     /// </summary>

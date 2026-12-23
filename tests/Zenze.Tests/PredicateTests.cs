@@ -109,7 +109,7 @@ public sealed class PredicateTests
     public void ValueToValueComparison() => Assert.Equal("@p0 = @p1", GetWhereSql(w => w.AddComparison(Value(1), 2)));
 
     /// <summary>
-    /// LIKE and NOT LIKE write the escape character as a literal of the dialect (MySQL doubles the backslash), and LikePattern escapes the wildcards of a searched text.
+    /// Checks that LIKE and NOT LIKE write the escape character as a literal of the dialect (MySQL doubles the backslash), and LikePattern escapes the wildcards of a searched text.
     /// </summary>
     [Fact]
     public void LikeWritesTheEscapeCharacter()
@@ -127,7 +127,7 @@ public sealed class PredicateTests
     }
 
     /// <summary>
-    /// The conditions created from a column are named after the SQL operators, and a parent collection joins them: a side joined by the other operator keeps its parentheses,
+    /// Checks that the conditions created from a column are named after the SQL operators, and a parent collection joins them: a side joined by the other operator keeps its parentheses,
     /// and a collection with more conditions added to a parent is written in parentheses.
     /// </summary>
     [Fact]
@@ -144,7 +144,7 @@ public sealed class PredicateTests
     }
 
     /// <summary>
-    /// A collection with more conditions added with Add goes in parentheses, so AND and OR keep their meaning; a single condition is added as it is.
+    /// Checks that a collection with more conditions added with Add goes in parentheses, so AND and OR keep their meaning; a single condition is added as it is.
     /// </summary>
     [Fact]
     public void AddParenthesizesACollectionWithMoreConditions()
@@ -162,7 +162,7 @@ public sealed class PredicateTests
     }
 
     /// <summary>
-    /// A relation between two columns refuses the operators that need a list or have no second operand, and accepts the comparisons and LIKE.
+    /// Checks that a relation between two columns refuses the operators that need a list or have no second operand, and accepts the comparisons and LIKE.
     /// </summary>
     [Fact]
     public void RelationRefusesInAndNullChecks()

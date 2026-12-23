@@ -12,7 +12,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Providers.SqlServer;
 
 /// <summary>
-/// SQL Server dialect (2019 and later): identifiers in square brackets, <c>TOP (n)</c> and <c>OFFSET ... FETCH</c> for paging, <c>OUTPUT</c> for the returned columns, <c>MERGE ... WITH (HOLDLOCK)</c> for the upsert,
+/// Implements the SQL Server dialect (2019 and later): identifiers in square brackets, <c>TOP (n)</c> and <c>OFFSET ... FETCH</c> for paging, <c>OUTPUT</c> for the returned columns, <c>MERGE ... WITH (HOLDLOCK)</c> for the upsert,
 /// the row locks as hints on every table of the query, ROLLUP, CUBE and GROUPING SETS.
 /// The parameters get the type SQL Server needs instead of the one the driver would deduce: a text of fixed size, so that its length does not give a plan each, <c>datetime2</c> for a date and time,
 /// and for the columns the scaffold marks as <c>varchar</c> or <c>datetime</c> their own type, so that the comparison uses their index. A NULL is written as <c>NULL</c>, without a parameter.
@@ -21,22 +21,22 @@ namespace Zenze.Providers.SqlServer;
 public sealed class SqlServerDialect : SqlDialectBase
 {
     /// <summary>
-    /// The longest text of an nvarchar parameter that is not nvarchar(max)
+    /// Holds the longest text of an nvarchar parameter that is not nvarchar(max)
     /// </summary>
     private const int MAX_UNICODE_SIZE = 4000;
 
     /// <summary>
-    /// The longest value of a varchar or varbinary parameter that is not of the max type
+    /// Holds the longest value of a varchar or varbinary parameter that is not of the max type
     /// </summary>
     private const int MAX_BYTE_SIZE = 8000;
 
     /// <summary>
-    /// The size that gives a parameter the max type
+    /// Holds the size that gives a parameter the max type
     /// </summary>
     private const int MAX_TYPE_SIZE = -1;
 
     /// <summary>
-    /// The temporary table that holds the keys of the rows inserted in a table with triggers
+    /// Holds the name of the temporary table for the keys of the rows inserted in a table with triggers
     /// </summary>
     private const string INSERTED_KEYS_TABLE = "#zenze_inserted";
 
@@ -136,19 +136,10 @@ public sealed class SqlServerDialect : SqlDialectBase
     /// <remarks>SQL Server syntax: <c>OFFSET m ROWS FETCH NEXT n ROWS ONLY</c>, which needs an ORDER BY and at least one row to read</remarks>
     public override void AppendPaging(QueryBuildContext ctx, long? limit, long? offset, bool hasOrderBy)
     {
-        if (!hasOrderBy)
-        {
-            throw new NotSupportedException("SQL Server needs an ORDER BY to skip rows or to limit a combined query: add OrderBy, which also makes the pages stable");
-        }
-        if (limit == 0)
-        {
-            throw new NotSupportedException("SQL Server cannot limit a combined query to zero rows: do not run the query");
-        }
+        if (!hasOrderBy) throw new NotSupportedException("SQL Server needs an ORDER BY to skip rows or to limit a combined query: add OrderBy, which also makes the pages stable");
+        if (limit == 0) throw new NotSupportedException("SQL Server cannot limit a combined query to zero rows: do not run the query");
         ctx.Sql.Append(" OFFSET ").Append((offset ?? 0).ToString(CultureInfo.InvariantCulture)).Append(" ROWS");
-        if (limit != null)
-        {
-            ctx.Sql.Append(" FETCH NEXT ").Append(limit.Value.ToString(CultureInfo.InvariantCulture)).Append(" ROWS ONLY");
-        }
+        if (limit != null) ctx.Sql.Append(" FETCH NEXT ").Append(limit.Value.ToString(CultureInfo.InvariantCulture)).Append(" ROWS ONLY");
     }
 
     /// <inheritdoc />
@@ -177,14 +168,8 @@ public sealed class SqlServerDialect : SqlDialectBase
         };
         hints.Add(value.Mode == LockMode.Update ? "UPDLOCK" : "REPEATABLEREAD");
         hints.Add("ROWLOCK");
-        if (value.Wait == LockWait.NoWait)
-        {
-            hints.Add("NOWAIT");
-        }
-        else if (value.Wait == LockWait.SkipLocked)
-        {
-            hints.Add("READPAST");
-        }
+        if (value.Wait == LockWait.NoWait) hints.Add("NOWAIT");
+        else if (value.Wait == LockWait.SkipLocked) hints.Add("READPAST");
         TableHint.Append(ctx, hints);
     }
 
@@ -194,33 +179,18 @@ public sealed class SqlServerDialect : SqlDialectBase
     /// On a mapped table with triggers OUTPUT cannot return the rows, so the keys go to a temporary table and the rows are read after the triggers ran</remarks>
     public override bool AppendInsert(QueryBuildContext ctx, InsertStatement statement)
     {
-        if (statement.Hints.Count > 0)
-        {
-            AppendOptimizerHints(ctx, statement.Hints);
-        }
-        if (statement.Modifiers.Contains(IgnoreModifier.Instance))
-        {
-            throw new NotSupportedException("SQL Server has no INSERT that skips every row it refuses: use OnConflictIgnore with the columns of the unique key");
-        }
-        if (statement.Modifiers.FirstOrDefault(modifier => modifier is not IdentityInsertModifier) is { } unknown)
-        {
-            throw new NotSupportedException($"SQL Server does not support the {unknown.GetType().Name} modifier on an INSERT");
-        }
+        if (statement.Hints.Count > 0) AppendOptimizerHints(ctx, statement.Hints);
+        if (statement.Modifiers.Contains(IgnoreModifier.Instance)) throw new NotSupportedException("SQL Server has no INSERT that skips every row it refuses: use OnConflictIgnore with the columns of the unique key");
+        if (statement.Modifiers.FirstOrDefault(modifier => modifier is not IdentityInsertModifier) is { } unknown) throw new NotSupportedException($"SQL Server does not support the {unknown.GetType().Name} modifier on an INSERT");
 
         string table = WrapTableName(statement.TableName);
         bool isIdentityInsert = statement.Modifiers.Count > 0;
-        if (isIdentityInsert)
-        {
-            ctx.Sql.Append("SET IDENTITY_INSERT ").Append(table).Append(" ON; ");
-        }
+        if (isIdentityInsert) ctx.Sql.Append("SET IDENTITY_INSERT ").Append(table).Append(" ON; ");
 
         //su una tabella con trigger raccolgo le chiavi in una tabella temporanea con i tipi delle colonne; la UNION toglie alla copia la proprietà IDENTITY, che rifiuterebbe i valori
         TableMapBase? triggerTable = statement is { ReturningColumns.Count: > 0, Table: { } map } && map.GetHasTriggers() && map.GetPrimaryKey().Count > 0 ? statement.Table : null;
         string keys = triggerTable == null ? "" : string.Join(", ", triggerTable.GetPrimaryKey().Select(column => WrapColumnName(column.Name)));
-        if (triggerTable != null)
-        {
-            ctx.Sql.Append($"DROP TABLE IF EXISTS {INSERTED_KEYS_TABLE}; SELECT {keys} INTO {INSERTED_KEYS_TABLE} FROM {table} WHERE 1 = 0 UNION ALL SELECT {keys} FROM {table} WHERE 1 = 0; ");
-        }
+        if (triggerTable != null) ctx.Sql.Append($"DROP TABLE IF EXISTS {INSERTED_KEYS_TABLE}; SELECT {keys} INTO {INSERTED_KEYS_TABLE} FROM {table} WHERE 1 = 0 UNION ALL SELECT {keys} FROM {table} WHERE 1 = 0; ");
 
         string output = statement.ReturningColumns.Count == 0 ? "" : triggerTable == null
             ? $" OUTPUT {string.Join(", ", statement.ReturningColumns.Select(column => $"inserted.{WrapColumnName(column)}"))}"
@@ -235,21 +205,12 @@ public sealed class SqlServerDialect : SqlDialectBase
         {
             //scrivo l'upsert come MERGE, che confronta la chiave con i valori inseriti: deve essere indicata e avere un valore
             InsertConflict conflict = statement.Conflict;
-            if (conflict.KeyColumns.Count == 0)
-            {
-                throw new NotSupportedException("SQL Server needs the columns of the unique key that detects the conflict: pass them to OnConflictUpdate or OnConflictIgnore");
-            }
-            if (conflict.KeyColumns.FirstOrDefault(key => !statement.Columns.Contains(key, StringComparer.OrdinalIgnoreCase)) is { } missing)
-            {
-                throw new NotSupportedException($"SQL Server compares the key of the conflict with the inserted values, and the column {missing} is not inserted: add its value");
-            }
+            if (conflict.KeyColumns.Count == 0) throw new NotSupportedException("SQL Server needs the columns of the unique key that detects the conflict: pass them to OnConflictUpdate or OnConflictIgnore");
+            if (conflict.KeyColumns.FirstOrDefault(key => !statement.Columns.Contains(key, StringComparer.OrdinalIgnoreCase)) is { } missing) throw new NotSupportedException($"SQL Server compares the key of the conflict with the inserted values, and the column {missing} is not inserted: add its value");
             ctx.Sql.Append($"MERGE INTO {table} WITH (HOLDLOCK) AS [target] USING (");
             AppendRows(ctx, statement);
             ctx.Sql.Append($") AS [source] ({columns}) ON ").Append(string.Join(" AND ", conflict.KeyColumns.Select(key => $"[target].{WrapColumnName(key)} = [source].{WrapColumnName(key)}")));
-            if (conflict.UpdateColumns.Count > 0)
-            {
-                ctx.Sql.Append(" WHEN MATCHED THEN UPDATE SET ").Append(string.Join(", ", conflict.UpdateColumns.Select(column => $"{WrapColumnName(column)} = [source].{WrapColumnName(column)}")));
-            }
+            if (conflict.UpdateColumns.Count > 0) ctx.Sql.Append(" WHEN MATCHED THEN UPDATE SET ").Append(string.Join(", ", conflict.UpdateColumns.Select(column => $"{WrapColumnName(column)} = [source].{WrapColumnName(column)}")));
             ctx.Sql.Append($" WHEN NOT MATCHED THEN INSERT ({columns}) VALUES ({string.Join(", ", statement.Columns.Select(column => $"[source].{WrapColumnName(column)}"))}){output};");
         }
 
@@ -262,10 +223,7 @@ public sealed class SqlServerDialect : SqlDialectBase
         //un comando con parametri riporta da sé l'impostazione com'era; senza parametri lo faccio io, dopo aver letto il conteggio delle righe che il SET azzererebbe
         if (isIdentityInsert && ctx.Parameters.Count == 0)
         {
-            if (statement.ReturningColumns.Count == 0 && statement.Table is { } changed && changed.GetHasTriggers())
-            {
-                ctx.Sql.Append(OwnRowCountSql);
-            }
+            if (statement.ReturningColumns.Count == 0 && statement.Table is { } changed && changed.GetHasTriggers()) ctx.Sql.Append(OwnRowCountSql);
             ctx.Sql.Append("; SET IDENTITY_INSERT ").Append(table).Append(" OFF");
         }
         return true;
@@ -353,10 +311,7 @@ public sealed class SqlServerDialect : SqlDialectBase
                 ctx.Sql.Append('(');
                 for (int i = 0; i < args.Count; i++)
                 {
-                    if (i > 0)
-                    {
-                        ctx.Sql.Append(" + ");
-                    }
+                    if (i > 0) ctx.Sql.Append(" + ");
                     AppendCast(ctx, args[i], SqlDataType.Text);
                 }
                 ctx.Sql.Append(')');

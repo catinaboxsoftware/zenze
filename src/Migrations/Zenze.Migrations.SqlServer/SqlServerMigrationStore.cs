@@ -8,7 +8,7 @@ using Zenze.Queries;
 namespace Zenze.Migrations.SqlServer;
 
 /// <summary>
-/// The history and the lock of the migrations on SQL Server: an application lock of the session, which other databases of the same server do not wait for.
+/// Represents the history and the lock of the migrations on SQL Server: an application lock of the session, which other databases of the same server do not wait for.
 /// A script is divided on the lines with <c>GO</c>, all its parts run in one transaction with its row of the history, and SQL Server undoes the DDL too when one fails.
 /// The scripts run in the default schema of the user: another one is refused, since SQL Server cannot change it for a session, and goes in the names written by the scripts
 /// </summary>

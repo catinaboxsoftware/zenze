@@ -16,7 +16,7 @@ namespace Zenze.Tests;
 public sealed class QueryFormatTests
 {
     /// <summary>
-    /// A SELECT with a tag, joins, a subquery, a window function and paging is written one clause per line, the subquery indented.
+    /// Checks that a SELECT with a tag, joins, a subquery, a window function and paging is written one clause per line, the subquery indented.
     /// </summary>
     [Fact]
     public void IndentsTheClausesAndTheSubqueries()
@@ -35,11 +35,11 @@ public sealed class QueryFormatTests
             + "ORDER BY `o`.`id` ASC\n"
             + "LIMIT 20 OFFSET 40";
         Assert.Equal(EXPECTED, query.GetQuery(MySqlDialect.Instance, QueryFormat.Indented).query);
-        Assert.Equal(WithoutSpaces(query.GetQuery(MySqlDialect.Instance).query), WithoutSpaces(EXPECTED));
+        Assert.Equal(RemoveSpaces(query.GetQuery(MySqlDialect.Instance).query), RemoveSpaces(EXPECTED));
     }
 
     /// <summary>
-    /// DELETE keeps its FROM, the MariaDB VALUES() function stays in its clause, DO UPDATE keeps its SET, the combined query of a UNION is indented.
+    /// Checks that DELETE keeps its FROM, the MariaDB VALUES() function stays in its clause, DO UPDATE keeps its SET, the combined query of a UNION is indented.
     /// </summary>
     [Fact]
     public void KeepsTheKeywordsThatBelongToTheirClause()
@@ -51,7 +51,7 @@ public sealed class QueryFormatTests
     }
 
     /// <summary>
-    /// A subquery with its tag is indented with the tag on its own line, and the CTE of the query of an INSERT starts its line.
+    /// Checks that a subquery with its tag is indented with the tag on its own line, and the CTE of the query of an INSERT starts its line.
     /// </summary>
     [Fact]
     public void IndentsTaggedSubqueriesAndCtesOfInserts()
@@ -63,7 +63,7 @@ public sealed class QueryFormatTests
     }
 
     /// <summary>
-    /// The keywords inside strings, also after a backslash escape on MySQL in single or double quotes, inside quoted identifiers and after IS DISTINCT do not start a line.
+    /// Checks that the keywords inside strings, also after a backslash escape on MySQL in single or double quotes, inside quoted identifiers and after IS DISTINCT do not start a line.
     /// </summary>
     [Fact]
     public void LeavesStringsAndIdentifiersAsTheyAre()
@@ -79,5 +79,5 @@ public sealed class QueryFormatTests
     /// </summary>
     /// <param name="sql">The SQL text</param>
     /// <returns>The text without white space</returns>
-    private static string WithoutSpaces(string sql) => Regex.Replace(sql, @"\s+", "");
+    private static string RemoveSpaces(string sql) => Regex.Replace(sql, @"\s+", "");
 }

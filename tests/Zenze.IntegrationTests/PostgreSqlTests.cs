@@ -91,7 +91,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The migrations apply the scripts to PostgreSQL, also in another schema through the search path, and wait for the advisory lock held by another instance;
+    /// Checks that the migrations apply the scripts to PostgreSQL, also in another schema through the search path, and wait for the advisory lock held by another instance;
     /// a failing script is undone.
     /// </summary>
     [Fact]
@@ -121,7 +121,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The Ignore variants of the crudder skip the duplicate rows with ON CONFLICT DO NOTHING; PostgreSQL has no modifier for UPDATE.
+    /// Checks that the Ignore variants of the crudder skip the duplicate rows with ON CONFLICT DO NOTHING; PostgreSQL has no modifier for UPDATE.
     /// </summary>
     [Fact]
     public async Task IgnoreVariantsSkipTheDuplicates()
@@ -140,7 +140,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The crudder inserts with RETURNING, reading back the identity key, the enumeration default, the timestamp default and the generated column,
+    /// Checks that the crudder inserts with RETURNING, reading back the identity key, the enumeration default, the timestamp default and the generated column,
     /// then updates an enumeration column and reads back the generated column.
     /// </summary>
     [Fact]
@@ -184,7 +184,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The dialect writes LIMIT and OFFSET, ON CONFLICT with EXCLUDED, FOR SHARE with NOWAIT, GROUPING SETS with GROUPING() and the string functions as PostgreSQL runs them.
+    /// Checks that the dialect writes LIMIT and OFFSET, ON CONFLICT with EXCLUDED, FOR SHARE with NOWAIT, GROUPING SETS with GROUPING() and the string functions as PostgreSQL runs them.
     /// </summary>
     [Fact]
     public async Task QueriesRun()
@@ -212,7 +212,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The schema reader reads identity and serial keys, generated and enumeration columns with their type, arrays, uuid, comments, composite primary keys and foreign keys, keys with INCLUDE columns and nested domains, not the views.
+    /// Checks that the schema reader reads identity and serial keys, generated and enumeration columns with their type, arrays, uuid, comments, composite primary keys and foreign keys, keys with INCLUDE columns and nested domains, not the views.
     /// </summary>
     [Fact]
     public async Task SchemaReaderReadsTheCatalog()
@@ -272,7 +272,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
             Assert.Equal(("jsonb", "pg_catalog"), (item.Columns[2].DbTypeName, item.Columns[2].DbTypeOwnerSchema));
             await session.ExecuteAsync("SET search_path TO public");
             var files = new CodeGenerator(new ScaffoldingOptions("SharedTypes.Data", Mode: ScaffoldMode.Query)).CreateFiles(new DatabaseSchema(schema.Name, [item]));
-            const string runner = """
+            const string RUNNER = """
                 using System.Threading.Tasks;
                 using SharedTypes.Data.Enums;
                 using SharedTypes.Data.TableMaps;
@@ -288,7 +288,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
                 }
                 """;
             string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-            CSharpCompilation compilation = CSharpCompilation.Create("SharedTypeModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(runner)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            CSharpCompilation compilation = CSharpCompilation.Create("SharedTypeModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(RUNNER)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
             using MemoryStream stream = new();
             EmitResult emitted = compilation.Emit(stream);
             Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
@@ -325,15 +325,12 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         finally
         {
             await session.ExecuteAsync("DROP SCHEMA guid_case CASCADE; DROP SCHEMA \"Guid_Case\" CASCADE");
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
     }
 
     /// <summary>
-    /// The scaffold command reads a PostgreSQL schema and writes crudders that cast the values of enumeration columns to their type.
+    /// Checks that the scaffold command reads a PostgreSQL schema and writes crudders that cast the values of enumeration columns to their type.
     /// </summary>
     [Fact]
     public async Task ScaffoldWritesTheCodeOfTheSchema()
@@ -357,7 +354,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The code generated for a PostgreSQL table with enumerations (also quoted and in arrays), jsonb, a domain, inet, time, uuid, an identity key and a generated column
+    /// Checks that the code generated for a PostgreSQL table with enumerations (also quoted and in arrays), jsonb, a domain, inet, time, uuid, an identity key and a generated column
     /// compiles, and its crudder inserts, updates and reads the row on the server, casting the values the server does not convert from text.
     /// The same code works on the same table of another schema, outside the search path, whose enumeration has the same name: the casts follow the schema of the map.
     /// </summary>
@@ -458,7 +455,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The code generated for citext and char(n) columns, also in arrays and in a domain, compares them with their own type and not as text: citext ignores the case, both use their index,
+    /// Checks that the code generated for citext and char(n) columns, also in arrays and in a domain, compares them with their own type and not as text: citext ignores the case, both use their index,
     /// a value too long is refused and not cut, and the type of the citext extension stays in its schema when the tables are in another one, also with an alias of the schema and a resolver that gives every schema to the tenant.
     /// </summary>
     [Fact]
@@ -478,7 +475,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
         try
         {
             DatabaseSchema schema = await new PostgreSqlSchemaReader(tableNames: ["cast_account", "cast_order"]).GetSchemaAsync(session);
-            const string runner = """
+            const string RUNNER = """
                 using System;
                 using System.Collections.Generic;
                 using System.Data.Common;
@@ -548,7 +545,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
                 //provo il codice senza alias nei due schemi e con il resolver, e quello con l'alias dello schema con il resolver, che lo risolve nel tenant
                 ScaffoldingOptions options = new("Casts.Data", SchemaAliases: isAliased ? new Dictionary<string, string> { ["public"] = "tenant_#" } : null);
                 IReadOnlyList<GeneratedFile> files = new CodeGenerator(options).CreateFiles(schema);
-                CSharpCompilation compilation = CSharpCompilation.Create("CastModels" + isAliased, files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(runner)), assemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+                CSharpCompilation compilation = CSharpCompilation.Create("CastModels" + isAliased, files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(RUNNER)), assemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
                 using MemoryStream stream = new();
                 EmitResult emitted = compilation.Emit(stream);
                 Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
@@ -567,7 +564,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// Checks that hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
     public async Task HostileTextIsDataAndNotSql()
@@ -578,7 +575,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// Checks that a column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
     /// </summary>
     [Fact]
     public async Task LeavesOutColumnsOfUnsupportedTypes()
@@ -592,7 +589,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// Checks that the generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
     /// </summary>
     [Fact]
     public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
@@ -606,7 +603,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// Checks that a transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
     /// </summary>
     [Fact]
     public async Task TransactionsUseTheIsolationLevelAsked()
@@ -617,7 +614,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// A transaction waits for a lock as long as it asks and the wait ends with the transaction, also on the pooled connection.
+    /// Checks that a transaction waits for a lock as long as it asks and the wait ends with the transaction, also on the pooled connection.
     /// </summary>
     [Fact]
     public async Task TransactionWaitsForALockAsLongAsItAsks()
@@ -627,7 +624,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
     }
 
     /// <summary>
-    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// Checks that the actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]
     public async Task ActionsRunBeforeTheCommit()

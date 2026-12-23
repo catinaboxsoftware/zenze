@@ -7,24 +7,24 @@ using Zenze.Queries.Tables;
 namespace Zenze.Queries;
 
 /// <summary>
-/// Base class of the queries that change existing rows (UPDATE and DELETE): protection from changing every row, ORDER BY and LIMIT
+/// Provides the base class of the queries that change existing rows (UPDATE and DELETE): protection from changing every row, ORDER BY and LIMIT
 /// </summary>
 /// <typeparam name="TQuery">The concrete query type, returned for fluent method chaining</typeparam>
 public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     where TQuery : DataChangeQueryBase<TQuery>
 {
     /// <summary>
-    /// Columns and expressions of the ORDER BY clause
+    /// Holds the columns and expressions of the ORDER BY clause
     /// </summary>
     private readonly List<OrderByColumn> _orderByColumns = [];
 
     /// <summary>
-    /// Maximum number of rows to change, or null for no limit
+    /// Holds the maximum number of rows to change, or null for no limit
     /// </summary>
     private long? _limit;
 
     /// <summary>
-    /// Whether the query may change every row, without WHERE conditions
+    /// Holds whether the query may change every row, without WHERE conditions
     /// </summary>
     private bool _allRowsAllowed;
 
@@ -128,10 +128,7 @@ public abstract class DataChangeQueryBase<TQuery> : FilteredQueryBase<TQuery>
     /// <exception cref="InvalidOperationException">Thrown when the query changes more tables, where ORDER BY and LIMIT are not allowed</exception>
     private protected void AppendOrderAndLimit(QueryBuildContext ctx, bool isTop)
     {
-        if (isTop)
-        {
-            return;
-        }
+        if (isTop) return;
         if (_orderByColumns.Count == 0 && _limit == null) return;
         if (!ctx.Dialect.CanLimitUpdateAndDelete) throw new NotSupportedException($"{ctx.Dialect.GetType().Name} does not support ORDER BY and LIMIT in UPDATE and DELETE");
         if (IsMultiTable) throw new InvalidOperationException("ORDER BY and LIMIT are allowed only in UPDATE and DELETE on a single table");

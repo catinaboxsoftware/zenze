@@ -11,7 +11,7 @@ namespace Zenze.IntegrationTests;
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     /// <summary>
-    /// The container of the server, of SQL Server 2025 or of the image in ZENZE_TEST_SQLSERVER_IMAGE, to try another version
+    /// Holds the container of the server, of SQL Server 2025 or of the image in ZENZE_TEST_SQLSERVER_IMAGE, to try another version
     /// </summary>
     private readonly MsSqlContainer _container = new MsSqlBuilder(Environment.GetEnvironmentVariable("ZENZE_TEST_SQLSERVER_IMAGE") ?? "mcr.microsoft.com/mssql/server:2025-latest").Build();
 

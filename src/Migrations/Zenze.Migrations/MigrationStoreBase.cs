@@ -10,7 +10,7 @@ using Zenze.Queries.Predicates;
 namespace Zenze.Migrations;
 
 /// <summary>
-/// The history table and the lock of the migrations on one database, extended by the package of each database (e.g. Zenze.Migrations.MySql):
+/// Represents the history table and the lock of the migrations on one database, extended by the package of each database (e.g. Zenze.Migrations.MySql):
 /// what changes between the databases is the lock, the type of the columns and how the schema is chosen;
 /// the history is read and written with the query builder, in the dialect of the session. The columns keep the names of the existing histories: <c>version</c>, <c>hash</c>, <c>executionDateTime</c>.
 /// </summary>

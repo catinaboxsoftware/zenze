@@ -11,17 +11,17 @@ namespace Zenze.Tests;
 /// </summary>
 public sealed class ConcurrencyColumnsTests
 {
-    private static readonly ColumnSchema Id = new("id", "int", typeof(int), false, true, false, null, []);
+    private static readonly ColumnSchema _id = new("id", "int", typeof(int), false, true, false, null, []);
 
     /// <summary>
     /// Creates a schema with two tables that have the same columns besides the key
     /// </summary>
     /// <param name="columns">The columns</param>
     /// <returns>The schema</returns>
-    private static DatabaseSchema CreateSchema(params ColumnSchema[] columns) => new("shop", [new TableSchema("a", null, [Id, .. columns], ["id"], []), new TableSchema("b", null, [Id, .. columns], ["id"], [], Schema: "other")]);
+    private static DatabaseSchema CreateSchema(params ColumnSchema[] columns) => new("shop", [new TableSchema("a", null, [_id, .. columns], ["id"], []), new TableSchema("b", null, [_id, .. columns], ["id"], [], Schema: "other")]);
 
     /// <summary>
-    /// A name alone marks the column of every table, a name with the table or with the schema only that one, ignoring case.
+    /// Checks that a name alone marks the column of every table, a name with the table or with the schema only that one, ignoring case.
     /// </summary>
     [Theory]
     [InlineData("version", "ab")]
@@ -35,7 +35,7 @@ public sealed class ConcurrencyColumnsTests
     }
 
     /// <summary>
-    /// A text, a nullable number, a computed column, the key and a missing column are refused; a column the database changes at every update is accepted.
+    /// Checks that a text, a nullable number, a computed column, the key and a missing column are refused; a column the database changes at every update is accepted.
     /// </summary>
     [Fact]
     public void RefusesTheColumnsThatDoNotChangeAtEveryUpdate()
@@ -53,7 +53,7 @@ public sealed class ConcurrencyColumnsTests
     }
 
     /// <summary>
-    /// The generator refuses a table with two concurrency columns.
+    /// Checks that the generator refuses a table with two concurrency columns.
     /// </summary>
     [Fact]
     public void RefusesTwoColumnsInATable()

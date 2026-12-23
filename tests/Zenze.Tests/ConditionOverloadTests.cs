@@ -21,7 +21,7 @@ public sealed class ConditionOverloadTests
     private static string GetWhereSql(PredicateCollection where) => GetMySql(new SelectQuery().From("t").Where(where))["SELECT * FROM `t` WHERE ".Length..];
 
     /// <summary>
-    /// Every comparison of a typed column accepts a value, another column, an expression without a type and a query, and writes its own operator.
+    /// Checks that every comparison of a typed column accepts a value, another column, an expression without a type and a query, and writes its own operator.
     /// </summary>
     [Fact]
     public void ComparisonsOfATypedColumnAcceptValuesColumnsExpressionsAndQueries()
@@ -45,7 +45,7 @@ public sealed class ConditionOverloadTests
     }
 
     /// <summary>
-    /// A column without a type accepts any value, and the conditions on a column of the generated maps cover lists, patterns and ranges, with their negations.
+    /// Checks that a column without a type accepts any value, and the conditions on a column of the generated maps cover lists, patterns and ranges, with their negations.
     /// </summary>
     [Fact]
     public void ConditionsOfUntypedAndTypedColumnsWriteTheirOperators()
@@ -67,7 +67,7 @@ public sealed class ConditionOverloadTests
     }
 
     /// <summary>
-    /// A column that accepts NULL is compared with a column of the same type that does not, and the reverse, and it has its own IN lists.
+    /// Checks that a column that accepts NULL is compared with a column of the same type that does not, and the reverse, and it has its own IN lists.
     /// </summary>
     [Fact]
     public void NullableColumnsAreComparedWithColumnsThatAreNot()

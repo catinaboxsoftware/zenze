@@ -38,15 +38,9 @@ public static class JsonColumns
             Columns = [.. table.Columns.Select(column =>
             {
                 string[] entries = [.. types.Keys.Where(entry => new[] { $"{table.Name}.{column.Name}", $"{table.Schema ?? schema.Name}.{table.Name}.{column.Name}" }.Contains(entry, StringComparer.OrdinalIgnoreCase))];
-                if (entries.Length == 0)
-                {
-                    return column;
-                }
+                if (entries.Length == 0) return column;
                 found.UnionWith(entries);
-                if (column.ClrType != typeof(string) || column.EnumValues.Count > 0 || column.IsTextGuid || table.PrimaryKey.Contains(column.Name) || table.ForeignKeys.Any(key => key.Columns.Contains(column.Name)))
-                {
-                    throw new InvalidOperationException($"The column {table.Name}.{column.Name} ({column.DatabaseType}) cannot be read as JSON: it must hold text or JSON, outside the keys");
-                }
+                if (column.ClrType != typeof(string) || column.EnumValues.Count > 0 || column.IsTextGuid || table.PrimaryKey.Contains(column.Name) || table.ForeignKeys.Any(key => key.Columns.Contains(column.Name))) throw new InvalidOperationException($"The column {table.Name}.{column.Name} ({column.DatabaseType}) cannot be read as JSON: it must hold text or JSON, outside the keys");
                 return column with { JsonType = types[entries[0]] };
             })]
         })];

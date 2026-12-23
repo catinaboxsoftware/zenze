@@ -44,11 +44,13 @@ public sealed partial class OptimizerHint
     /// Gets the hint name
     /// </summary>
     public string Name { get; }
+
     /// <summary>
     /// Gets the arguments, written between the parentheses
     /// </summary>
     /// <exception cref="ArgumentException">Thrown when the arguments contain a comment delimiter</exception>
     public string Arguments => CheckArguments(_getArguments());
+
     /// <summary>
     /// Gets whether the hint applies to the whole statement rather than to a query block
     /// </summary>

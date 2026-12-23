@@ -50,17 +50,11 @@ public static class ScaffoldRunner
         string[] unknownTables = [.. excludedTables.Where(excluded => schema.Tables.All(table => table.Name != excluded))];
         if (unknownTables.Length > 0) throw new InvalidOperationException($"The tables to exclude {string.Join(", ", unknownTables)} are not in the database {schema.Name}");
         string[] unknownViews = [.. (arguments.Views ?? []).Where(view => view != SchemaComposer.ALL_VIEWS && !schema.Tables.Any(table => table.IsView && table.Name == view))];
-        if (unknownViews.Length > 0)
-        {
-            throw new InvalidOperationException($"The views {string.Join(", ", unknownViews)} are not in the database {schema.Name}");
-        }
+        if (unknownViews.Length > 0) throw new InvalidOperationException($"The views {string.Join(", ", unknownViews)} are not in the database {schema.Name}");
         schema = schema with { Tables = [.. schema.Tables.Where(table => !excludedTables.Contains(table.Name))] };
 
         //rifiuto una vista senza colonne, che il database non riesce più a leggere, invece di generare una classe vuota
-        if (schema.Tables.FirstOrDefault(table => table.IsView && table.Columns.Count == 0) is { } brokenView)
-        {
-            throw new InvalidOperationException($"The database gives no columns for the view {brokenView.Name}, probably because a table it reads no longer exists: fix the view, or leave it out with --exclude-table {brokenView.Name}");
-        }
+        if (schema.Tables.FirstOrDefault(table => table.IsView && table.Columns.Count == 0) is { } brokenView) throw new InvalidOperationException($"The database gives no columns for the view {brokenView.Name}, probably because a table it reads no longer exists: fix the view, or leave it out with --exclude-table {brokenView.Name}");
 
         //raccolgo i modelli delle tabelle esterne effettivamente usate dalle chiavi e dai percorsi dichiarati
         Dictionary<string, DatabaseSchema> catalogs = new() { [schema.Name] = schema };
@@ -84,10 +78,7 @@ public static class ScaffoldRunner
         HashSet<string> removedColumns = [];
         while (pending.TryDequeue(out var requested))
         {
-            if (models.ContainsKey(requested) || (requested.Schema == schema.Name && excludedTables.Contains(requested.Table)))
-            {
-                continue;
-            }
+            if (models.ContainsKey(requested) || (requested.Schema == schema.Name && excludedTables.Contains(requested.Table))) continue;
             if (!catalogs.TryGetValue(requested.Schema, out DatabaseSchema? catalog) || !catalog.Tables.Any(table => table.Name == requested.Table))
             {
                 string[] externalGuidColumns = arguments.GuidColumns.Where(column =>
@@ -117,17 +108,11 @@ public static class ScaffoldRunner
 
         //rifiuto una colonna da escludere che nessun modello ha, quasi sempre un errore di battitura, e una a cui punta una foreign key
         string? unknownColumn = exclusions.Columns.FirstOrDefault(column => !removedColumns.Contains(column) && !excludedTables.Contains(column.Split('.')[^2]));
-        if (unknownColumn != null)
-        {
-            throw new InvalidOperationException($"The column to exclude {unknownColumn} does not belong to a generated model");
-        }
+        if (unknownColumn != null) throw new InvalidOperationException($"The column to exclude {unknownColumn} does not belong to a generated model");
         foreach (((string modelSchema, string modelTable), TableSchema model) in models)
         {
             ForeignKeySchema? broken = model.ForeignKeys.FirstOrDefault(key => models.TryGetValue((key.ReferencedSchema ?? modelSchema, key.ReferencedTable), out TableSchema? referenced) && key.ReferencedColumns.Any(column => referenced.Columns.All(item => !string.Equals(item.Name, column, StringComparison.OrdinalIgnoreCase))));
-            if (broken != null)
-            {
-                throw new InvalidOperationException($"The foreign key {broken.Name} of {modelTable} refers to a column of {broken.ReferencedTable} that is left out: keep the column");
-            }
+            if (broken != null) throw new InvalidOperationException($"The foreign key {broken.Name} of {modelTable} refers to a column of {broken.ReferencedTable} that is left out: keep the column");
         }
 
         //rifiuto gli override qualificati che nessun modello importato ha potuto applicare
@@ -135,10 +120,7 @@ public static class ScaffoldRunner
         {
             string[] parts = guid.Split('.');
             bool excluded = string.Equals(parts[0], schema.Name, StringComparison.Ordinal) && excludedTables.Contains(parts[1]);
-            if (!excluded && !models.Any(model => string.Equals(model.Key.Schema, parts[0], StringComparison.Ordinal) && string.Equals(model.Key.Table, parts[1], StringComparison.OrdinalIgnoreCase) && model.Value.Columns.Any(column => string.Equals(column.Name, parts[2], StringComparison.OrdinalIgnoreCase))))
-            {
-                throw new InvalidOperationException($"The GUID column {guid} does not belong to a generated model");
-            }
+            if (!excluded && !models.Any(model => string.Equals(model.Key.Schema, parts[0], StringComparison.Ordinal) && string.Equals(model.Key.Table, parts[1], StringComparison.OrdinalIgnoreCase) && model.Value.Columns.Any(column => string.Equals(column.Name, parts[2], StringComparison.OrdinalIgnoreCase)))) throw new InvalidOperationException($"The GUID column {guid} does not belong to a generated model");
         }
         schema = JsonColumns.Mark(ConcurrencyColumns.Mark(schema with { Tables = models.Values.ToArray() }, arguments.ConcurrencyColumns ?? []), arguments.JsonColumns ?? new Dictionary<string, string>());
 

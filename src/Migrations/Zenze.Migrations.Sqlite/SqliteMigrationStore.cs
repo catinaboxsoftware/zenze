@@ -6,7 +6,7 @@ using Zenze.Queries;
 namespace Zenze.Migrations.Sqlite;
 
 /// <summary>
-/// The history of the migrations on SQLite. There is no lock between instances: each script runs in an immediate transaction, which SQLite gives to one connection at a time,
+/// Represents the history of the migrations on SQLite. There is no lock between instances: each script runs in an immediate transaction, which SQLite gives to one connection at a time,
 /// and inside it the history is read again, so a script applied meanwhile by another instance is skipped. The scripts run in the main database: a schema is refused.
 /// </summary>
 /// <param name="session">The session on the database</param>

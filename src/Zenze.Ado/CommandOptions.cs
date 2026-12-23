@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Ado;
 
 /// <summary>
-/// The options of a command run from SQL text: its parameters and whether to prepare it on the server.
+/// Represents the options of a command run from SQL text: its parameters and whether to prepare it on the server.
 /// A dictionary of parameters converts to options by itself, so <c>ExecuteAsync(sql, parameters)</c> needs no <c>new</c>.
 /// The options are properties and not constructor parameters, so that a new one can be added without changing the calls already written.
 /// </summary>

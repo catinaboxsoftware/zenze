@@ -23,7 +23,7 @@ public sealed class MySqlOptimizerHintTests
     }
 
     /// <summary>
-    /// The hints on the order of the joins and on the join algorithms are written with the tables given as names or as mapped tables, which use their alias.
+    /// Checks that the hints on the order of the joins and on the join algorithms are written with the tables given as names or as mapped tables, which use their alias.
     /// </summary>
     [Fact]
     public void JoinHintsAcceptNamesAndMappedTables()
@@ -58,7 +58,7 @@ public sealed class MySqlOptimizerHintTests
     }
 
     /// <summary>
-    /// The hints on the indexes are written with the table given as a name or as a mapped table, and an empty index name is refused.
+    /// Checks that the hints on the indexes are written with the table given as a name or as a mapped table, and an empty index name is refused.
     /// </summary>
     [Fact]
     public void IndexHintsAcceptNamesAndMappedTables()

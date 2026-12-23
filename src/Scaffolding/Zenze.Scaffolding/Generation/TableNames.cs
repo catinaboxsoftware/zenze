@@ -15,12 +15,12 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.Generation;
 
 /// <summary>
-/// The C# names generated for a table: the entity, its enumerations, its table map, its crudder (or the reader of a view) and the property of each column
+/// Represents the C# names generated for a table: the entity, its enumerations, its table map, its crudder (or the reader of a view) and the property of each column
 /// </summary>
 public sealed class TableNames
 {
     /// <summary>
-    /// Namespaces imported by the generated code, and by the implicit usings of a project (System.IO, System.Linq, System.Net.Http):
+    /// Holds the namespaces imported by the generated code, and by the implicit usings of a project (System.IO, System.Linq, System.Net.Http):
     /// a class named like a public type of one of them would be an ambiguous reference
     /// </summary>
     private static readonly HashSet<string> IMPORTED_NAMESPACES = ["System", "System.Collections.Generic", "System.Data.Common", "System.IO", "System.Linq", "System.Net.Http", "System.Threading", "System.Threading.Tasks", "Zenze.Orm", "Zenze.Queries", "Zenze.Queries.Expressions", "Zenze.Queries.Mapping"];

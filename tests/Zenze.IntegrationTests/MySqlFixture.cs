@@ -15,7 +15,7 @@ namespace Zenze.IntegrationTests;
 public sealed class MySqlFixture : IAsyncLifetime
 {
     /// <summary>
-    /// The MySQL server container
+    /// Holds the MySQL server container
     /// </summary>
     private readonly MySqlContainer _container = new MySqlBuilder("mysql:9.7").Build();
 
@@ -29,10 +29,7 @@ public sealed class MySqlFixture : IAsyncLifetime
     /// </summary>
     public async Task InitializeAsync()
     {
-        if (Environment.GetEnvironmentVariable("ZENZE_TEST_MYSQL") == null)
-        {
-            await _container.StartAsync();
-        }
+        if (Environment.GetEnvironmentVariable("ZENZE_TEST_MYSQL") == null) await _container.StartAsync();
         await ExecuteAsync("""
             CREATE TABLE users (
                 id INT PRIMARY KEY,

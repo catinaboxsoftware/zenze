@@ -19,7 +19,7 @@ namespace Zenze.Tests;
 public sealed class SchemaTests
 {
     /// <summary>
-    /// A map with a schema writes it before the table in every dialect, the columns use the alias or the qualified name, and the inserts write it too.
+    /// Checks that a map with a schema writes it before the table in every dialect, the columns use the alias or the qualified name, and the inserts write it too.
     /// </summary>
     [Fact]
     public void WritesTheSchemaBeforeTheTable()
@@ -42,7 +42,7 @@ public sealed class SchemaTests
     }
 
     /// <summary>
-    /// The crudders and maps of a factory take its default schema, unless another one is given; the same table in two schemas can be joined without aliases.
+    /// Checks that the crudders and maps of a factory take its default schema, unless another one is given; the same table in two schemas can be joined without aliases.
     /// </summary>
     [Fact]
     public async Task FactoryUsesItsDefaultSchema()
@@ -69,7 +69,7 @@ public sealed class SchemaTests
     }
 
     /// <summary>
-    /// A crudder created on a map created before uses that same map, with its alias and schema, and the hooks of the factory.
+    /// Checks that a crudder created on a map created before uses that same map, with its alias and schema, and the hooks of the factory.
     /// </summary>
     [Fact]
     public async Task CrudderUsesAnExistingTableMap()

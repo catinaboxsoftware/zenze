@@ -54,10 +54,7 @@ public static class ExclusionScenario
         {
             await session.ExecuteAsync("DROP TABLE ex_sites");
             await session.ExecuteAsync("DROP TABLE ex_stores");
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
     }
 
@@ -89,10 +86,7 @@ public static class ExclusionScenario
             await session.ExecuteAsync("DROP TABLE ex_shops");
             await session.ExecuteAsync("DROP TABLE ex_geo.ex_places");
             await session.ExecuteAsync("DROP SCHEMA ex_geo");
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
     }
 }

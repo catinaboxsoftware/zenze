@@ -41,10 +41,7 @@ internal static class RelationMethods
             string identity = JsonSerializer.Serialize(path.Select(step => new { step.SourceSchema, step.SourceTable, step.TargetSchema, step.TargetTable, step.Columns }));
             if (methodNames.TryGetValue(methodName, out string? previous))
             {
-                if (previous == identity)
-                {
-                    continue;
-                }
+                if (previous == identity) continue;
                 throw new InvalidOperationException($"Different relation paths both give the relationship method {methodName} on {names.Crudder}: distinguish their source columns");
             }
             methodNames.Add(methodName, identity);
@@ -67,10 +64,7 @@ internal static class RelationMethods
             }
             code.Append("    /// <param name=\"cancellationToken\">Cancels the operation</param>\n");
             code.Append($"    /// <returns>{returnsText}</returns>\n");
-            if (!isMany)
-            {
-                code.Append("    /// <exception cref=\"InvalidOperationException\">Thrown when a single-valued relation returns multiple rows</exception>\n");
-            }
+            if (!isMany) code.Append("    /// <exception cref=\"InvalidOperationException\">Thrown when a single-valued relation returns multiple rows</exception>\n");
             string asyncPart = isMany ? "" : "async ";
             string manyParameters = isMany ? $"Func<{nodeNames[^1].TableMap}, PredicateCollection>? where = null, Func<{nodeNames[^1].TableMap}, IReadOnlyList<(ISqlExpression Column, SortDirection Direction)>>? orderBy = null, long? limit = null, " : "";
             code.Append($"    public {asyncPart}Task<{returnType}> {methodName}({names.Entity} entity, {manyParameters}CancellationToken cancellationToken = default)\n");
@@ -124,24 +118,15 @@ internal static class RelationMethods
                 {
                     code.Append($"        relation.AddComparison(Table.{names.Properties[key]}.As<object?>(), Table.{names.Properties[key]}.GetDbValue(entity.{names.Properties[key]}));\n");
                 }
-                if (isMany)
-                {
-                    code.Append($"        if (where != null)\n        {{\n            relation.AddNested(where({parameters[^1]}));\n        }}\n");
-                }
+                if (isMany) code.Append($"        if (where != null)\n        {{\n            relation.AddNested(where({parameters[^1]}));\n        }}\n");
                 code.Append("        relatedQuery.Where(relation);\n");
-                if (isMany)
-                {
-                    code.Append($"        foreach ((ISqlExpression column, SortDirection direction) in orderBy?.Invoke({parameters[^1]}) ?? [])\n        {{\n            relatedQuery.OrderBy(column, direction);\n        }}\n");
-                }
+                if (isMany) code.Append($"        foreach ((ISqlExpression column, SortDirection direction) in orderBy?.Invoke({parameters[^1]}) ?? [])\n        {{\n            relatedQuery.OrderBy(column, direction);\n        }}\n");
                 foreach (string key in target.PrimaryKey)
                 {
                     code.Append($"        relatedQuery.OrderBy({parameters[^1]}.{targetNames.Properties[key]});\n");
                 }
             }
-            if (isMany && path.Count == 1)
-            {
-                code.Append("        if (where != null)\n        {\n            relation.AddNested(where(relatedTable));\n        }\n");
-            }
+            if (isMany && path.Count == 1) code.Append("        if (where != null)\n        {\n            relation.AddNested(where(relatedTable));\n        }\n");
             //verifico che una relazione dichiarata singola non nasconda risultati multipli
             if (isMany)
             {

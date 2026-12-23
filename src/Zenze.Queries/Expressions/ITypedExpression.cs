@@ -1,7 +1,7 @@
 namespace Zenze.Queries.Expressions;
 
 /// <summary>
-/// An expression with the .NET type of its values (e.g. a column of a generated map, or an expression typed with <c>As&lt;T&gt;()</c>):
+/// Represents an expression with the .NET type of its values (e.g. a column of a generated map, or an expression typed with <c>As&lt;T&gt;()</c>):
 /// the conditions on it accept only values of that type, so a value of another type is a compile error, and convert them as the database stores them
 /// </summary>
 /// <typeparam name="T">The .NET type of the values</typeparam>

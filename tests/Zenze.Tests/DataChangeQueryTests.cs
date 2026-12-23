@@ -61,7 +61,7 @@ public sealed class DataChangeQueryTests
     }
 
     /// <summary>
-    /// The conflict handling depends on the dialect: row alias in MySQL, EXCLUDED in standard SQL, and a no-op update in MySQL to ignore duplicates.
+    /// Checks that the conflict handling depends on the dialect: row alias in MySQL, EXCLUDED in standard SQL, and a no-op update in MySQL to ignore duplicates.
     /// </summary>
     [Fact]
     public void InsertConflictDependsOnTheDialect()
@@ -83,7 +83,7 @@ public sealed class DataChangeQueryTests
     }
 
     /// <summary>
-    /// UPDATE writes the assignments after the tables; joins, ORDER BY and LIMIT are written by MySQL and refused by standard SQL.
+    /// Checks that UPDATE writes the assignments after the tables; joins, ORDER BY and LIMIT are written by MySQL and refused by standard SQL.
     /// </summary>
     [Fact]
     public void UpdateWritesAssignmentsJoinsAndLimit()
@@ -105,7 +105,7 @@ public sealed class DataChangeQueryTests
     }
 
     /// <summary>
-    /// DELETE on one table, and with joins in MySQL, where the rows are deleted from the first table.
+    /// Checks that DELETE on one table, and with joins in MySQL, where the rows are deleted from the first table.
     /// </summary>
     [Fact]
     public void DeleteWritesSingleTableOrJoinedTarget()
@@ -121,7 +121,7 @@ public sealed class DataChangeQueryTests
     }
 
     /// <summary>
-    /// UPDATE and DELETE without WHERE conditions are refused unless every row is explicitly allowed.
+    /// Checks that UPDATE and DELETE without WHERE conditions are refused unless every row is explicitly allowed.
     /// </summary>
     [Fact]
     public void UpdateAndDeleteWithoutConditionsAreRefused()

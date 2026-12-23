@@ -13,7 +13,7 @@ namespace Zenze.Tests;
 public sealed class WrappedNameCacheTests
 {
     /// <summary>
-    /// A qualified name and a table with a column are wrapped as in the first call, also when repeated, and the second call gives the very text kept by the first.
+    /// Checks that a qualified name and a table with a column are wrapped as in the first call, also when repeated, and the second call gives the very text kept by the first.
     /// </summary>
     [Fact]
     public void WrappedNamesAreKeptAndAreTheSameWhenRepeated()
@@ -30,7 +30,7 @@ public sealed class WrappedNameCacheTests
     }
 
     /// <summary>
-    /// Once the cache is full the names already kept stay kept, and the new ones are wrapped correctly but are not kept.
+    /// Checks that once the cache is full the names already kept stay kept, and the new ones are wrapped correctly but are not kept.
     /// </summary>
     [Fact]
     public void NamesPastTheLimitAreWrappedButNotKept()

@@ -29,7 +29,7 @@ public sealed class RelatedCrudderTests
         TableSchema children = new("children", null, [new ColumnSchema("id", "int", typeof(int), false, false, false, null, []), new ColumnSchema("tenant_id", "int", typeof(int), false, false, false, null, []), new ColumnSchema("parent_id", "int", typeof(int), true, false, false, null, []), kind, new ColumnSchema("code", "text", typeof(string), true, false, false, null, [])], ["id"], [new ForeignKeySchema("parent", ["tenant_id", "parent_id"], "parents", ["tenant_id", "id"]), new ForeignKeySchema("kind", ["kind"], "parents", ["kind"]), new ForeignKeySchema("code", ["code"], "parents", ["code"]), new ForeignKeySchema("missing", ["id"], "excluded", ["id"]), new ForeignKeySchema("duplicate", ["tenant_id", "parent_id"], "parents", ["tenant_id", "id"])]);
         DatabaseSchema schema = new("shop", [parents, children]);
         IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Related.Data", SchemaAliases: new Dictionary<string, string> { ["shop"] = "tenant_#", ["tenant_#"] = "should_not_chain" })).CreateFiles(schema);
-        const string checks = """
+        const string CHECKS = """
             using System;
             using System.Data;
             using System.Threading.Tasks;
@@ -116,7 +116,7 @@ public sealed class RelatedCrudderTests
 
         //compilo ed eseguo il codice generato senza database, verificando il contratto pubblico e le query osservate dalla sessione
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("RelatedGenerated", files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)).Append(CSharpSyntaxTree.ParseText(checks)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedCrudderTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("RelatedGenerated", files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)).Append(CSharpSyntaxTree.ParseText(CHECKS)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedCrudderTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var result = compilation.Emit(stream);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

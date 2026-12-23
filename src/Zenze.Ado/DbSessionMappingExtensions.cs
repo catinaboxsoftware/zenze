@@ -45,10 +45,7 @@ public static class DbSessionMappingExtensions
     public static async Task<TRow?> GetRowAsync<TRow>(this IDbSession session, string sql, CommandOptions? options = null, CancellationToken cancellationToken = default)
     {
         await using DbCommandReader result = await session.GetReaderAsync(sql, options, cancellationToken);
-        if (!await result.Reader.ReadAsync(cancellationToken))
-        {
-            return default;
-        }
+        if (!await result.Reader.ReadAsync(cancellationToken)) return default;
         return RowMapper<TRow>.Get(result.Reader)(result.Reader);
     }
 }

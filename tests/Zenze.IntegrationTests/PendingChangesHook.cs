@@ -7,12 +7,12 @@ using Zenze.Queries;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// A crudder hook that collects the writes of a transaction and writes them together just before its commit, as an activity log does
+/// Represents a crudder hook that collects the writes of a transaction and writes them together just before its commit, as an activity log does
 /// </summary>
 public sealed class PendingChangesHook : ICrudderHook
 {
     /// <summary>
-    /// The writes not yet logged
+    /// Holds the writes not yet logged
     /// </summary>
     private readonly List<string> _pending = [];
 

@@ -8,40 +8,40 @@ namespace Zenze.Queries.Expressions;
 public static class SqlWindow
 {
     /// <summary>
-    /// A window starting with <c>PARTITION BY</c> columns
+    /// Creates a window starting with <c>PARTITION BY</c> columns
     /// </summary>
     /// <param name="columnNames">The column names, optionally qualified</param>
     public static WindowSpec PartitionBy(params string[] columnNames) => WindowSpec.Empty.PartitionBy(columnNames);
 
     /// <summary>
-    /// A window starting with <c>PARTITION BY</c> mapped columns or expressions
+    /// Creates a window starting with <c>PARTITION BY</c> mapped columns or expressions
     /// </summary>
     /// <param name="expressions">Mapped columns or expressions</param>
     public static WindowSpec PartitionBy(params ISqlExpression[] expressions) => WindowSpec.Empty.PartitionBy(expressions);
 
     /// <summary>
-    /// A window starting with <c>ORDER BY</c> a column
+    /// Creates a window starting with <c>ORDER BY</c> a column
     /// </summary>
     /// <param name="columnName">The column name, optionally qualified</param>
     /// <param name="direction">The sort direction</param>
     public static WindowSpec OrderBy(string columnName, SortDirection direction = SortDirection.Ascending) => WindowSpec.Empty.OrderBy(columnName, direction);
 
     /// <summary>
-    /// A window starting with <c>ORDER BY</c> a mapped column or an expression
+    /// Creates a window starting with <c>ORDER BY</c> a mapped column or an expression
     /// </summary>
     /// <param name="expression">A mapped column or an expression</param>
     /// <param name="direction">The sort direction</param>
     public static WindowSpec OrderBy(ISqlExpression expression, SortDirection direction = SortDirection.Ascending) => WindowSpec.Empty.OrderBy(expression, direction);
 
     /// <summary>
-    /// A window with only a frame counted in rows: <c>ROWS BETWEEN start AND end</c>
+    /// Creates a window with only a frame counted in rows: <c>ROWS BETWEEN start AND end</c>
     /// </summary>
     /// <param name="start">The first row of the frame</param>
     /// <param name="end">The last row of the frame</param>
     public static WindowSpec Rows(WindowFrameBound start, WindowFrameBound end) => WindowSpec.Empty.Rows(start, end);
 
     /// <summary>
-    /// A window with only a frame by value distance: <c>RANGE BETWEEN start AND end</c>
+    /// Creates a window with only a frame by value distance: <c>RANGE BETWEEN start AND end</c>
     /// </summary>
     /// <param name="start">The first bound of the frame</param>
     /// <param name="end">The last bound of the frame</param>

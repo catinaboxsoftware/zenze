@@ -27,10 +27,7 @@ public static class SchemaAliasMapping
     public static string GetPhysicalName(string generatedSchema, IReadOnlyDictionary<string, string>? aliases)
     {
         string[] matches = aliases?.Where(pair => pair.Value == generatedSchema).Select(pair => pair.Key).ToArray() ?? [];
-        if (matches.Length > 1)
-        {
-            throw new InvalidOperationException($"The generated schema {generatedSchema} refers to multiple physical schemas");
-        }
+        if (matches.Length > 1) throw new InvalidOperationException($"The generated schema {generatedSchema} refers to multiple physical schemas");
         return matches.Length == 1 ? matches[0] : generatedSchema;
     }
 

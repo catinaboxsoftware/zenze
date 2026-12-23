@@ -19,7 +19,7 @@ namespace Zenze.Tests;
 public sealed class DriverDependencyTests
 {
     /// <summary>
-    /// The dialects and the crudder extensions do not reference any ADO.NET driver
+    /// Checks that the dialects and the crudder extensions do not reference any ADO.NET driver
     /// </summary>
     /// <param name="type">A type of the package</param>
     [Theory]
@@ -35,7 +35,7 @@ public sealed class DriverDependencyTests
     public void PackagesWithoutADriverNameReferenceNoDriver(Type type) => Assert.DoesNotContain(type.Assembly.GetReferencedAssemblies(), reference => reference.Name is "MySqlConnector" or "Npgsql" or "Microsoft.Data.Sqlite" or "Microsoft.Data.SqlClient");
 
     /// <summary>
-    /// The registration extensions are in the packages named after their driver, which reference it
+    /// Checks that the registration extensions are in the packages named after their driver, which reference it
     /// </summary>
     /// <param name="type">The registration extensions</param>
     /// <param name="driver">The assembly of the driver</param>

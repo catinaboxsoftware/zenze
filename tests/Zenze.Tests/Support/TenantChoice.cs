@@ -1,7 +1,7 @@
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// The tenant chosen in a scope, as a request would choose it from its host, to check the registrations that resolve the database for each scope
+/// Represents the tenant chosen in a scope, as a request would choose it from its host, to check the registrations that resolve the database for each scope
 /// </summary>
 public sealed class TenantChoice
 {

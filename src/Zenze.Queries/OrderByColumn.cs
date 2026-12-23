@@ -12,14 +12,17 @@ internal class OrderByColumn : IQueryStub
     /// Gets or sets the column name (optionally qualified, e.g. "u.name")
     /// </summary>
     public string? ColumnName { get; set; }
+
     /// <summary>
     /// Gets or sets an SQL expression (e.g. <c>SqlExpression.Count()</c>)
     /// </summary>
     public ISqlExpression? Expression { get; set; }
+
     /// <summary>
     /// Gets or sets a raw expression, written as-is (including any direction it contains)
     /// </summary>
     public string? Raw { get; set; }
+
     /// <summary>
     /// Gets or sets the sort direction. Ignored for raw expressions.
     /// </summary>

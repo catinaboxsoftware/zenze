@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// A DELETE query, independent of the database: the SQL dialect is chosen only when the query is built
+/// Represents a DELETE query, independent of the database: the SQL dialect is chosen only when the query is built
 /// </summary>
 public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
 {
@@ -16,7 +16,7 @@ public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
     /// <returns>The updated query</returns>
     public DeleteQuery From(string tableName, string? alias = null)
     {
-        AddSourceTable(NamedTable((tableName, alias)));
+        AddSourceTable(CreateNamedTable((tableName, alias)));
         return Self;
     }
 
@@ -27,7 +27,7 @@ public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
     /// <returns>The updated query</returns>
     public DeleteQuery From(TableMapBase table)
     {
-        AddSourceTable(MappedTable(table));
+        AddSourceTable(CreateMappedTable(table));
         return Self;
     }
 

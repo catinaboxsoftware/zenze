@@ -84,10 +84,7 @@ public sealed class TableMapFactory(QuerySession? session = null, string? schema
         Dictionary<string, string> typeSchemas = new(StringComparer.Ordinal);
         foreach (string reference in TTableMap.TypeSchemaReferences)
         {
-            if (!typeSchemas.ContainsKey(reference))
-            {
-                typeSchemas.Add(reference, TableMapNames.ResolveTypeSchema(reference, resolve));
-            }
+            if (!typeSchemas.ContainsKey(reference)) typeSchemas.Add(reference, TableMapNames.ResolveTypeSchema(reference, resolve));
         }
         return TTableMap.Create(alias, physicalSchema, typeSchemas);
     }

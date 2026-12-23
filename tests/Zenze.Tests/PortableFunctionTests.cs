@@ -14,17 +14,17 @@ using Zenze.Tests.Support;
 namespace Zenze.Tests;
 
 /// <summary>
-/// The functions every database writes in its own syntax: the parts of a date, the conversions to portable types and the LIKE ignoring case
+/// Checks the functions every database writes in its own syntax: the parts of a date, the conversions to portable types and the LIKE ignoring case
 /// </summary>
 public sealed class PortableFunctionTests
 {
     /// <summary>
-    /// The dialects under test, with a name for the messages
+    /// Holds the dialects under test, with a name for the messages
     /// </summary>
     private static readonly (string Name, SqlDialectBase Dialect)[] DIALECTS = [("MySQL", MySqlDialect.Instance), ("MariaDB", MariaDbDialect.Instance), ("PostgreSQL", PostgreSqlDialect.Instance), ("SQLite", SqliteDialect.Instance)];
 
     /// <summary>
-    /// The parts of a date are the functions of MySQL and MariaDB, EXTRACT converted to integer in PostgreSQL and strftime converted to integer in SQLite
+    /// Checks that the parts of a date are the functions of MySQL and MariaDB, EXTRACT converted to integer in PostgreSQL and strftime converted to integer in SQLite
     /// </summary>
     [Fact]
     public void WritesThePartsOfADateForEachDatabase()
@@ -44,7 +44,7 @@ public sealed class PortableFunctionTests
     }
 
     /// <summary>
-    /// The overloads on a mapped column and on an expression write the same part as the one on a column name
+    /// Checks that the overloads on a mapped column and on an expression write the same part as the one on a column name
     /// </summary>
     [Fact]
     public void WritesThePartsOfADateOnColumnsAndExpressions()
@@ -57,7 +57,7 @@ public sealed class PortableFunctionTests
     }
 
     /// <summary>
-    /// A cast to a portable type is written with the type name of each database, and dates in SQLite with its date functions
+    /// Checks that a cast to a portable type is written with the type name of each database, and dates in SQLite with its date functions
     /// </summary>
     [Fact]
     public void WritesCastsToPortableTypesForEachDatabase()
@@ -81,7 +81,7 @@ public sealed class PortableFunctionTests
     }
 
     /// <summary>
-    /// The casts on a mapped column and on an expression, and the standard dialect, use the same type names; an invalid type is refused
+    /// Checks that the casts on a mapped column and on an expression, and the standard dialect, use the same type names; an invalid type is refused
     /// </summary>
     [Fact]
     public void CastsColumnsAndExpressionsToPortableTypes()
@@ -94,7 +94,7 @@ public sealed class PortableFunctionTests
     }
 
     /// <summary>
-    /// A subquery in SELECT or WHERE refers to the alias of the outer query: a column name qualified with the outer alias is written as it is
+    /// Checks that a subquery in SELECT or WHERE refers to the alias of the outer query: a column name qualified with the outer alias is written as it is
     /// </summary>
     [Fact]
     public void WritesCorrelatedSubqueriesWithTheAliasOfTheOuterQuery()

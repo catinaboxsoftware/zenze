@@ -30,18 +30,12 @@ public static class PostgreSqlCrudderExtensions
     /// <returns>The number of rows inserted</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity</exception>
     /// <exception cref="NotSupportedException">Thrown when the session is not on PostgreSQL, or an array column has a value: unnest would expand it to more rows, so use <c>BulkInsertAsync</c></exception>
-    public static Task<int> BulkInsertUnnestAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
-        where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : TableMapBase, ITableMap<TTableMap>
-        where TEntity : EntityBase<TEntity>, new()
+    public static Task<int> BulkInsertUnnestAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) where TSelf : CrudderBase<TSelf, TTableMap, TEntity> where TTableMap : TableMapBase, ITableMap<TTableMap> where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.BulkWriteAsync(entities, (session, columns, rows, ct) =>
         {
-            if (session.Provider != DatabaseProvider.PostgreSql)
-            {
-                throw new NotSupportedException($"BulkInsertUnnestAsync needs a session on PostgreSQL, not {session.Dialect.GetType().Name}");
-            }
+            if (session.Provider != DatabaseProvider.PostgreSql) throw new NotSupportedException($"BulkInsertUnnestAsync needs a session on PostgreSQL, not {session.Dialect.GetType().Name}");
 
             //trasformo ogni colonna in un array da espandere, o in NULL se non ha valori: il suo tipo lo dà la colonna della tabella
             List<ISqlExpression> expressions = [];
@@ -57,10 +51,7 @@ public static class PostgreSqlCrudderExtensions
                     expressions.Add(SqlExpression.Raw("NULL"));
                     continue;
                 }
-                if (type.IsArray && type != typeof(byte[]) || typeof(ISqlExpression).IsAssignableFrom(type))
-                {
-                    throw new NotSupportedException($"The values of the column {columns[i].Name} cannot be read from an array, because they are arrays themselves or SQL expressions: use BulkInsertAsync");
-                }
+                if (type.IsArray && type != typeof(byte[]) || typeof(ISqlExpression).IsAssignableFrom(type)) throw new NotSupportedException($"The values of the column {columns[i].Name} cannot be read from an array, because they are arrays themselves or SQL expressions: use BulkInsertAsync");
 
                 //uso sempre il tipo nullable, che accetta i NULL e distingue una colonna di byte da un valore binario
                 Array array = Array.CreateInstance(type.IsValueType ? typeof(Nullable<>).MakeGenericType(type) : type, values.Length);
@@ -75,10 +66,7 @@ public static class PostgreSqlCrudderExtensions
 
             //senza nessun array conto le righe con una serie di interi
             SelectQuery selectQuery = new SelectQuery().Select([.. expressions]);
-            if (!hasArray)
-            {
-                selectQuery.From(new SelectQuery().Select(SqlExpression.Func("generate_series", SqlExpression.Int(1), SqlExpression.Int(rows.Count))), "source");
-            }
+            if (!hasArray) selectQuery.From(new SelectQuery().Select(SqlExpression.Func("generate_series", SqlExpression.Int(1), SqlExpression.Int(rows.Count))), "source");
             InsertQuery insertQuery = new InsertQuery().Into(crudder.Table).Select(selectQuery, [.. columns]);
             return session.ExecuteAsync(crudder.AddCallerTag(insertQuery, nameof(BulkInsertUnnestAsync)), ct);
         }, cancellationToken);

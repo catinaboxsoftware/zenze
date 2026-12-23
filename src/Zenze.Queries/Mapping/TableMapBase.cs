@@ -19,27 +19,27 @@ namespace Zenze.Queries.Mapping;
 public abstract class TableMapBase(string name, string? alias, string? schema = null, bool hasTriggers = false) : IQueryStub
 {
     /// <summary>
-    /// The table name
+    /// Holds the table name
     /// </summary>
     private readonly string _name = name;
 
     /// <summary>
-    /// The alias, or null for none
+    /// Holds the alias, or null for none
     /// </summary>
     private readonly string? _alias = String.IsNullOrWhiteSpace(alias) ? null : alias;
 
     /// <summary>
-    /// The schema, or null for the default one of the connection
+    /// Holds the schema, or null for the default one of the connection
     /// </summary>
     private readonly string? _schema = TableMapNames.CheckSchema(schema);
 
     /// <summary>
-    /// The mapped columns, read once from <see cref="BuildColumns"/>
+    /// Holds the mapped columns, read once from <see cref="BuildColumns"/>
     /// </summary>
     private IReadOnlyList<ColumnMap>? _columns;
 
     /// <summary>
-    /// The primary key, read once from <see cref="BuildPrimaryKey"/>
+    /// Holds the primary key, read once from <see cref="BuildPrimaryKey"/>
     /// </summary>
     private IReadOnlyList<ColumnMap>? _primaryKey;
 

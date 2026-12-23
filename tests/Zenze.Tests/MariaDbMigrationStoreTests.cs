@@ -14,7 +14,7 @@ namespace Zenze.Tests;
 public sealed class MariaDbMigrationStoreTests
 {
     /// <summary>
-    /// UseMariaDb creates the MariaDB store, a MySQL store with the same lock and history; UseMySql creates the plain MySQL one.
+    /// Checks that UseMariaDb creates the MariaDB store, a MySQL store with the same lock and history; UseMySql creates the plain MySQL one.
     /// </summary>
     [Fact]
     public void UseMariaDbCreatesTheMariaDbStore()

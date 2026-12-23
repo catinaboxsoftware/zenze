@@ -31,10 +31,7 @@ internal sealed partial class Template : EntityBase<Template>
     /// <inheritdoc />
     public override void CopyTo(Template entity, bool includePrimaryKey = false)
     {
-        if (includePrimaryKey)
-        {
-            entity.Id = Id;
-        }
+        if (includePrimaryKey) entity.Id = Id;
     }
 
     #endregion

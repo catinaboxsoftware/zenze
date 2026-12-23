@@ -7,7 +7,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// Base class of every query: explicit parameters, tags and optimizer hints, and the build of the SQL text with a dialect
+/// Provides the base class of every query: explicit parameters, tags and optimizer hints, and the build of the SQL text with a dialect
 /// </summary>
 /// <typeparam name="TQuery">The concrete query type, returned for fluent method chaining</typeparam>
 public abstract class QueryBase<TQuery> : IQuery, IChangeQuery
@@ -165,10 +165,7 @@ public abstract class QueryBase<TQuery> : IQuery, IChangeQuery
         bool skipsConflicts = false;
         foreach (IQueryModifier modifier in Modifiers)
         {
-            if (ctx.Dialect.AppendModifier(ctx, kind, modifier))
-            {
-                continue;
-            }
+            if (ctx.Dialect.AppendModifier(ctx, kind, modifier)) continue;
             if (kind == QueryKind.Insert && modifier is IgnoreModifier)
             {
                 skipsConflicts = true;

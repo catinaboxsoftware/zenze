@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// Where the queries and the crudders of a registration work: the connection string of the server and the default schema of the tables, used by the crudders of Zenze.Orm.
+/// Tells where the queries and the crudders of a registration work: the connection string of the server and the default schema of the tables, used by the crudders of Zenze.Orm.
 /// Registrations with the same connection string share the data source and, in a scope, the session (one connection and one transaction).
 /// </summary>
 /// <param name="connectionString">The connection string of the server</param>

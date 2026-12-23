@@ -5,23 +5,23 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Providers.SqlServer;
 
 /// <summary>
-/// The SQL Server aggregate <c>STRING_AGG(expr, 'separator') [WITHIN GROUP (ORDER BY ...)]</c>. Instances are immutable: <see cref="OrderBy(string, SortDirection)"/> returns a new expression
+/// Represents the SQL Server aggregate <c>STRING_AGG(expr, 'separator') [WITHIN GROUP (ORDER BY ...)]</c>. Instances are immutable: <see cref="OrderBy(string, SortDirection)"/> returns a new expression
 /// </summary>
 /// <remarks>The result is limited to 8,000 bytes unless the values are of a max type: convert them with <c>SqlExpression.Cast(column, SqlDataType.Text)</c> when they can be longer. SQL Server refuses it with ROLLUP, CUBE and GROUPING SETS</remarks>
 public sealed class StringAggExpression : IUntypedExpression
 {
     /// <summary>
-    /// The values to concatenate
+    /// Holds the values to concatenate
     /// </summary>
     private readonly ISqlExpression _argument;
 
     /// <summary>
-    /// The text between the values
+    /// Holds the text between the values
     /// </summary>
     private readonly string _separator;
 
     /// <summary>
-    /// The order of the values, empty for none
+    /// Holds the order of the values, empty for none
     /// </summary>
     private readonly IReadOnlyList<(ISqlExpression Expression, SortDirection Direction)> _orderBy;
 
@@ -77,9 +77,6 @@ public sealed class StringAggExpression : IUntypedExpression
             _orderBy[i].Expression.AppendQueryStub(ctx);
             ctx.Sql.Append(_orderBy[i].Direction == SortDirection.Descending ? " DESC" : " ASC");
         }
-        if (_orderBy.Count > 0)
-        {
-            ctx.Sql.Append(')');
-        }
+        if (_orderBy.Count > 0) ctx.Sql.Append(')');
     }
 }

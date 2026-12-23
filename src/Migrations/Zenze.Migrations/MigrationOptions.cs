@@ -6,7 +6,7 @@ using Zenze.Queries;
 namespace Zenze.Migrations;
 
 /// <summary>
-/// The options of the migrations: where the scripts are, the history table, the lock between instances and a function to run before them
+/// Represents the options of the migrations: where the scripts are, the history table, the lock between instances and a function to run before them
 /// </summary>
 public sealed class MigrationOptions
 {

@@ -21,7 +21,7 @@ namespace Zenze.Tests;
 public sealed class ConfigurationGapTests
 {
     /// <summary>
-    /// The scaffolder accepts the manual GUID policy, the automatic suffix policy and the ORM mode, and the migrator accepts the postgres alias and refuses an unknown option.
+    /// Checks that the scaffolder accepts the manual GUID policy, the automatic suffix policy and the ORM mode, and the migrator accepts the postgres alias and refuses an unknown option.
     /// </summary>
     [Fact]
     public void CommandLineAcceptsEveryNamedValue()
@@ -34,7 +34,7 @@ public sealed class ConfigurationGapTests
     }
 
     /// <summary>
-    /// The data sources are disposed with the application, also the ones created, and a data source that fails to be created is created again at the next request.
+    /// Checks that the data sources are disposed with the application, also the ones created, and a data source that fails to be created is created again at the next request.
     /// </summary>
     [Fact]
     public async Task DataSourcesAreDisposedAndFailedOnesAreCreatedAgain()
@@ -56,7 +56,7 @@ public sealed class ConfigurationGapTests
     }
 
     /// <summary>
-    /// A generated enumeration refuses a text or a value that is not one of its columns, and an INSERT row accepts an expression for a typed column.
+    /// Checks that a generated enumeration refuses a text or a value that is not one of its columns, and an INSERT row accepts an expression for a typed column.
     /// </summary>
     [Fact]
     public void EnumerationsRefuseUnknownValuesAndInsertRowsAcceptExpressions()
@@ -69,7 +69,7 @@ public sealed class ConfigurationGapTests
     }
 
     /// <summary>
-    /// A raw operand is written as given, GROUP_CONCAT accepts an expression, and a window can order by more expressions.
+    /// Checks that a raw operand is written as given, GROUP_CONCAT accepts an expression, and a window can order by more expressions.
     /// </summary>
     [Fact]
     public void RawOperandsGroupConcatOfExpressionsAndWindowsWithMoreOrders()

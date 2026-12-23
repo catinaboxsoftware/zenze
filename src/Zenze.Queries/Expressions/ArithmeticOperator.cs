@@ -6,19 +6,22 @@ namespace Zenze.Queries.Expressions;
 public enum ArithmeticOperator
 {
     /// <summary>
-    /// Addition (+)
+    /// Represents addition (+)
     /// </summary>
     Add,
+
     /// <summary>
-    /// Subtraction (-)
+    /// Represents subtraction (-)
     /// </summary>
     Subtract,
+
     /// <summary>
-    /// Multiplication (*)
+    /// Represents multiplication (*)
     /// </summary>
     Multiply,
+
     /// <summary>
-    /// Division (/)
+    /// Represents division (/)
     /// </summary>
     Divide
 }

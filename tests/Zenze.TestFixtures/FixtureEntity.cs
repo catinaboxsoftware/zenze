@@ -33,37 +33,37 @@ public sealed partial class FixtureEntity : EntityBase<FixtureEntity>
     }
 
     /// <summary>
-    /// Auto-increment primary key
+    /// Gets or sets the auto-increment primary key
     /// </summary>
     public int Id { get => field; set => SetColumn(ref field, value, 0); }
 
     /// <summary>
-    /// Required text
+    /// Gets or sets the required text
     /// </summary>
     public string Name { get => field; set => SetColumn(ref field, value, 1); } = string.Empty;
 
     /// <summary>
-    /// Optional text
+    /// Gets or sets the optional text
     /// </summary>
     public string? Notes { get => field; set => SetColumn(ref field, value, 2); }
 
     /// <summary>
-    /// Date and time of creation
+    /// Gets or sets the date and time of creation
     /// </summary>
     public DateTime CreatedAt { get => field; set => SetColumn(ref field, value, 3); }
 
     /// <summary>
-    /// Publication status
+    /// Gets or sets the publication status
     /// </summary>
     public FixtureEnums.Status Status { get => field; set => SetColumn(ref field, value, 4); }
 
     /// <summary>
-    /// Date and time of the last change, set by the database
+    /// Gets or sets the date and time of the last change, set by the database
     /// </summary>
     public DateTime UpdatedAt { get => field; set => SetColumn(ref field, value, 5); }
 
     /// <summary>
-    /// Length of the name, computed by the database
+    /// Gets or sets the length of the name, computed by the database
     /// </summary>
     public int NameLength { get; internal set; }
 
@@ -75,10 +75,7 @@ public sealed partial class FixtureEntity : EntityBase<FixtureEntity>
     /// <remarks>Reference values are shared; persistence state and original values are not copied</remarks>
     public override void CopyTo(FixtureEntity entity, bool includePrimaryKey = false)
     {
-        if (includePrimaryKey)
-        {
-            entity.Id = Id;
-        }
+        if (includePrimaryKey) entity.Id = Id;
         entity.Name = Name;
         entity.Notes = Notes;
         entity.CreatedAt = CreatedAt;

@@ -9,7 +9,7 @@ namespace Zenze.Queries.Mapping;
 public static class JsonColumn
 {
     /// <summary>
-    /// How the objects become JSON, never null
+    /// Holds how the objects become JSON, never null
     /// </summary>
     private static JsonSerializerOptions _options = JsonSerializerOptions.Web;
 

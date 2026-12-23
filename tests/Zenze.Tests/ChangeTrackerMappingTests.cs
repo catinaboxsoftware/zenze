@@ -30,7 +30,7 @@ public sealed class ChangeTrackerMappingTests
         DatabaseSchema reordered = new("shop", [new TableSchema("ledger", null, [amount, id, name], ["id"], [])]);
         CodeGenerator generator = new(new ScaffoldingOptions("Tracking.Data"));
         var files = generator.CreateFiles(original).Where(file => file.RelativePath.StartsWith("Entities/", StringComparison.Ordinal)).Concat(generator.CreateFiles(reordered).Where(file => !file.RelativePath.StartsWith("Entities/", StringComparison.Ordinal)));
-        const string probe = """
+        const string PROBE = """
             using System;
             using System.Threading.Tasks;
             using Tracking.Data.Crudders;
@@ -78,7 +78,7 @@ public sealed class ChangeTrackerMappingTests
 
         //compilo insieme l'entità originale e il crudder riordinato per riprodurre il disallineamento che prima perdeva l'update
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("TrackingOrderRegression", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(probe)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(ChangeTrackerMappingTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("TrackingOrderRegression", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(PROBE)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(ChangeTrackerMappingTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var emitted = compilation.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
@@ -110,10 +110,7 @@ public sealed class ChangeTrackerMappingTests
             Assert.DoesNotContain("NameLength", text);
             Assert.DoesNotContain("TemplateEnums.Status", text);
             Assert.DoesNotContain("NotSupportedException", text);
-            if (type.Name != "TemplateEnums")
-            {
-                Assert.Contains("#region SchemaMembers", text);
-            }
+            if (type.Name != "TemplateEnums") Assert.Contains("#region SchemaMembers", text);
         }
     }
 }

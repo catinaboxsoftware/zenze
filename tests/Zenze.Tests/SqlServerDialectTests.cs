@@ -22,7 +22,7 @@ namespace Zenze.Tests;
 public sealed class SqlServerDialectTests
 {
     /// <summary>
-    /// A SELECT writes TOP or OFFSET and FETCH, the lock and the hint of a table in one list, and refuses to skip rows without an order
+    /// Checks that a SELECT writes TOP or OFFSET and FETCH, the lock and the hint of a table in one list, and refuses to skip rows without an order
     /// </summary>
     [Fact]
     public void WritesPagingAndHints()
@@ -42,7 +42,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// A sorted query combined with another one is written as a derived table, the others in parentheses, and INTERSECT ALL is refused; a recursive CTE is written with WITH
+    /// Checks that a sorted query combined with another one is written as a derived table, the others in parentheses, and INTERSECT ALL is refused; a recursive CTE is written with WITH
     /// </summary>
     [Fact]
     public void WritesCombinedQueries()
@@ -64,7 +64,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// An INSERT writes OUTPUT before the rows; the upsert is a MERGE that needs the key columns among the inserted ones; Ignore and unknown modifiers are refused
+    /// Checks that an INSERT writes OUTPUT before the rows; the upsert is a MERGE that needs the key columns among the inserted ones; Ignore and unknown modifiers are refused
     /// </summary>
     [Fact]
     public void WritesInsertsAndUpserts()
@@ -88,7 +88,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// On a map with triggers the returned columns are read after them through the keys, and the session asks the database for the rows of the statement alone; a map without triggers keeps the short forms
+    /// Checks that on a map with triggers the returned columns are read after them through the keys, and the session asks the database for the rows of the statement alone; a map without triggers keeps the short forms
     /// </summary>
     [Fact]
     public async Task ReadsTheRowsOfTablesWithTriggers()
@@ -111,7 +111,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// UPDATE and DELETE name the table by its alias, with the tables in FROM, and accept a limit without an order
+    /// Checks that UPDATE and DELETE name the table by its alias, with the tables in FROM, and accept a limit without an order
     /// </summary>
     [Fact]
     public void WritesUpdatesAndDeletes()
@@ -122,7 +122,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// The functions are written as SQL Server has them, with the meaning they have on the other databases
+    /// Checks that the functions are written as SQL Server has them, with the meaning they have on the other databases
     /// </summary>
     [Fact]
     public void WritesFunctions()
@@ -145,7 +145,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// The literals have the forms SQL Server reads in any language of the session
+    /// Checks that the literals have the forms SQL Server reads in any language of the session
     /// </summary>
     [Fact]
     public void WritesLiterals()
@@ -158,7 +158,7 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// The parameters get a type and a size that does not change with the value, and the columns marked by the scaffold their own type, without a cast in the query
+    /// Checks that the parameters get a type and a size that does not change with the value, and the columns marked by the scaffold their own type, without a cast in the query
     /// </summary>
     [Fact]
     public void GivesTheParametersTheirType()
@@ -193,7 +193,7 @@ public sealed class SqlServerDialectTests
     private static string GetSql(IQuery query) => query.GetQuery(SqlServerDialect.Instance).query;
 
     /// <summary>
-    /// A table hint of another database
+    /// Represents a table hint of another database
     /// </summary>
     private sealed class OtherHint : ITableHint
     {
@@ -202,12 +202,12 @@ public sealed class SqlServerDialectTests
     }
 
     /// <summary>
-    /// A statement modifier of another database
+    /// Represents a statement modifier of another database
     /// </summary>
     private sealed class OtherModifier : IQueryModifier;
 
     /// <summary>
-    /// The map of a table with triggers
+    /// Represents the map of a table with triggers
     /// </summary>
     private sealed class TriggerTableMap : TableMapBase
     {

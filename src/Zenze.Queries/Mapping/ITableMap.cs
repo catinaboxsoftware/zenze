@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Queries.Mapping;
 
 /// <summary>
-/// The static members of a table map that can be created knowing only its type, implemented by every generated map next to <see cref="TableMapBase"/>.
+/// Declares the static members of a table map that can be created knowing only its type, implemented by every generated map next to <see cref="TableMapBase"/>.
 /// It is an interface because <see cref="TableMapFactory"/> and the crudders create the maps through a static abstract member, without reflection
 /// </summary>
 /// <typeparam name="TSelf">The map type itself</typeparam>

@@ -2,6 +2,17 @@
 
 What changes in each version of Zenze, for those who use it. While the version is 0.x the API can still change: what needs attention when you upgrade is under **Upgrading**.
 
+## 0.15.0 - 2026-12-23
+
+### Upgrading
+
+- **The enum `PredicateType` is no longer public**: no public member took or returned it.
+- **With hooks, `UpdateManyAsync` runs those of a batch after it**, no longer after each row: a hook sees the rows of the whole batch already updated, and what it changes on an entity of the same batch is not written by that call. The hooks still run once for each row written, in the order of the entities, with the old values.
+
+### Added
+
+- **Fewer round trips for many updates.** `UpdateManyAsync` sends its UPDATEs, still one per row and only for the changed columns, in one batch for every 500 entities where the driver supports batches. Where the database changes columns by itself, the rows are read back in the same batch. With a concurrency column, triggers or an Ignore variant the statements are still sent one at a time, as on SQLite.
+
 ## 0.14.0 - 2026-12-21
 
 ### Upgrading

@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
+using Zenze.Orm;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
+using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
@@ -14,7 +17,7 @@ namespace Zenze.Tests;
 public sealed class PreparedQueryTests
 {
     /// <summary>
-    /// A query prepares or not as it asks, whatever the session says; a query without a choice and the SQL text follow the session, unless the call chooses.
+    /// Checks that a query prepares or not as it asks, whatever the session says; a query without a choice and the SQL text follow the session, unless the call chooses.
     /// </summary>
     [Fact]
     public async Task QueriesPrepareAsTheyAskAndTheOthersFollowTheSession()
@@ -39,7 +42,7 @@ public sealed class PreparedQueryTests
     }
 
     /// <summary>
-    /// A batch chooses with its own argument, or follows the session, and the choices of its queries do not count.
+    /// Checks that a batch chooses with its own argument, or follows the session, and the choices of its queries do not count.
     /// </summary>
     [Fact]
     public async Task ABatchChoosesForItselfAndIgnoresItsQueries()
@@ -59,7 +62,7 @@ public sealed class PreparedQueryTests
     }
 
     /// <summary>
-    /// Queries run together keep each its own choice and leave the choice of the session as it was.
+    /// Checks that queries run together keep each its own choice and leave the choice of the session as it was.
     /// </summary>
     [Fact]
     public async Task QueriesRunTogetherKeepTheirOwnChoice()
@@ -74,7 +77,7 @@ public sealed class PreparedQueryTests
     }
 
     /// <summary>
-    /// A query has no choice until it is set, and null removes it; its copy and its count query keep the choice, which does not change the SQL text.
+    /// Checks that a query has no choice until it is set, and null removes it; its copy and its count query keep the choice, which does not change the SQL text.
     /// </summary>
     [Fact]
     public void CopiesKeepTheChoiceAndTheTextDoesNotChange()
@@ -96,12 +99,12 @@ public sealed class PreparedQueryTests
     }
 
     /// <summary>
-    /// A dictionary of parameters becomes options with those parameters and the choice of the session, so the text calls take it as before
+    /// Checks that a dictionary of parameters becomes options with those parameters and the choice of the session, so the text calls take it as before
     /// </summary>
     [Fact]
     public async Task ADictionaryOfParametersBecomesOptions()
     {
-        System.Collections.Generic.Dictionary<string, object?> parameters = new() { ["@p0"] = 1 };
+        Dictionary<string, object?> parameters = new() { ["@p0"] = 1 };
         CommandOptions options = parameters;
         Assert.Same(parameters, options.Parameters);
         Assert.Null(options.Prepare);
@@ -112,13 +115,13 @@ public sealed class PreparedQueryTests
     }
 
     /// <summary>
-    /// The crudder prepares the queries it builds as it is asked, a query passed by the caller keeps its own choice, and null gives the choice back to the session
+    /// Checks that the crudder prepares the queries it builds as it is asked, a query passed by the caller keeps its own choice, and null gives the choice back to the session
     /// </summary>
     [Fact]
     public async Task ACrudderPreparesItsQueriesAndLeavesTheirOwnChoice()
     {
         RecordingDbSession session = new();
-        Zenze.TestFixtures.FixtureCrudder crudder = new Zenze.Orm.CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<Zenze.TestFixtures.FixtureCrudder>();
+        FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
         Assert.Null(crudder.GetPrepared());
 
         Assert.Same(crudder, crudder.SetPrepared(true));

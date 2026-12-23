@@ -8,7 +8,7 @@ using Zenze.Queries;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// A crudder hook that records the writes it sees, and can fail to show that the write is rolled back
+/// Represents a crudder hook that records the writes it sees, and can fail to show that the write is rolled back
 /// </summary>
 public sealed class RecordingHook : ICrudderHook
 {

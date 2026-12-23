@@ -11,7 +11,7 @@ namespace Zenze.Queries.Predicates;
 public static class ExpressionConditions
 {
     /// <summary>
-    /// The conditions of a column or expression without a type (a column by name, a function, an operation): the values can be of any type, checked by the database
+    /// Provides the conditions of a column or expression without a type (a column by name, a function, an operation): the values can be of any type, checked by the database
     /// </summary>
     /// <typeparam name="TExpression">The type of the expression</typeparam>
     /// <param name="expression">The column or expression</param>
@@ -121,7 +121,7 @@ public static class ExpressionConditions
     }
 
     /// <summary>
-    /// The conditions of a typed column or expression (e.g. a column of a generated map): the values must have its type, so another type is a compile error
+    /// Provides the conditions of a typed column or expression (e.g. a column of a generated map): the values must have its type, so another type is a compile error
     /// </summary>
     /// <typeparam name="T">The .NET type of the values</typeparam>
     /// <param name="expression">The typed column or expression</param>
@@ -365,7 +365,7 @@ public static class ExpressionConditions
     }
 
     /// <summary>
-    /// The conditions between a nullable typed column or expression and values or columns of its type without nullability (e.g. an <c>int?</c> foreign key and an <c>int</c> key)
+    /// Provides the conditions between a nullable typed column or expression and values or columns of its type without nullability (e.g. an <c>int?</c> foreign key and an <c>int</c> key)
     /// </summary>
     /// <typeparam name="T">The .NET type of the values, without nullability</typeparam>
     /// <param name="expression">The nullable typed column or expression</param>
@@ -429,7 +429,7 @@ public static class ExpressionConditions
     }
 
     /// <summary>
-    /// The conditions between a typed column or expression and a nullable one of the same type (e.g. an <c>int</c> key and an <c>int?</c> foreign key)
+    /// Provides the conditions between a typed column or expression and a nullable one of the same type (e.g. an <c>int</c> key and an <c>int?</c> foreign key)
     /// </summary>
     /// <typeparam name="T">The .NET type of the values</typeparam>
     /// <param name="expression">The typed column or expression</param>
@@ -479,7 +479,7 @@ public static class ExpressionConditions
     }
 
     /// <summary>
-    /// The NULL checks, on any column or expression
+    /// Provides the NULL checks, on any column or expression
     /// </summary>
     /// <param name="expression">The column or expression</param>
     extension(ISqlExpression expression)

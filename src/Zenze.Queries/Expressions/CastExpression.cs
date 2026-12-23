@@ -26,6 +26,7 @@ public partial class CastExpression : IUntypedExpression
     /// Gets the expression to convert
     /// </summary>
     public ISqlExpression Expression { get; }
+
     /// <summary>
     /// Gets the target type
     /// </summary>

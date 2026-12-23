@@ -3,7 +3,7 @@ using System.Data.Common;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// A row of the test table used by the session tests, shaped like a generated entity
+/// Represents a row of the test table used by the session tests, shaped like a generated entity
 /// </summary>
 public sealed class TestItem
 {

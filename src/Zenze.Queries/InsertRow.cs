@@ -7,7 +7,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// The values of one row of an INSERT written by <c>Rows(items, (row, item) =&gt; ...)</c>: the typed columns accept only values of their type,
+/// Represents the values of one row of an INSERT written by <c>Rows(items, (row, item) =&gt; ...)</c>: the typed columns accept only values of their type,
 /// written as the database stores them, the columns by name accept any value
 /// </summary>
 public sealed class InsertRow

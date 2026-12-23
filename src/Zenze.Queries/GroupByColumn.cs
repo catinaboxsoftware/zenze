@@ -12,10 +12,12 @@ public class GroupByColumn : IQueryStub
     /// Gets or sets the column name (optionally qualified, e.g. "u.country")
     /// </summary>
     public string? ColumnName { get; set; }
+
     /// <summary>
     /// Gets or sets an SQL expression (e.g. <c>SqlExpression.Count()</c>)
     /// </summary>
     public ISqlExpression? Expression { get; set; }
+
     /// <summary>
     /// Gets or sets a raw expression, written as-is
     /// </summary>

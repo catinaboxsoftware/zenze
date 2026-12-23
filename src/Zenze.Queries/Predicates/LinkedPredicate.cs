@@ -11,6 +11,7 @@ internal class LinkedPredicate(IPredicate predicate, LogicalOperator logicalOper
     /// Gets or sets the logical operator that combines this predicate with the previous one in the collection, if any
     /// </summary>
     public LogicalOperator LogicalOperator { get; set; } = logicalOperator;
+
     /// <summary>
     /// Gets or sets the predicate that is linked to this logical operator. It can be any <see cref="IPredicate"/>, such as a <see cref="Predicate"/>, a <see cref="PredicateCollection"/> or a custom predicate
     /// </summary>

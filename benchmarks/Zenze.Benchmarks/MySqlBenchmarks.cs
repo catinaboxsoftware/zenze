@@ -27,24 +27,27 @@ namespace Zenze.Benchmarks;
 public class MySqlBenchmarks
 {
     /// <summary>
-    /// The columns of the table in the order the readers by hand expect
+    /// Holds the columns of the table in the order the readers by hand expect
     /// </summary>
     private const string COLUMNS = "id, name, notes, created_at, status, updated_at, name_length";
+
     /// <summary>
-    /// The columns of the table aliased to the names of the properties, for the mapping of Dapper
+    /// Holds the columns of the table aliased to the names of the properties, for the mapping of Dapper
     /// </summary>
     private const string DAPPER_COLUMNS = "id AS Id, name AS Name, notes AS Notes, created_at AS CreatedAt, status AS Status, updated_at AS UpdatedAt, name_length AS NameLength";
 
     /// <summary>
-    /// The container of the database server, started by the setup
+    /// Holds the container of the database server, started by the setup
     /// </summary>
     private MySqlContainer? _container;
+
     /// <summary>
-    /// The connection string of the database
+    /// Holds the connection string of the database
     /// </summary>
     private string _connectionString = string.Empty;
+
     /// <summary>
-    /// The backing field of <see cref="DataSource"/>
+    /// Holds the value of <see cref="DataSource"/>
     /// </summary>
     private DbDataSource? _source;
 
@@ -52,12 +55,14 @@ public class MySqlBenchmarks
     /// Gets the data source of the database, created by the setup
     /// </summary>
     private DbDataSource DataSource => _source ?? throw new InvalidOperationException("The setup has not run");
+
     /// <summary>
-    /// The number that makes each name inserted unique
+    /// Holds the number that makes each name inserted unique
     /// </summary>
     private int _counter;
+
     /// <summary>
-    /// The backing field of <see cref="Pool"/>
+    /// Holds the value of <see cref="Pool"/>
     /// </summary>
     private PooledDbContextFactory<BenchContext>? _pooledFactory;
 
@@ -65,8 +70,9 @@ public class MySqlBenchmarks
     /// Gets the pool of EF Core contexts, created by the setup
     /// </summary>
     private PooledDbContextFactory<BenchContext> Pool => _pooledFactory ?? throw new InvalidOperationException("The setup has not run");
+
     /// <summary>
-    /// The backing field of <see cref="DatabaseVersion"/>
+    /// Holds the value of <see cref="DatabaseVersion"/>
     /// </summary>
     private ServerVersion? _version;
 
@@ -109,10 +115,7 @@ public class MySqlBenchmarks
     public async Task CleanupAsync()
     {
         await DataSource.DisposeAsync();
-        if (_container != null)
-        {
-            await _container.DisposeAsync();
-        }
+        if (_container != null) await _container.DisposeAsync();
     }
 
     /// <summary>
@@ -318,10 +321,7 @@ public class MySqlBenchmarks
         await using QuerySession session = new(DataSource, MySqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         FixtureEntity? entity = await crudder.SelectByPrimaryKeyAsync(7000);
-        if (entity == null)
-        {
-            throw new InvalidOperationException("The row 7000 does not exist");
-        }
+        if (entity == null) throw new InvalidOperationException("The row 7000 does not exist");
         entity.Notes = "u" + _counter++;
         return await crudder.UpdateAsync(entity);
     }
@@ -452,14 +452,5 @@ public class MySqlBenchmarks
     /// </summary>
     /// <param name="reader">The reader, positioned on a row</param>
     /// <returns>The row</returns>
-    private static Row ReadRow(DbDataReader reader) => new()
-    {
-        Id = reader.GetInt32(0),
-        Name = reader.GetString(1),
-        Notes = reader.IsDBNull(2) ? null : reader.GetString(2),
-        CreatedAt = reader.GetDateTime(3),
-        Status = Enum.Parse<FixtureEnums.Status>(reader.GetString(4), true),
-        UpdatedAt = reader.GetDateTime(5),
-        NameLength = reader.GetInt32(6)
-    };
+    private static Row ReadRow(DbDataReader reader) => new() { Id = reader.GetInt32(0), Name = reader.GetString(1), Notes = reader.IsDBNull(2) ? null : reader.GetString(2), CreatedAt = reader.GetDateTime(3), Status = Enum.Parse<FixtureEnums.Status>(reader.GetString(4), true), UpdatedAt = reader.GetDateTime(5), NameLength = reader.GetInt32(6) };
 }

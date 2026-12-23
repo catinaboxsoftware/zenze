@@ -15,7 +15,7 @@ using Zenze.Queries.Predicates;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Base class of the generated crudders: reads and changes the rows of one table through a database session.
+/// Provides the base class of the generated crudders: reads and changes the rows of one table through a database session.
 /// The derived class, generated from the table, declares how to read a row, the values of the columns and, for an auto-increment key, how to set it.
 /// Every query is tagged with the crudder and the method that ran it (e.g. <c>/* UsersCrudder.SelectWhereAsync */</c>), so a DBA can find it in the logs.
 /// A crudder is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it has its own map of the table and keeps the joins
@@ -37,7 +37,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     where TEntity : EntityBase<TEntity>, new()
 {
     /// <summary>
-    /// The number of entities whose statements <see cref="InsertManyAsync"/> and <see cref="DeleteManyAsync(IEnumerable{TEntity}, CancellationToken)"/> send in one batch
+    /// Holds the number of entities whose statements <see cref="InsertManyAsync"/>, <see cref="UpdateManyAsync(IEnumerable{TEntity}, CancellationToken)"/> and <see cref="DeleteManyAsync(IEnumerable{TEntity}, CancellationToken)"/> send in one batch
     /// </summary>
     private const int BATCH_SIZE = 500;
 
@@ -140,10 +140,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
         //costruisco la query con le sole colonne impostate e preparo per gli hook le colonne scritte, prima che la rilettura azzeri le modifiche
         if (values.Count == 0) throw new InvalidOperationException("No column is set on the entity, besides an auto-increment key at 0: set at least one before inserting it");
         InsertQuery insertQuery = AddCallerTag(new InsertQuery().Into(Table).Values([.. values.Select(value => (value.Column.Name, value.Value))]), caller);
-        if (modifier != null)
-        {
-            insertQuery.AddModifier(modifier);
-        }
+        if (modifier != null) insertQuery.AddModifier(modifier);
         IReadOnlyList<ColumnChange> changes = Hooks.Count == 0 ? [] : [.. GetColumnChanges(entity).Where(change => values.Any(value => ReferenceEquals(value.Column, change.Column))).Select(change => change with { OldValue = null })];
         return RunWriteAsync(entity, async ct =>
         {
@@ -151,10 +148,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             if (!IsReadAfterInsert && values.Count == Table.GetColumns().Count() && !isIgnore)
             {
                 int affected = await Session.ExecuteAsync(insertQuery, ct);
-                if (affected > 0)
-                {
-                    entity.ClearChangedColumns();
-                }
+                if (affected > 0) entity.ClearChangedColumns();
                 return affected;
             }
 
@@ -169,34 +163,13 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             //dove il driver esegue batch mando l'insert e la select della riga in un solo giro, senza transazione perché il batch gira su una connessione sola e LAST_INSERT_ID() è la sua
             if (Session.CanBatch && !isIgnore)
             {
-                object?[] keyValues = GetPrimaryKeyValues(entity);
-                int generatedKeyIndex = isKeyGenerated ? Table.GetPrimaryKey().ToList().FindIndex(column => ReferenceEquals(column, GeneratedKeyColumn)) : -1;
-                if (generatedKeyIndex >= 0)
-                {
-                    keyValues[generatedKeyIndex] = Session.Dialect.GetLastInsertId();
-                }
-                SelectQuery rowQuery = AddCallerTag(new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(keyValues)), caller);
+                object?[] keyValues = CreateInsertedKeyValues(entity, isKeyGenerated);
+                SelectQuery rowQuery = AddCallerTag(CreateRowQuery(CreatePrimaryKeyFilter(keyValues)), caller);
                 await using DbBatchReader batchReader = await Session.GetBatchReaderAsync([insertQuery, rowQuery], new BatchOptions { Prepare = GetPrepared() }, ct);
 
-                //salto il risultato dell'insert, che per alcuni driver è un risultato vuoto, e leggo la riga della select
-                TEntity? stored = null;
-                do
-                {
-                    if (await batchReader.Reader.ReadAsync(ct))
-                    {
-                        stored = CreateRowReader(batchReader.Reader)(batchReader.Reader);
-                        break;
-                    }
-                }
-                while (await batchReader.Reader.NextResultAsync(ct));
-                if (stored != null)
-                {
-                    entity.Hydrate(stored);
-                }
-                else
-                {
-                    entity.ClearChangedColumns();
-                }
+                TEntity? stored = await ReadFirstRowAsync(batchReader.Reader, ct);
+                if (stored != null) entity.Hydrate(stored);
+                else entity.ClearChangedColumns();
                 return 1;
             }
 
@@ -326,10 +299,8 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
                         continue;
                     }
                     queries.Add(insertQuery);
-                    object?[] keyValues = GetPrimaryKeyValues(entity);
-                    int generatedKeyIndex = isKeyGenerated ? Table.GetPrimaryKey().ToList().FindIndex(column => ReferenceEquals(column, GeneratedKeyColumn)) : -1;
-                    if (generatedKeyIndex >= 0) keyValues[generatedKeyIndex] = Session.Dialect.GetLastInsertId();
-                    queries.Add(AddCallerTag(new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(keyValues)), caller));
+                    object?[] keyValues = CreateInsertedKeyValues(entity, isKeyGenerated);
+                    queries.Add(AddCallerTag(CreateRowQuery(CreatePrimaryKeyFilter(keyValues)), caller));
                 }
 
                 //leggo le righe nell'ordine del batch, dove una riga mancante vuol dire che l'insert non l'ha scritta (RETURNING) o non l'ha trovata (select)
@@ -450,20 +421,14 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             else
             {
                 //senza RETURNING rileggo la riga con le colonne che la identificano, perché la chiave primaria può essere quella di una riga che c'era già
-                SelectQuery rowQuery = new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(CreateColumnFilter(keys, [.. keys.Select(key => values.First(value => value.Column.Name == key.Name).Value)]));
+                SelectQuery rowQuery = CreateRowQuery(CreateColumnFilter(keys, [.. keys.Select(key => values.First(value => value.Column.Name == key.Name).Value)]));
                 await Session.ExecuteAsync(upsertQuery, ct);
                 stored = await ReadRowsAsync(AddCallerTag(rowQuery, caller), ct);
             }
 
             //la riga può mancare: un trigger può saltare la scrittura, e MySQL può aver aggiornato un'altra riga o arrotondato la chiave
-            if (stored.Count > 0)
-            {
-                entity.Hydrate(stored[0]);
-            }
-            else
-            {
-                entity.ClearChangedColumns();
-            }
+            if (stored.Count > 0) entity.Hydrate(stored[0]);
+            else entity.ClearChangedColumns();
             return 1;
         }, ct => RunHooksAsync(CrudderAction.Upsert, entity, changes, ct), cancellationToken);
     }
@@ -490,10 +455,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             foreach (object?[][] chunk in rows.Chunk(Math.Clamp(session.Dialect.MaxParameterCount / columns.Count, 1, session.Dialect.MaxInsertRowCount)))
             {
                 InsertQuery upsertQuery = new InsertQuery().Into(Table).Rows(chunk, row => [.. columns.Select((column, index) => (column.Name, row[index]))]);
-                if (hasKey)
-                {
-                    upsertQuery.OnConflictUpdate([.. keys], updated);
-                }
+                if (hasKey) upsertQuery.OnConflictUpdate([.. keys], updated);
                 await session.ExecuteAsync(AddCallerTag(upsertQuery, caller), ct);
             }
 
@@ -511,18 +473,9 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <exception cref="NotSupportedException">Thrown when the table has a concurrency column incremented by the crudder</exception>
     private IReadOnlyList<ColumnMap> GetUpsertKeys(IReadOnlyList<ColumnMap>? keyColumns)
     {
-        if (Table.GetColumns().FirstOrDefault(column => column is { IsConcurrencyToken: true, IsUpdatedOnUpdate: false }) is { } token)
-        {
-            throw new NotSupportedException($"An upsert overwrites the row without checking its concurrency column {token.Name}: read the row and update it, or insert it");
-        }
-        if (keyColumns == null)
-        {
-            return Table.GetPrimaryKey();
-        }
-        if (keyColumns.Count == 0 || keyColumns.Any(key => key is null || key.OwningTable.GetName() != Table.GetName()))
-        {
-            throw new ArgumentException("The columns that find the row must be at least one, all of the table of the crudder", nameof(keyColumns));
-        }
+        if (Table.GetColumns().FirstOrDefault(column => column is { IsConcurrencyToken: true, IsUpdatedOnUpdate: false }) is { } token) throw new NotSupportedException($"An upsert overwrites the row without checking its concurrency column {token.Name}: read the row and update it, or insert it");
+        if (keyColumns == null) return Table.GetPrimaryKey();
+        if (keyColumns.Count == 0 || keyColumns.Any(key => key is null || key.OwningTable.GetName() != Table.GetName())) throw new ArgumentException("The columns that find the row must be at least one, all of the table of the crudder", nameof(keyColumns));
         return keyColumns;
     }
 
@@ -532,10 +485,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <param name="entity">The entity</param>
     /// <param name="keys">The columns that find the existing row</param>
     /// <returns>The columns with their values</returns>
-    private List<(ColumnMap Column, object? Value)> GetUpsertValues(TEntity entity, IReadOnlyList<ColumnMap> keys) => [.. Table.GetColumns()
-        .Where(column => keys.Any(key => key.Name == column.Name) ? entity.IsColumnChanged(column) || !column.IsSetOnInsert || entity is IEntityState { IsStored: true } : !column.IsGenerated && !column.IsAutoIncrement && entity.IsColumnChanged(column))
-        .Select(column => (column, GetColumnValue(entity, column, true)))
-        .Where(IsWritten)];
+    private List<(ColumnMap Column, object? Value)> GetUpsertValues(TEntity entity, IReadOnlyList<ColumnMap> keys) => [.. Table.GetColumns().Where(column => keys.Any(key => key.Name == column.Name) ? entity.IsColumnChanged(column) || !column.IsSetOnInsert || entity is IEntityState { IsStored: true } : !column.IsGenerated && !column.IsAutoIncrement && entity.IsColumnChanged(column)).Select(column => (column, GetColumnValue(entity, column, true))).Where(IsWritten)];
 
     /// <summary>
     /// Gets the columns an upsert updates when the row exists: the ones written, or the ones asked for among them, without the ones of the keys and a concurrency column, which the database changes
@@ -636,22 +586,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     {
         bool isIgnore = modifier != null;
         if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: the database does not tell the rows it skips");
-        //preparo la query e per gli hook le colonne cambiate, prima che la rilettura azzeri le modifiche
-        IReadOnlyList<(ColumnMap Column, object? Value)> values = [.. Table.GetColumns().Where(column => !column.IsGenerated && !column.IsPrimaryKey && !column.IsConcurrencyToken && entity.IsColumnChanged(column)).Select(column => (column, GetColumnValue(entity, column, true)))];
-        if (values.Count == 0) return Task.FromResult(0);
-        UpdateQuery updateQuery = AddCallerTag(new UpdateQuery().Update(Table).Where(CreateRowFilter(entity)), caller);
-        if (modifier != null) updateQuery.AddModifier(modifier);
-        foreach ((ColumnMap column, object? value) in values)
-        {
-            updateQuery.Set(column.Name, value);
-        }
-
-        //incremento la versione che il database non cambia da solo
-        foreach (ColumnMap token in ConcurrencyTokens.Where(column => !column.IsUpdatedOnUpdate))
-        {
-            updateQuery.Set(token.Name, SqlExpression.Add(SqlExpression.Column(token.Name), SqlExpression.Int(1)));
-        }
-        IReadOnlyList<ColumnChange> changes = Hooks.Count == 0 ? [] : [.. GetColumnChanges(entity).Where(change => values.Any(value => ReferenceEquals(value.Column, change.Column)))];
+        if (CreateUpdate(entity, modifier, caller) is not (UpdateQuery updateQuery, IReadOnlyList<ColumnChange> changes)) return Task.FromResult(0);
         return RunWriteAsync(entity, CheckConcurrency(entity, isIgnore, async ct =>
         {
             //dove il driver esegue batch e l'update può aver cambiato colonne che non ho scritto, mando l'update e la select della riga in un solo giro, senza transazione perché il batch gira su una connessione sola
@@ -659,38 +594,20 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
             bool isCountedByDatabase = Table.GetHasTriggers() && Session.Dialect.OwnRowCountSql != null;
             if (IsReadAfterUpdate && !isIgnore && !isCountedByDatabase && Session.CanBatch)
             {
-                SelectQuery rowQuery = AddCallerTag(new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
+                SelectQuery rowQuery = AddCallerTag(CreateRowQuery(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
                 int affected;
                 TEntity? readRow = null;
                 await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync([updateQuery, rowQuery], new BatchOptions { Prepare = GetPrepared() }, ct))
                 {
-                    //salto il risultato dell'update, che per alcuni driver è un risultato vuoto, e leggo la riga della select
-                    do
-                    {
-                        if (await batchReader.Reader.ReadAsync(ct))
-                        {
-                            readRow = CreateRowReader(batchReader.Reader)(batchReader.Reader);
-                            break;
-                        }
-                    }
-                    while (await batchReader.Reader.NextResultAsync(ct));
+                    readRow = await ReadFirstRowAsync(batchReader.Reader, ct);
                     await batchReader.Reader.CloseAsync();
                     affected = batchReader.Reader.RecordsAffected;
                 }
 
                 //se l'update non ha toccato righe lascio l'entità com'è, con le modifiche ancora segnate
-                if (affected <= 0)
-                {
-                    return 0;
-                }
-                if (readRow != null)
-                {
-                    entity.Hydrate(readRow);
-                }
-                else
-                {
-                    entity.ClearChangedColumns();
-                }
+                if (affected <= 0) return 0;
+                if (readRow != null) entity.Hydrate(readRow);
+                else entity.ClearChangedColumns();
                 return affected;
             }
 
@@ -709,6 +626,34 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     }
 
     /// <summary>
+    /// Creates the UPDATE of the changed columns of an entity, with the changes for the hooks, for the update of one or more entities
+    /// </summary>
+    /// <param name="entity">The entity</param>
+    /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
+    /// <param name="caller">The public method for the tags</param>
+    /// <returns>The query and the changes, empty without hooks, or null when no column to write has changed</returns>
+    private (UpdateQuery Query, IReadOnlyList<ColumnChange> Changes)? CreateUpdate(TEntity entity, IQueryModifier? modifier, string caller)
+    {
+        //preparo la query e per gli hook le colonne cambiate, prima che la rilettura azzeri le modifiche
+        IReadOnlyList<(ColumnMap Column, object? Value)> values = [.. Table.GetColumns().Where(column => !column.IsGenerated && !column.IsPrimaryKey && !column.IsConcurrencyToken && entity.IsColumnChanged(column)).Select(column => (column, GetColumnValue(entity, column, true)))];
+        if (values.Count == 0) return null;
+        UpdateQuery updateQuery = AddCallerTag(new UpdateQuery().Update(Table).Where(CreateRowFilter(entity)), caller);
+        if (modifier != null) updateQuery.AddModifier(modifier);
+        foreach ((ColumnMap column, object? value) in values)
+        {
+            updateQuery.Set(column.Name, value);
+        }
+
+        //incremento la versione che il database non cambia da solo
+        foreach (ColumnMap token in ConcurrencyTokens.Where(column => !column.IsUpdatedOnUpdate))
+        {
+            updateQuery.Set(token.Name, SqlExpression.Add(SqlExpression.Column(token.Name), SqlExpression.Int(1)));
+        }
+        IReadOnlyList<ColumnChange> changes = Hooks.Count == 0 ? [] : [.. GetColumnChanges(entity).Where(change => values.Any(value => ReferenceEquals(value.Column, change.Column)))];
+        return (updateQuery, changes);
+    }
+
+    /// <summary>
     /// Reads the row of an entity again, found by primary key and without the joins of the crudder, and copies its values on the entity, discarding the changes not written
     /// </summary>
     /// <param name="entity">The entity</param>
@@ -722,7 +667,8 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     }
 
     /// <summary>
-    /// Updates the rows of more entities, one UPDATE each, in a transaction; each statement is tagged with the name of this method
+    /// Updates the rows of more entities, one UPDATE each, in a transaction; where the driver supports batches, without a concurrency column or triggers, the statements go in one round trip for every 500 entities and the hooks run after each batch.
+    /// Each statement is tagged with the name of this method
     /// </summary>
     /// <param name="entities">The entities</param>
     /// <param name="cancellationToken">Cancels the operation</param>
@@ -741,7 +687,8 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     internal Task<int> UpdateManyAsync(IEnumerable<TEntity> entities, IQueryModifier? modifier, CancellationToken cancellationToken = default, string caller = nameof(UpdateManyAsync)) => UpdateEntitiesAsync(entities, modifier, cancellationToken, caller);
 
     /// <summary>
-    /// Updates the rows of more entities, one UPDATE each, in a transaction, for the update of more entities
+    /// Updates the rows of more entities in a transaction, one UPDATE each, for the update of more entities. Where the driver supports batches, without a modifier,
+    /// a concurrency column or triggers, the statements go in one round trip for every 500 entities, with the reading of the rows where needed, and the hooks of a batch run after it
     /// </summary>
     /// <param name="entities">The entities</param>
     /// <param name="modifier">The modifier that skips the rows the database refuses, or null for none</param>
@@ -755,11 +702,82 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
         if (isIgnore && !Session.Dialect.CanCountIgnoredUpdates) throw new NotSupportedException($"{Session.Dialect.GetType().Name} cannot update skipping the rows it refuses and count them: the database does not tell the rows it skips");
         int updated = 0;
         List<TEntity> list = [.. entities];
+
+        //con una colonna di concorrenza devo fermarmi alla prima riga cambiata da altri, e con i trigger o un modificatore conto le righe un comando alla volta
+        if (!Session.CanBatch || list.Count < 2 || modifier != null || ConcurrencyTokens.Any() || Table.GetHasTriggers())
+        {
+            await RunInRestoringTransactionAsync(list, async ct =>
+            {
+                foreach (TEntity entity in list)
+                {
+                    updated += await UpdateEntityAsync(entity, modifier, ct, caller);
+                }
+            }, cancellationToken);
+            return updated;
+        }
+
         await RunInRestoringTransactionAsync(list, async ct =>
         {
-            foreach (TEntity entity in list)
+            //un'entità ripetuta la scrivo una volta sola, perché dopo la prima non ha più modifiche
+            foreach (TEntity[] chunk in list.Distinct<TEntity>(ReferenceEqualityComparer.Instance).Chunk(BATCH_SIZE))
             {
-                updated += await UpdateEntityAsync(entity, modifier, ct, caller);
+                //per ogni riga l'UPDATE, il conteggio dove il driver non conta le righe di ogni comando e la select dove il database cambia delle colonne
+                string? affectedRowsQuery = Session.Dialect.GetAffectedRowsSql();
+                List<(TEntity Entity, IReadOnlyList<ColumnChange> Changes)> rows = [];
+                List<(string Sql, IReadOnlyDictionary<string, object?>? Parameters)> commands = [];
+                foreach (TEntity entity in chunk)
+                {
+                    if (CreateUpdate(entity, null, caller) is not (UpdateQuery updateQuery, IReadOnlyList<ColumnChange> changes)) continue;
+                    rows.Add((entity, changes));
+                    (string sql, Dictionary<string, object?> parameters) = updateQuery.GetQuery(Session.Dialect);
+                    commands.Add((sql, parameters));
+                    if (affectedRowsQuery != null) commands.Add((affectedRowsQuery, null));
+                    if (!IsReadAfterUpdate) continue;
+                    SelectQuery rowQuery = AddCallerTag(CreateRowQuery(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity))), caller);
+                    (string rowSql, Dictionary<string, object?> rowParameters) = rowQuery.GetQuery(Session.Dialect);
+                    commands.Add((rowSql, rowParameters));
+                }
+                if (rows.Count == 0) continue;
+
+                List<int> affected = [];
+                List<TEntity?> readRows = [];
+                await using (DbBatchReader batchReader = await Session.GetBatchReaderAsync(commands, new BatchOptions { Prepare = GetPrepared() }, ct))
+                {
+                    do
+                    {
+                        //il conteggio ha una colonna sola, una riga ne ha almeno due, e alcuni driver danno un risultato senza colonne per l'update
+                        int fieldCount = batchReader.Reader.FieldCount;
+                        if (fieldCount == 1 && await batchReader.Reader.ReadAsync(ct))
+                        {
+                            affected.Add(Convert.ToInt32(batchReader.Reader.GetValue(0), CultureInfo.InvariantCulture));
+                        }
+                        else if (fieldCount > 1)
+                        {
+                            readRows.Add(await batchReader.Reader.ReadAsync(ct) ? CreateRowReader(batchReader.Reader)(batchReader.Reader) : null);
+                        }
+                    }
+                    while (await batchReader.Reader.NextResultAsync(ct));
+                    if (affectedRowsQuery == null)
+                    {
+                        int commandsPerRow = commands.Count / rows.Count;
+                        affected.AddRange(batchReader.Batch.BatchCommands.Cast<DbBatchCommand>().Where((_, index) => index % commandsPerRow == 0).Select(command => command.RecordsAffected));
+                    }
+                }
+
+                //come con un comando alla volta, una riga non trovata lascia l'entità com'è, con le modifiche ancora segnate
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (affected[i] <= 0) continue;
+                    updated += affected[i];
+                    if (readRows.Count > 0 && readRows[i] is { } readRow) rows[i].Entity.Hydrate(readRow);
+                    else rows[i].Entity.ClearChangedColumns();
+                }
+
+                //eseguo gli hook delle righe aggiornate, nella transazione
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (affected[i] > 0) await RunHooksAsync(CrudderAction.Update, rows[i].Entity, rows[i].Changes, ct);
+                }
             }
         }, cancellationToken);
         return updated;
@@ -1074,6 +1092,43 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     }
 
     /// <summary>
+    /// Creates a SELECT of every mapped column of the table, without the joins of the crudder, to read back the rows written
+    /// </summary>
+    /// <param name="where">The conditions that find the rows</param>
+    /// <returns>The query</returns>
+    private SelectQuery CreateRowQuery(PredicateCollection where) => new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(where);
+
+    /// <summary>
+    /// Creates the key values that find the row of an insert in the same batch, with <c>LAST_INSERT_ID()</c> in place of the generated key
+    /// </summary>
+    /// <param name="entity">The entity inserted</param>
+    /// <param name="isKeyGenerated">Whether the database generates its key</param>
+    /// <returns>The values, in the order of the primary key</returns>
+    private object?[] CreateInsertedKeyValues(TEntity entity, bool isKeyGenerated)
+    {
+        object?[] keyValues = GetPrimaryKeyValues(entity);
+        int generatedKeyIndex = isKeyGenerated ? Table.GetPrimaryKey().ToList().FindIndex(column => ReferenceEquals(column, GeneratedKeyColumn)) : -1;
+        if (generatedKeyIndex >= 0) keyValues[generatedKeyIndex] = Session.Dialect.GetLastInsertId();
+        return keyValues;
+    }
+
+    /// <summary>
+    /// Reads the first row of the results of a batch, skipping the result of the write, which some drivers give as an empty one
+    /// </summary>
+    /// <param name="reader">The reader of the batch</param>
+    /// <param name="cancellationToken">Cancels the operation</param>
+    /// <returns>The entity, or null if no result has a row</returns>
+    private async Task<TEntity?> ReadFirstRowAsync(DbDataReader reader, CancellationToken cancellationToken)
+    {
+        do
+        {
+            if (await reader.ReadAsync(cancellationToken)) return CreateRowReader(reader)(reader);
+        }
+        while (await reader.NextResultAsync(cancellationToken));
+        return null;
+    }
+
+    /// <summary>
     /// Reads the row of an entity by primary key, with every mapped column and without the joins of the crudder
     /// </summary>
     /// <param name="entity">The entity, whose primary key is set</param>
@@ -1082,7 +1137,7 @@ public abstract class CrudderBase<TSelf, TTableMap, TEntity>(QuerySession sessio
     /// <returns>The entity read, or null if the row does not exist</returns>
     private async Task<TEntity?> GetStoredEntityAsync(TEntity entity, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
-        SelectQuery selectQuery = new SelectQuery().Select([.. Table.GetColumns().Cast<ISqlExpression>()]).From(Table).Where(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity)));
+        SelectQuery selectQuery = CreateRowQuery(CreatePrimaryKeyFilter(GetPrimaryKeyValues(entity)));
         return (await ReadRowsAsync(AddCallerTag(selectQuery, caller), cancellationToken)).FirstOrDefault();
     }
 

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
+using Zenze.Orm.MySql;
 using Zenze.Providers.MySql;
 using Zenze.Queries;
 using Zenze.Queries.Predicates;
@@ -17,7 +18,7 @@ namespace Zenze.Tests;
 public sealed class CrudderTests
 {
     /// <summary>
-    /// Inserting more entities than fit in one command splits them into commands within the parameter limit of the dialect.
+    /// Checks that inserting more entities than fit in one command splits them into commands within the parameter limit of the dialect.
     /// </summary>
     [Fact]
     public async Task BulkInsertSplitsCommandsWithinTheParameterLimit()
@@ -32,7 +33,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// A crudder created with both types on a map made before keeps that map.
+    /// Checks that a crudder created with both types on a map made before keeps that map.
     /// </summary>
     [Fact]
     public void CreatesACrudderOnAnExistingMapWithBothTypes()
@@ -43,7 +44,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// An insert writes only the columns set and reads the row back, in one statement with RETURNING or on MySQL with LAST_INSERT_ID() and a select by key;
+    /// Checks that an insert writes only the columns set and reads the row back, in one statement with RETURNING or on MySQL with LAST_INSERT_ID() and a select by key;
     /// an update writes only the changed columns and reads the row back for the generated column, and without changes runs no query.
     /// </summary>
     [Fact]
@@ -71,7 +72,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// Queries are tagged with the crudder and the public method, also when it goes through shared base methods; tagging can be turned off. The rows are read with the mapped columns, never with an asterisk.
+    /// Checks that queries are tagged with the crudder and the public method, also when it goes through shared base methods; tagging can be turned off. The rows are read with the mapped columns, never with an asterisk.
     /// </summary>
     [Fact]
     public async Task TagsNameThePublicMethod()
@@ -91,7 +92,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// The existence is read with the first key column and LIMIT 1, with or without conditions, tagged with the public method
+    /// Checks that the existence is read with the first key column and LIMIT 1, with or without conditions, tagged with the public method
     /// </summary>
     [Fact]
     public async Task ExistsReadsTheFirstKeyWithLimitOne()
@@ -107,7 +108,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// The Ignore writes of the provider packages are tagged with their own name, not with the method that calls them nor with the plain write
+    /// Checks that the Ignore writes of the provider packages are tagged with their own name, not with the method that calls them nor with the plain write
     /// </summary>
     [Fact]
     public async Task IgnoreExtensionsAreTaggedWithTheirName()
@@ -115,9 +116,9 @@ public sealed class CrudderTests
         RecordingDbSession session = new();
         FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
 
-        await Zenze.Orm.MySql.MySqlCrudderExtensions.DeleteWhereIgnoreAsync(crudder, new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
-        await Zenze.Orm.MySql.MySqlCrudderExtensions.DeleteAllIgnoreAsync(crudder);
-        await Zenze.Orm.MySql.MySqlCrudderExtensions.UpdateIgnoreAsync(crudder, new FixtureEntity { Id = 1, Notes = "n" });
+        await MySqlCrudderExtensions.DeleteWhereIgnoreAsync(crudder, new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
+        await MySqlCrudderExtensions.DeleteAllIgnoreAsync(crudder);
+        await MySqlCrudderExtensions.UpdateIgnoreAsync(crudder, new FixtureEntity { Id = 1, Notes = "n" });
 
         Assert.StartsWith("/* FixtureCrudder.DeleteWhereIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[0]);
         Assert.StartsWith("/* FixtureCrudder.DeleteAllIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[1]);
@@ -125,7 +126,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// The first entity is read with LIMIT 1, ordered by the columns asked for and then by primary key, tagged with the name of the public method, also for the conditions; with no row it is null.
+    /// Checks that the first entity is read with LIMIT 1, ordered by the columns asked for and then by primary key, tagged with the name of the public method, also for the conditions; with no row it is null.
     /// </summary>
     [Fact]
     public async Task SelectsTheFirstEntityWithLimitOne()
@@ -144,7 +145,7 @@ public sealed class CrudderTests
     }
 
     /// <summary>
-    /// A row lock on the first entity needs a transaction, as on the other reads.
+    /// Checks that a row lock on the first entity needs a transaction, as on the other reads.
     /// </summary>
     [Fact]
     public async Task RefusesTheLockOfTheFirstEntityOutsideATransaction()

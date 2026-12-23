@@ -29,10 +29,12 @@ public partial class FunctionExpression : IUntypedExpression
     /// Gets the function name
     /// </summary>
     public string Name { get; }
+
     /// <summary>
     /// Gets the arguments
     /// </summary>
     public IReadOnlyList<ISqlExpression> Arguments { get; }
+
     /// <summary>
     /// Gets whether DISTINCT is written before the arguments
     /// </summary>

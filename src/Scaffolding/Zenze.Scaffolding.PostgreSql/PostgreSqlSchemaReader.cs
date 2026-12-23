@@ -23,7 +23,7 @@ namespace Zenze.Scaffolding.PostgreSql;
 public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
-    /// The columns holding GUIDs, as <c>[schema.]table.column</c>
+    /// Holds the columns holding GUIDs, as <c>[schema.]table.column</c>
     /// </summary>
     private readonly HashSet<string> _guidColumns = new(guidColumns ?? [], StringComparer.Ordinal);
 
@@ -38,14 +38,7 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
         Dictionary<string, object?> parameters = new() { ["@schema"] = schema };
 
         //limito le colonne convertite ai modelli richiesti, senza leggere i tipi delle altre tabelle
-        List<string> tableParameters = [];
-        for (int index = 0; index < (tableNames?.Count ?? 0); index++)
-        {
-            string parameter = "@table" + index;
-            parameters[parameter] = tableNames?[index];
-            tableParameters.Add(parameter);
-        }
-        string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND c.relname IN ({string.Join(", ", tableParameters)})";
+        string tableFilterQuery = SchemaComposer.GetTableFilter("c.relname", tableNames, parameters);
 
         string viewFilterQuery = SchemaComposer.GetViewFilter("c.relkind IN ('r', 'p')", "c.relname", viewNames, parameters);
 
@@ -100,10 +93,7 @@ public sealed class PostgreSqlSchemaReader(IEnumerable<string>? guidColumns = nu
 
                 //citext appartiene all'estensione, che è una sola per tutti gli schemi: come per bpchar ne scrivo il nome completo, che né un alias né il resolver dei tenant cambiano
                 bool isExtension = castType == "citext";
-                if (isExtension)
-                {
-                    castType = $"\"{reader.GetString(13).Replace("\"", "\"\"")}\".citext";
-                }
+                if (isExtension) castType = $"\"{reader.GetString(13).Replace("\"", "\"\"")}\".citext";
                 string? dbTypeName = PostgreSqlTypes.IsCastNeeded(typeName, isEnum) ? castType + (isArray ? "[]" : "") : null;
 
                 //gli altri tipi seguono lo schema della mappa se stanno in quello della tabella

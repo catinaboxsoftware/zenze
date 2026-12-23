@@ -3,7 +3,7 @@ using System;
 namespace Zenze.Queries.Expressions;
 
 /// <summary>
-/// An expression given a .NET type with <c>As&lt;T&gt;()</c> (e.g. <c>SqlExpression.Sum(o.Total).As&lt;decimal&gt;()</c>): it is written as the expression,
+/// Represents an expression given a .NET type with <c>As&lt;T&gt;()</c> (e.g. <c>SqlExpression.Sum(o.Total).As&lt;decimal&gt;()</c>): it is written as the expression,
 /// and its conditions accept only values of the type, written as they are, or with the conversion of a typed column of the same type
 /// </summary>
 /// <typeparam name="T">The .NET type of the values</typeparam>

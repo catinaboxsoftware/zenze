@@ -1,7 +1,7 @@
 namespace Zenze.Scaffolding.Generation;
 
 /// <summary>
-/// A file produced by the code generator
+/// Represents a file produced by the code generator
 /// </summary>
 /// <param name="RelativePath">The path of the file, relative to the output directory, with <c>/</c> as separator (e.g. <c>Entities/Generated/Users.g.cs</c>)</param>
 /// <param name="Content">The content of the file</param>

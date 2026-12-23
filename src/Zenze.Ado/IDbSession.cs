@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace Zenze.Ado;
 
 /// <summary>
-/// A session on a database: one connection, opened at the first command, and an optional transaction shared by all the commands,
+/// Represents a session on a database: one connection, opened at the first command, and an optional transaction shared by all the commands,
 /// so that more operations can work in the same unit of work. It runs SQL text with parameters and does not depend on any query builder.
 /// It is an interface because the session is where other uses plug in without changing the callers:
 /// decorators that log SQL, parameters and duration, retry transient errors or route reads to a replica, or a different kind of access.

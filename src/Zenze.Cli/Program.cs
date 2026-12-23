@@ -19,10 +19,7 @@ if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 }
 
 //scrivo la guida per gli assistenti AI, che non ha argomenti
-if (args[0] == "guide")
-{
-    return await GuideCommand.RunAsync(Console.Out);
-}
+if (args[0] == "guide") return await GuideCommand.RunAsync(Console.Out);
 
 //leggo gli argomenti del comando, mostrando l'uso quando sono sbagliati, poi lo eseguo riportando gli errori del database, dello schema e dei file senza lo stack
 bool isMigrate = args[0] == "migrate";

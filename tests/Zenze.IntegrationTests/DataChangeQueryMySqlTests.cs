@@ -14,7 +14,7 @@ namespace Zenze.IntegrationTests;
 public sealed class DataChangeQueryMySqlTests(MySqlFixture db)
 {
     /// <summary>
-    /// The upsert updates the existing row through the row alias, and the ignore keeps it without errors.
+    /// Checks that the upsert updates the existing row through the row alias, and the ignore keeps it without errors.
     /// </summary>
     [Fact]
     public async Task UpsertAndIgnoreOnDuplicateKeys()
@@ -32,7 +32,7 @@ public sealed class DataChangeQueryMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Single-table UPDATE with ORDER BY and LIMIT changes only the first rows, and single-table DELETE accepts an alias.
+    /// Checks that single-table UPDATE with ORDER BY and LIMIT changes only the first rows, and single-table DELETE accepts an alias.
     /// </summary>
     [Fact]
     public async Task SingleTableUpdateWithLimitAndDeleteWithAlias()
@@ -55,7 +55,7 @@ public sealed class DataChangeQueryMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// UPDATE with a join copies values from the joined table, and DELETE with a join removes only rows of the first table.
+    /// Checks that UPDATE with a join copies values from the joined table, and DELETE with a join removes only rows of the first table.
     /// </summary>
     [Fact]
     public async Task UpdateAndDeleteWithJoins()

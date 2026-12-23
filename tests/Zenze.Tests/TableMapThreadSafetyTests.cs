@@ -15,7 +15,7 @@ namespace Zenze.Tests;
 public sealed class TableMapThreadSafetyTests
 {
     /// <summary>
-    /// Many threads that ask a new table map for its columns and its primary key at the same time get the same list, and the list has the columns in order.
+    /// Checks that many threads that ask a new table map for its columns and its primary key at the same time get the same list, and the list has the columns in order.
     /// </summary>
     [Fact]
     public void ColumnsAndPrimaryKeyAreTheSameListForEveryThread()
@@ -71,7 +71,7 @@ public sealed class TableMapThreadSafetyTests
     }
 
     /// <summary>
-    /// Two threads that are both inside the building of the columns, and then of the key, get the same list: the first one kept wins and the other is dropped.
+    /// Checks that two threads that are both inside the building of the columns, and then of the key, get the same list: the first one kept wins and the other is dropped.
     /// </summary>
     [Fact]
     public async Task ThreadsThatBuildTheListsTogetherGetTheSameOne()

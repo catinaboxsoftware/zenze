@@ -1,17 +1,17 @@
 namespace Zenze.Queries.Mapping;
 
 /// <summary>
-/// A column given by name or by map, whose name is read only when the query is built, as every name of a mapped table or column
+/// Represents a column given by name or by map, whose name is read only when the query is built, as every name of a mapped table or column
 /// </summary>
 internal sealed class ColumnReference
 {
     /// <summary>
-    /// The column name, when given by name
+    /// Holds the column name, when given by name
     /// </summary>
     private readonly string? _name;
 
     /// <summary>
-    /// The mapped column, when given by map
+    /// Holds the mapped column, when given by map
     /// </summary>
     private readonly ColumnMap? _column;
 

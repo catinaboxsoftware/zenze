@@ -8,60 +8,72 @@ using Zenze.Queries.Predicates;
 namespace Zenze.Queries;
 
 /// <summary>
-/// A SELECT query, independent of the database: the SQL dialect is chosen only when the query is built
+/// Represents a SELECT query, independent of the database: the SQL dialect is chosen only when the query is built
 /// </summary>
 public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
 {
     /// <summary>
-    /// Selected columns; empty means all columns (*)
+    /// Holds the selected columns; empty means all columns (*)
     /// </summary>
     private List<SelectColumn> _selectColumns = [];
+
     /// <summary>
-    /// Conditions of the HAVING clause
+    /// Holds the conditions of the HAVING clause
     /// </summary>
     private PredicateCollection _havingPredicateCollection = new PredicateCollection();
+
     /// <summary>
-    /// Columns and expressions of the ORDER BY clause
+    /// Holds the columns and expressions of the ORDER BY clause
     /// </summary>
     private List<OrderByColumn> _orderByColumns = [];
+
     /// <summary>
-    /// Maximum number of rows to return, or null for no limit
+    /// Holds the maximum number of rows to return, or null for no limit
     /// </summary>
     private long? _limit;
+
     /// <summary>
-    /// Number of rows to skip, or null for none
+    /// Holds the number of rows to skip, or null for none
     /// </summary>
     private long? _offset;
+
     /// <summary>
-    /// Whether duplicate rows are removed (SELECT DISTINCT)
+    /// Holds whether duplicate rows are removed (SELECT DISTINCT)
     /// </summary>
     private bool _distinct;
+
     /// <summary>
-    /// Columns and expressions of the GROUP BY clause
+    /// Holds the columns and expressions of the GROUP BY clause
     /// </summary>
     private List<GroupByColumn> _groupByColumns = [];
+
     /// <summary>
-    /// Queries combined with UNION, INTERSECT or EXCEPT, in order
+    /// Holds the queries combined with UNION, INTERSECT or EXCEPT, in order
     /// </summary>
     private List<(SetOperation Operation, IQuery Query, bool All)> _setOperations = [];
+
     /// <summary>
-    /// Row lock, or null for none
+    /// Holds the row lock, or null for none
     /// </summary>
     private RowLock? _lock;
+
     /// <summary>
-    /// Common table expressions of the WITH clause
+    /// Holds the common table expressions of the WITH clause
     /// </summary>
     private List<CommonTableExpression> _ctes = [];
+
     /// <summary>
-    /// Whether the WITH clause is recursive
+    /// Holds whether the WITH clause is recursive
     /// </summary>
     private bool _recursiveCtes;
+
     /// <summary>
-    /// Super-aggregate rows added to the GROUP BY result (ROLLUP or CUBE)
+    /// Holds the super-aggregate rows added to the GROUP BY result (ROLLUP or CUBE)
     /// </summary>
     private GroupingMode _groupingMode;
+
     /// <summary>
-    /// Grouping sets, which replace the GROUP BY columns
+    /// Holds the grouping sets, which replace the GROUP BY columns
     /// </summary>
     private List<List<GroupByColumn>> _groupingSets = [];
 
@@ -77,7 +89,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <param name="alias">The alias, or null for none</param>
     public SelectQuery From(string tableName, string? alias = null)
     {
-        AddSourceTable(NamedTable((tableName, alias)));
+        AddSourceTable(CreateNamedTable((tableName, alias)));
         return Self;
     }
 
@@ -87,7 +99,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <param name="table">The mapped table</param>
     public SelectQuery From(TableMapBase table)
     {
-        AddSourceTable(MappedTable(table));
+        AddSourceTable(CreateMappedTable(table));
         return Self;
     }
 
@@ -109,16 +121,15 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     public SelectQuery CreateCountQuery(string? alias = null)
     {
         var countQuery = new SelectQuery();
-        SelectQuery countBaseQuery = countQuery;
 
         //copio tag, CTE e parametri espliciti sulla query esterna e scarto ORDER BY, paginazione e lock, inutili al conteggio
         countQuery.Tags.AddRange(Tags);
         countQuery._prepared = _prepared;
-        countBaseQuery._ctes.AddRange(_ctes);
-        countBaseQuery._recursiveCtes = _recursiveCtes;
+        countQuery._ctes.AddRange(_ctes);
+        countQuery._recursiveCtes = _recursiveCtes;
         foreach (var (name, value) in Parameters)
         {
-            countBaseQuery.Parameters[name] = value;
+            countQuery.Parameters[name] = value;
         }
         countQuery.SelectCount(alias);
 
@@ -126,21 +137,20 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
         {
             //se DISTINCT, GROUP BY, HAVING, UNION o aggregate cambiano il numero di righe, conto le righe della query come tabella derivata
             SelectQuery sourceQuery = new();
-            SelectQuery sourceBaseQuery = sourceQuery;
-            sourceBaseQuery._distinct = _distinct;
-            sourceBaseQuery._selectColumns.AddRange(_selectColumns);
+            sourceQuery._distinct = _distinct;
+            sourceQuery._selectColumns.AddRange(_selectColumns);
             sourceQuery.Tables.AddRange(Tables);
             sourceQuery.Joins.AddRange(Joins);
             sourceQuery.Where(CopyPredicates(GetWhere()));
-            sourceBaseQuery._groupByColumns.AddRange(_groupByColumns);
-            sourceBaseQuery._groupingMode = _groupingMode;
-            sourceBaseQuery._groupingSets = [.. _groupingSets.Select(set => new List<GroupByColumn>(set))];
-            sourceBaseQuery._havingPredicateCollection = CopyPredicates(_havingPredicateCollection);
-            sourceBaseQuery._setOperations.AddRange(_setOperations);
+            sourceQuery._groupByColumns.AddRange(_groupByColumns);
+            sourceQuery._groupingMode = _groupingMode;
+            sourceQuery._groupingSets = [.. _groupingSets.Select(set => new List<GroupByColumn>(set))];
+            sourceQuery._havingPredicateCollection = CopyPredicates(_havingPredicateCollection);
+            sourceQuery._setOperations.AddRange(_setOperations);
             //lascio gli hint di istruzione (es. MAX_EXECUTION_TIME) sulla query esterna e sposto gli altri nel blocco delle loro tabelle
             sourceQuery.Hints.AddRange(Hints.Where(hint => !hint.StatementLevel));
             countQuery.Hints.AddRange(Hints.Where(hint => hint.StatementLevel));
-            countQuery.Tables.Add(NestedTable((sourceQuery, "count_source")));
+            countQuery.Tables.Add(CreateNestedTable((sourceQuery, "count_source")));
         }
         else
         {
@@ -154,7 +164,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     }
 
     /// <summary>
-    /// Whether a select column may contain an aggregate, which collapses the rows into one (e.g. SELECT SUM(total) FROM orders).
+    /// Tells whether a select column may contain an aggregate, which collapses the rows into one (e.g. SELECT SUM(total) FROM orders).
     /// Raw SQL and unknown expressions are assumed to contain one: a derived table is always correct, only less direct.
     /// </summary>
     private static bool MayAggregate(SelectColumn column) => column.ColumnType switch
@@ -165,7 +175,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     };
 
     /// <summary>
-    /// Whether an expression may contain an aggregate outside a window function
+    /// Tells whether an expression may contain an aggregate outside a window function
     /// </summary>
     private static bool MayAggregate(IQueryStub stub) => stub switch
     {
@@ -190,10 +200,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
 
         if (_ctes.Count > 0)
         {
-            if (ctx.IsNested && !ctx.Dialect.CanNestWith)
-            {
-                throw new NotSupportedException($"{ctx.Dialect.GetType().Name} accepts a WITH clause only at the start of a statement: add the common table expression to the outer query, or write it as a subquery in From");
-            }
+            if (ctx.IsNested && !ctx.Dialect.CanNestWith) throw new NotSupportedException($"{ctx.Dialect.GetType().Name} accepts a WITH clause only at the start of a statement: add the common table expression to the outer query, or write it as a subquery in From");
             ctx.Sql.Append(ctx.Dialect.GetWithKeyword(_recursiveCtes)).Append(' ');
             AppendList(ctx, _ctes);
             ctx.Sql.Append(' ');
@@ -402,7 +409,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
         cloneQuery._groupingSets = [.. _groupingSets.Select(set => new List<GroupByColumn>(set))];
         cloneQuery._setOperations = [.. _setOperations];
         cloneQuery._ctes = [.. _ctes];
-        return (SelectQuery)cloneQuery;
+        return cloneQuery;
     }
 
     /// <summary>
@@ -427,7 +434,7 @@ public sealed class SelectQuery : FilteredQueryBase<SelectQuery>
     /// <returns>The updated query</returns>
     public SelectQuery From(IQuery query, string alias)
     {
-        AddSourceTable(NestedTable((query, alias)));
+        AddSourceTable(CreateNestedTable((query, alias)));
         return Self;
     }
 

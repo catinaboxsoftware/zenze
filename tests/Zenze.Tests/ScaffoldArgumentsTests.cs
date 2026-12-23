@@ -14,7 +14,7 @@ namespace Zenze.Tests;
 public sealed class ScaffoldArgumentsTests
 {
     /// <summary>
-    /// Every option is read; repeatable options collect their values; the option wins over the environment connection string.
+    /// Checks that every option is read; repeatable options collect their values; the option wins over the environment connection string.
     /// </summary>
     [Fact]
     public void ReadsTheOptions()
@@ -52,7 +52,7 @@ public sealed class ScaffoldArgumentsTests
     }
 
     /// <summary>
-    /// A wrong command, an unknown option, a missing value, a malformed value, a missing required option (also --provider) or an incompatible GUID option are refused.
+    /// Checks that a wrong command, an unknown option, a missing value, a malformed value, a missing required option (also --provider) or an incompatible GUID option are refused.
     /// </summary>
     [Fact]
     public void RefusesWrongArguments()
@@ -79,7 +79,7 @@ public sealed class ScaffoldArgumentsTests
     }
 
     /// <summary>
-    /// The concurrency columns are read with or without table and schema, the check needs no value, and a name with empty or too many parts is refused.
+    /// Checks that the concurrency columns are read with or without table and schema, the check needs no value, and a name with empty or too many parts is refused.
     /// </summary>
     [Fact]
     public void ReadsTheConcurrencyColumnsAndTheCheck()
@@ -94,7 +94,7 @@ public sealed class ScaffoldArgumentsTests
     }
 
     /// <summary>
-    /// The views and the JSON columns are read with their type, also generic, and what is not the name of a type or of a column is refused.
+    /// Checks that the views and the JSON columns are read with their type, also generic, and what is not the name of a type or of a column is refused.
     /// </summary>
     [Fact]
     public void ReadsTheViewsAndTheJsonColumns()
@@ -110,7 +110,7 @@ public sealed class ScaffoldArgumentsTests
     }
 
     /// <summary>
-    /// The guide command writes the guide for the AI assistants embedded in the tool.
+    /// Checks that the guide command writes the guide for the AI assistants embedded in the tool.
     /// </summary>
     [Fact]
     public async Task WritesTheGuide()

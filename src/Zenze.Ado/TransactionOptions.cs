@@ -4,7 +4,7 @@ using System.Data;
 namespace Zenze.Ado;
 
 /// <summary>
-/// The options of a transaction, given where it begins.
+/// Represents the options of a transaction, given where it begins.
 /// They are properties and not constructor parameters, so that a new option can be added without changing the calls already written.
 /// </summary>
 public sealed record TransactionOptions
@@ -34,7 +34,7 @@ public sealed record TransactionOptions
     }
 
     /// <summary>
-    /// The value of <see cref="LockWaitTimeoutMs"/> that makes the transaction wait for a lock without a limit
+    /// Holds the value of <see cref="LockWaitTimeoutMs"/> that makes the transaction wait for a lock without a limit
     /// </summary>
     public const uint InfiniteLockWait = uint.MaxValue;
 }

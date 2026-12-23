@@ -20,7 +20,7 @@ namespace Zenze.Tests;
 public sealed class HostApplicationBuilderExtensionsTests
 {
     /// <summary>
-    /// Each extension registers a session with its dialect and a factory with the hooks, one for each scope, disposable also synchronously; a missing or empty connection string throws.
+    /// Checks that each extension registers a session with its dialect and a factory with the hooks, one for each scope, disposable also synchronously; a missing or empty connection string throws.
     /// </summary>
     [Fact]
     public async Task RegistersSessionAndFactory()
@@ -58,7 +58,7 @@ public sealed class HostApplicationBuilderExtensionsTests
     }
 
     /// <summary>
-    /// The keys registered from the configuration and the keys resolved at runtime give factories with their default schema; the keys on the same server share
+    /// Checks that the keys registered from the configuration and the keys resolved at runtime give factories with their default schema; the keys on the same server share
     /// the session of the scope and the data source of the application, another scope gets another session.
     /// </summary>
     [Fact]
@@ -89,7 +89,7 @@ public sealed class HostApplicationBuilderExtensionsTests
     }
 
     /// <summary>
-    /// The database chosen for each scope by a function, e.g. from the tenant of the request, gives the session and the default schema of that scope.
+    /// Checks that the database chosen for each scope by a function, e.g. from the tenant of the request, gives the session and the default schema of that scope.
     /// </summary>
     [Fact]
     public async Task RegistersTheDatabaseOfEachScope()

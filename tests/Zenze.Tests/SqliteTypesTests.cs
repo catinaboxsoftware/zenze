@@ -11,7 +11,7 @@ namespace Zenze.Tests;
 public sealed class SqliteTypesTests
 {
     /// <summary>
-    /// The known names map as MySQL would read them, the other names by affinity, and the GUIDs follow the policy.
+    /// Checks that the known names map as MySQL would read them, the other names by affinity, and the GUIDs follow the policy.
     /// </summary>
     [Fact]
     public void MapsTheDeclaredTypes()
@@ -49,7 +49,7 @@ public sealed class SqliteTypesTests
     }
 
     /// <summary>
-    /// The unsigned TINYINT maps to byte, and JSON to text.
+    /// Checks that the unsigned TINYINT maps to byte, and JSON to text.
     /// </summary>
     [Fact]
     public void MapsTinyIntegersAndJson()

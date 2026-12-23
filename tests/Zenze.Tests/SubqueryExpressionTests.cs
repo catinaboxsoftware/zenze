@@ -11,7 +11,7 @@ namespace Zenze.Tests;
 public sealed class SubqueryExpressionTests
 {
     /// <summary>
-    /// A subquery is written in parentheses as the argument of a function or of an aggregate, as an operand, as the result of a CASE, as a window expression and as a selected column.
+    /// Checks that a subquery is written in parentheses as the argument of a function or of an aggregate, as an operand, as the result of a CASE, as a window expression and as a selected column.
     /// </summary>
     /// <param name="dialect">The dialect of the query</param>
     [Theory]

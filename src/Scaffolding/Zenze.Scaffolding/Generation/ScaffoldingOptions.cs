@@ -4,7 +4,7 @@ using Zenze.Scaffolding.Schema;
 namespace Zenze.Scaffolding.Generation;
 
 /// <summary>
-/// The options of the code generator
+/// Represents the options of the code generator
 /// </summary>
 /// <param name="Namespace">The root namespace of the generated code; entities, table maps, crudders and enumerations go in its <c>Entities</c>, <c>TableMaps</c>, <c>Crudders</c> and <c>Enums</c> namespaces</param>
 /// <param name="Singularize">Whether the entity names are the English singular of the table names (e.g. <c>users</c> becomes <c>User</c>); by default they are the table names in PascalCase</param>

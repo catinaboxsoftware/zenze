@@ -26,16 +26,17 @@ namespace Zenze.Benchmarks;
 public class PostgreSqlBenchmarks
 {
     /// <summary>
-    /// The columns of the table in the order the readers by hand expect
+    /// Holds the columns of the table in the order the readers by hand expect
     /// </summary>
     private const string COLUMNS = "id, name, notes, created_at, status, updated_at, name_length";
 
     /// <summary>
-    /// The container of the database server, started by the setup
+    /// Holds the container of the database server, started by the setup
     /// </summary>
     private PostgreSqlContainer? _container;
+
     /// <summary>
-    /// The backing field of <see cref="DataSource"/>
+    /// Holds the value of <see cref="DataSource"/>
     /// </summary>
     private NpgsqlDataSource? _source;
 
@@ -43,12 +44,14 @@ public class PostgreSqlBenchmarks
     /// Gets the data source of the database, created by the setup
     /// </summary>
     private NpgsqlDataSource DataSource => _source ?? throw new InvalidOperationException("The setup has not run");
+
     /// <summary>
-    /// The number that makes each name inserted unique
+    /// Holds the number that makes each name inserted unique
     /// </summary>
     private int _counter;
+
     /// <summary>
-    /// The backing field of <see cref="Pool"/>
+    /// Holds the value of <see cref="Pool"/>
     /// </summary>
     private PooledDbContextFactory<BenchContext>? _pooledFactory;
 
@@ -84,10 +87,7 @@ public class PostgreSqlBenchmarks
     public async Task CleanupAsync()
     {
         await DataSource.DisposeAsync();
-        if (_container != null)
-        {
-            await _container.DisposeAsync();
-        }
+        if (_container != null) await _container.DisposeAsync();
     }
 
     /// <summary>
@@ -266,10 +266,7 @@ public class PostgreSqlBenchmarks
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
         FixtureEntity? entity = await crudder.SelectByPrimaryKeyAsync(7000);
-        if (entity == null)
-        {
-            throw new InvalidOperationException("The row 7000 does not exist");
-        }
+        if (entity == null) throw new InvalidOperationException("The row 7000 does not exist");
         entity.Notes = "u" + _counter++;
         return await crudder.UpdateAsync(entity);
     }
@@ -397,14 +394,5 @@ public class PostgreSqlBenchmarks
     /// </summary>
     /// <param name="reader">The reader, positioned on a row</param>
     /// <returns>The row</returns>
-    private static Row ReadRow(NpgsqlDataReader reader) => new()
-    {
-        Id = reader.GetInt32(0),
-        Name = reader.GetString(1),
-        Notes = reader.IsDBNull(2) ? null : reader.GetString(2),
-        CreatedAt = reader.GetDateTime(3),
-        Status = Enum.Parse<FixtureEnums.Status>(reader.GetString(4), true),
-        UpdatedAt = reader.GetDateTime(5),
-        NameLength = reader.GetInt32(6)
-    };
+    private static Row ReadRow(NpgsqlDataReader reader) => new() { Id = reader.GetInt32(0), Name = reader.GetString(1), Notes = reader.IsDBNull(2) ? null : reader.GetString(2), CreatedAt = reader.GetDateTime(3), Status = Enum.Parse<FixtureEnums.Status>(reader.GetString(4), true), UpdatedAt = reader.GetDateTime(5), NameLength = reader.GetInt32(6) };
 }

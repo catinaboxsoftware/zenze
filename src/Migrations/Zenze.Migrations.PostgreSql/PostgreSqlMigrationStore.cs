@@ -8,7 +8,7 @@ using Zenze.Queries;
 namespace Zenze.Migrations.PostgreSql;
 
 /// <summary>
-/// The history and the lock of the migrations on PostgreSQL: an advisory lock of the session on the hash of the name of the lock, the schema chosen with the search path.
+/// Represents the history and the lock of the migrations on PostgreSQL: an advisory lock of the session on the hash of the name of the lock, the schema chosen with the search path.
 /// PostgreSQL runs DDL in transactions, so a script that fails is undone together with its row of the history.
 /// </summary>
 /// <param name="session">The session on the database</param>
@@ -16,7 +16,7 @@ namespace Zenze.Migrations.PostgreSql;
 public sealed class PostgreSqlMigrationStore(QuerySession session, MigrationOptions options) : MigrationStoreBase(session, options)
 {
     /// <summary>
-    /// How long to wait between two attempts to take the lock
+    /// Holds how long to wait between two attempts to take the lock
     /// </summary>
     private static readonly TimeSpan _retryDelay = TimeSpan.FromMilliseconds(250);
 

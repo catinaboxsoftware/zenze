@@ -13,26 +13,32 @@ internal class SelectColumn : IQueryStub
     /// Gets or sets the type of the column, which determines how the column is structured and evaluated
     /// </summary>
     public SelectColumnType ColumnType { get; set; }
+
     /// <summary>
     /// Gets or sets the raw expression for the column
     /// </summary>
     public string? Raw { get; set; }
+
     /// <summary>
     /// Gets or sets the name of the column
     /// </summary>
     public string? ColumnName { get; set; }
+
     /// <summary>
     /// Gets or sets the alias of the column, if any
     /// </summary>
     public string? Alias { get; set; }
+
     /// <summary>
     /// Gets or sets the table name or alias restricting an <see cref="SelectColumnType.AllColumns"/> column, if any
     /// </summary>
     public string? TableNameOrAlias { get; set; }
+
     /// <summary>
     /// Gets or sets the table map restricting an <see cref="SelectColumnType.AllColumns"/> column, if any
     /// </summary>
     public TableMapBase? TableMap { get; set; }
+
     /// <summary>
     /// Gets or sets the SQL expression, for <see cref="SelectColumnType.Expression"/> columns
     /// </summary>

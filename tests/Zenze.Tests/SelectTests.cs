@@ -140,7 +140,7 @@ public sealed class SelectTests
     }
 
     /// <summary>
-    /// As creates a new object, so the column keeps no alias elsewhere; values and subqueries are selected as expressions, and names and expressions go in separate Select calls.
+    /// Checks that as creates a new object, so the column keeps no alias elsewhere; values and subqueries are selected as expressions, and names and expressions go in separate Select calls.
     /// </summary>
     [Fact]
     public void AliasesDoNotChangeTheColumn()
@@ -156,7 +156,7 @@ public sealed class SelectTests
     }
 
     /// <summary>
-    /// Where and Having set the condition of the query: a second call replaces the first, the lambda forms receive the current condition and return the one to use,
+    /// Checks that where and Having set the condition of the query: a second call replaces the first, the lambda forms receive the current condition and return the one to use,
     /// an empty condition removes it, and the query keeps the collection passed, so adding to it changes the condition passed.
     /// </summary>
     [Fact]

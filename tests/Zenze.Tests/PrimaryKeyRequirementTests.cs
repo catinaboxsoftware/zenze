@@ -16,7 +16,7 @@ namespace Zenze.Tests;
 public sealed class PrimaryKeyRequirementTests
 {
     /// <summary>
-    /// The generator refuses a schema with tables without a primary key, in both modes, and names all of them; a schema where every table has one is accepted.
+    /// Checks that the generator refuses a schema with tables without a primary key, in both modes, and names all of them; a schema where every table has one is accepted.
     /// </summary>
     [Fact]
     public void GeneratorRefusesTablesWithoutAPrimaryKey()
@@ -35,7 +35,7 @@ public sealed class PrimaryKeyRequirementTests
     }
 
     /// <summary>
-    /// A crudder created on a map without a primary key is refused with the name of the table.
+    /// Checks that a crudder created on a map without a primary key is refused with the name of the table.
     /// </summary>
     [Fact]
     public async Task CrudderRefusesAMapWithoutAPrimaryKey()

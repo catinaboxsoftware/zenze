@@ -9,7 +9,7 @@ using Zenze.Ado;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// In-memory session that records the SQL it receives, without a database: commands return one affected row, reads no rows and scalars their default.
+/// Represents an in-memory session that records the SQL it receives, without a database: commands return one affected row, reads no rows and scalars their default.
 /// Commands and readers are not supported, since they need a real connection.
 /// </summary>
 public sealed class RecordingDbSession : IDbSession
@@ -45,7 +45,7 @@ public sealed class RecordingDbSession : IDbSession
     public bool CanBeginTransactions { get; set; } = true;
 
     /// <summary>
-    /// Whether a transaction is open: begun by <see cref="BeginTransactionAsync(TransactionOptions, CancellationToken)"/> and not ended, or the one an action runs in
+    /// Holds whether a transaction is open: begun by <see cref="BeginTransactionAsync(TransactionOptions, CancellationToken)"/> and not ended, or the one an action runs in
     /// </summary>
     private bool _isInTransaction;
 

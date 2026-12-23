@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// Index hints made only of IGNORE INDEX clauses
+/// Represents index hints made only of IGNORE INDEX clauses
 /// </summary>
 public sealed class IgnoreIndexHint : IndexHintBase<IgnoreIndexHint>
 {
@@ -13,5 +13,5 @@ public sealed class IgnoreIndexHint : IndexHintBase<IgnoreIndexHint>
     internal IgnoreIndexHint(IReadOnlyList<IndexHintClause> clauses) : base(clauses) { }
 
     /// <inheritdoc />
-    private protected override IgnoreIndexHint With(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
+    private protected override IgnoreIndexHint CreateWithClauses(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
 }

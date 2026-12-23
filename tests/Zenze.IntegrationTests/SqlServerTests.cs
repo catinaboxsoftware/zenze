@@ -38,7 +38,7 @@ namespace Zenze.IntegrationTests;
 public sealed class SqlServerTests(SqlServerFixture db)
 {
     /// <summary>
-    /// The columns of the table of the template crudder
+    /// Holds the columns of the table of the template crudder
     /// </summary>
     private const string TEMPLATE_COLUMNS = "(id int IDENTITY PRIMARY KEY, name nvarchar(50) NOT NULL UNIQUE, notes nvarchar(200) NULL, created_at datetime2 NOT NULL, status varchar(20) NOT NULL DEFAULT 'draft', updated_at datetime2 NOT NULL DEFAULT SYSDATETIME(), name_length AS LEN(name) PERSISTED)";
 
@@ -63,7 +63,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
         object?[] texts = (await session.GetRowsAsync<object?[]>(textsQuery, reader => [.. Enumerable.Range(0, 5).Select(index => reader.IsDBNull(index) ? null : reader.GetValue(index))])).Single();
         Assert.Equal(4L, Convert.ToInt64(texts[0]));
         Assert.Equal(new object?[] { "ab  5", null, "cdef", 3 }, texts.Skip(1));
-        Assert.True((DateTime.Now - await session.GetScalarAsync<DateTime>(new SelectQuery().Select(SqlExpression.CurrentTimestamp()))).Duration() < TimeSpan.FromDays(1));
+        Assert.True((DateTime.UtcNow - await session.GetScalarAsync<DateTime>(new SelectQuery().Select(SqlExpression.CurrentTimestamp()))).Duration() < TimeSpan.FromDays(1));
     }
 
     /// <summary>
@@ -96,7 +96,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// Checks that hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
     public async Task HostileTextIsDataAndNotSql()
@@ -108,7 +108,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The crudder inserts with OUTPUT, one entity, more in a batch and with multi-row INSERTs split at 1,000 rows, reads back key, defaults and the computed column, updates, writes a chosen identity key and loads rows with the bulk copy.
+    /// Checks that the crudder inserts with OUTPUT, one entity, more in a batch and with multi-row INSERTs split at 1,000 rows, reads back key, defaults and the computed column, updates, writes a chosen identity key and loads rows with the bulk copy.
     /// </summary>
     [Fact]
     public async Task CrudderWorks()
@@ -167,7 +167,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The dialect writes the upsert as a MERGE, OUTPUT, paging, combined queries, locks and hints in one list, UPDATE and DELETE with joins and limits, GROUPING SETS, CTEs and STRING_AGG as SQL Server runs them.
+    /// Checks that the dialect writes the upsert as a MERGE, OUTPUT, paging, combined queries, locks and hints in one list, UPDATE and DELETE with joins and limits, GROUPING SETS, CTEs and STRING_AGG as SQL Server runs them.
     /// </summary>
     [Fact]
     public async Task QueriesRun()
@@ -222,7 +222,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The migrations divide the scripts on GO, undo a script whose last part fails, wait for the application lock held by another instance and refuse a schema.
+    /// Checks that the migrations divide the scripts on GO, undo a script whose last part fails, wait for the application lock held by another instance and refuse a schema.
     /// </summary>
     [Fact]
     public async Task MigrationsApplyTheScripts()
@@ -256,7 +256,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The schema reader reads identity, computed, rowversion, varchar, alias and temporal columns, descriptions, composite keys, foreign keys to other schemas and triggers, and refuses a type without a .NET one.
+    /// Checks that the schema reader reads identity, computed, rowversion, varchar, alias and temporal columns, descriptions, composite keys, foreign keys to other schemas and triggers, and refuses a type without a .NET one.
     /// </summary>
     [Fact]
     public async Task SchemaReaderReadsTheCatalog()
@@ -301,7 +301,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The code the command generates for tables with triggers that count their own rows, a varchar key, a key generated as a GUID and a datetime column compiles and runs: the rows are read back after the triggers,
+    /// Checks that the code the command generates for tables with triggers that count their own rows, a varchar key, a key generated as a GUID and a datetime column compiles and runs: the rows are read back after the triggers,
     /// the counts leave out the rows the triggers write, the varchar and datetime columns are compared with their own type, and the hooks receive the plain key.
     /// </summary>
     [Fact]
@@ -326,7 +326,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
             Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, new StringWriter()));
             Assert.Contains("hasTriggers: true", await File.ReadAllTextAsync(Path.Combine(directory, "TableMaps", "GenUserTableMap.g.cs")));
 
-            const string runner = """
+            const string RUNNER = """
                 using System;
                 using System.Collections.Generic;
                 using System.Linq;
@@ -384,7 +384,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
                 }
                 """;
             string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-            CSharpCompilation compilation = CSharpCompilation.Create("TriggerModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(runner)), assemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            CSharpCompilation compilation = CSharpCompilation.Create("TriggerModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(RUNNER)), assemblies.Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
             using MemoryStream stream = new();
             EmitResult emitted = compilation.Emit(stream);
             Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
@@ -409,7 +409,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// Checks that a column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
     /// </summary>
     [Fact]
     public async Task LeavesOutColumnsOfUnsupportedTypes()
@@ -427,7 +427,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// Checks that the generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
     /// </summary>
     [Fact]
     public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
@@ -445,7 +445,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// Every isolation level reaches the server, the next transaction without a level has the default again, and an action with a level joins only a transaction with the same level.
+    /// Checks that every isolation level reaches the server, the next transaction without a level has the default again, and an action with a level joins only a transaction with the same level.
     /// </summary>
     [Fact]
     public async Task TransactionsUseTheIsolationLevelAsked()
@@ -464,7 +464,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// A transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
+    /// Checks that a transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
     /// </summary>
     [Fact]
     public async Task TransactionWaitsForALockAsLongAsItAsks()
@@ -474,7 +474,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
     }
 
     /// <summary>
-    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// Checks that the actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]
     public async Task ActionsRunBeforeTheCommit()

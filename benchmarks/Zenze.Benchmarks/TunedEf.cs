@@ -12,19 +12,22 @@ namespace Zenze.Benchmarks;
 public static class TunedEf
 {
     /// <summary>
-    /// The compiled query of one row by key
+    /// Holds the compiled query of one row by key
     /// </summary>
     private static readonly Func<BenchContext, int, Task<Row?>> _oneRow = EF.CompileAsyncQuery((BenchContext context, int id) => context.Rows.AsNoTracking().FirstOrDefault(r => r.Id == id));
+
     /// <summary>
-    /// The compiled query of the rows up to a key
+    /// Holds the compiled query of the rows up to a key
     /// </summary>
     private static readonly Func<BenchContext, int, IAsyncEnumerable<Row>> _upTo = EF.CompileAsyncQuery<BenchContext, int, Row>((context, max) => context.Rows.AsNoTracking().Where(r => r.Id <= max).OrderBy(r => r.Id));
+
     /// <summary>
-    /// The compiled query of all the rows
+    /// Holds the compiled query of all the rows
     /// </summary>
     private static readonly Func<BenchContext, IAsyncEnumerable<Row>> _all = EF.CompileAsyncQuery<BenchContext, Row>((context) => context.Rows.AsNoTracking().OrderBy(r => r.Id));
+
     /// <summary>
-    /// The compiled query of a row by key that tracks it
+    /// Holds the compiled query of a row by key that tracks it
     /// </summary>
     private static readonly Func<BenchContext, int, Task<Row>> _tracked = EF.CompileAsyncQuery((BenchContext context, int id) => context.Rows.Single(r => r.Id == id));
 

@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// A write made by a crudder on the row of an entity, given to the <see cref="ICrudderHook"/> after the write
+/// Represents a write made by a crudder on the row of an entity, given to the <see cref="ICrudderHook"/> after the write
 /// </summary>
 /// <param name="Action">The write</param>
 /// <param name="Table">The table of the row</param>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// A foreign key of a table, from which the code generator derives the methods that read related rows
+/// Represents a foreign key of a table, from which the code generator derives the methods that read related rows
 /// </summary>
 /// <param name="Name">The constraint name</param>
 /// <param name="Columns">The columns of the table, in key order</param>

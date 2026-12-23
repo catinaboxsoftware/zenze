@@ -29,7 +29,7 @@ public static partial class SqliteTypes
     /// <exception cref="NotSupportedException">Thrown when the column has no declared type, or a GUID is asked on a type that cannot hold one</exception>
     public static Type GetClrType(string declaredType, GuidPolicy guidPolicy, bool isGuidColumn)
     {
-        string type = Spaces().Replace(declaredType.Trim().ToUpperInvariant(), " ").Replace(" (", "(", StringComparison.Ordinal);
+        string type = SpacesRegex().Replace(declaredType.Trim().ToUpperInvariant(), " ").Replace(" (", "(", StringComparison.Ordinal);
         if (type.Length == 0) throw new NotSupportedException("A column without a declared type has no .NET mapping: declare its type, or in a view give it one with CAST");
         string name = type.Split('(')[0].Trim();
         bool isGuidType = name is "UUID" or "GUID" or "UNIQUEIDENTIFIER";
@@ -41,6 +41,7 @@ public static partial class SqliteTypes
         if (isGuidType) return typeof(string);
         bool unsigned = type.EndsWith(" UNSIGNED", StringComparison.Ordinal);
         if (unsigned) name = type[..^" UNSIGNED".Length].Split('(')[0].Trim();
+        //per i tipi non elencati applico le regole di affinità di sqlite, nello stesso ordine
         return name switch
         {
             "BOOLEAN" or "BOOL" => typeof(bool),
@@ -68,5 +69,5 @@ public static partial class SqliteTypes
     /// Matches the runs of white space of a declared type
     /// </summary>
     [GeneratedRegex(@"\s+")]
-    private static partial Regex Spaces();
+    private static partial Regex SpacesRegex();
 }

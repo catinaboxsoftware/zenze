@@ -21,7 +21,7 @@ namespace Zenze.Tests;
 public sealed class TypedWriteTests
 {
     /// <summary>
-    /// Set, Value and Rows write the values of the typed columns as the database stores them, also null and expressions.
+    /// Checks that set, Value and Rows write the values of the typed columns as the database stores them, also null and expressions.
     /// </summary>
     [Fact]
     public void WritesTheValuesOfTheTypedColumns()
@@ -42,7 +42,7 @@ public sealed class TypedWriteTests
     }
 
     /// <summary>
-    /// The conflict handling accepts mapped columns and writes only their names, as it does with columns by name; an update without columns is refused, a column that does not exist is a compile error,
+    /// Checks that the conflict handling accepts mapped columns and writes only their names, as it does with columns by name; an update without columns is refused, a column that does not exist is a compile error,
     /// and a call without columns still compiles.
     /// </summary>
     [Fact]
@@ -62,7 +62,7 @@ public sealed class TypedWriteTests
     }
 
     /// <summary>
-    /// As&lt;T&gt;() gives a column or an expression a type: its conditions accept values of that type, written as they are.
+    /// Checks that As&lt;T&gt;() gives a column or an expression a type: its conditions accept values of that type, written as they are.
     /// </summary>
     [Fact]
     public void TypesAnExpressionWithAs()
@@ -73,7 +73,7 @@ public sealed class TypedWriteTests
     }
 
     /// <summary>
-    /// A value of another type in Set, Value, Rows or on a typed expression is a compile error; the columns by name accept any value.
+    /// Checks that a value of another type in Set, Value, Rows or on a typed expression is a compile error; the columns by name accept any value.
     /// </summary>
     [Fact]
     public void RefusesValuesOfAnotherTypeAtCompileTime()
@@ -88,7 +88,7 @@ public sealed class TypedWriteTests
     }
 
     /// <summary>
-    /// The arithmetic of numeric columns is typed: it accepts values, columns and expressions of the type of the column, also for the columns that accept NULL,
+    /// Checks that the arithmetic of numeric columns is typed: it accepts values, columns and expressions of the type of the column, also for the columns that accept NULL,
     /// gives an expression that Set accepts for a column of the same type, and refuses values of another type and non-numeric columns at compile time.
     /// </summary>
     [Fact]

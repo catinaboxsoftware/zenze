@@ -13,10 +13,12 @@ internal class Join : IQueryStub
     /// Gets or sets the type of join
     /// </summary>
     public JoinType JoinType { get; set; }
+
     /// <summary>
     /// Gets or sets the joined table
     /// </summary>
     public required Table Table { get; set; }
+
     /// <summary>
     /// Gets or sets the join condition (ON clause), or null for a CROSS JOIN
     /// </summary>

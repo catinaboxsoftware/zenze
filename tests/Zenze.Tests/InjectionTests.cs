@@ -20,12 +20,12 @@ namespace Zenze.Tests;
 public sealed class InjectionTests
 {
     /// <summary>
-    /// The dialects of the providers, each with its own quotes and escapes
+    /// Gets the dialects of the providers, each with its own quotes and escapes
     /// </summary>
     public static readonly TheoryData<SqlDialectBase> Dialects = new() { MySqlDialect.Instance, MariaDbDialect.Instance, PostgreSqlDialect.Instance, SqliteDialect.Instance };
 
     /// <summary>
-    /// Texts that try to close a string, a name or a comment and to add a statement; none contains a dot, which separates the parts of a qualified name
+    /// Holds the texts that try to close a string, a name or a comment and to add a statement; none contains a dot, which separates the parts of a qualified name
     /// </summary>
     private static readonly string[] _payloads =
     [
@@ -38,12 +38,7 @@ public sealed class InjectionTests
     ];
 
     /// <summary>
-    /// Gets the character that the dialect uses to quote the names
-    /// </summary>
-    private static char GetQuote(SqlDialectBase dialect) => dialect.WrapColumnName("x")[0];
-
-    /// <summary>
-    /// A hostile value used in conditions, patterns, ranges, lists, CASE, INSERT and UPDATE is a parameter: the text of the query never contains it.
+    /// Checks that a hostile value used in conditions, patterns, ranges, lists, CASE, INSERT and UPDATE is a parameter: the text of the query never contains it.
     /// </summary>
     /// <param name="dialect">The dialect of the query</param>
     [Theory]
@@ -74,14 +69,14 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// A hostile name of column, table or alias is quoted as a whole, with the quote characters in it doubled, so it cannot end the quoted name.
+    /// Checks that a hostile name of column, table or alias is quoted as a whole, with the quote characters in it doubled, so it cannot end the quoted name.
     /// </summary>
     /// <param name="dialect">The dialect of the query</param>
     [Theory]
     [MemberData(nameof(Dialects))]
     public void NamesAreQuotedWithTheirQuoteDoubled(SqlDialectBase dialect)
     {
-        char quote = GetQuote(dialect);
+        char quote = dialect.WrapColumnName("x")[0];
         foreach (string payload in _payloads)
         {
             string quoted = $"{quote}{payload.Replace(quote.ToString(), $"{quote}{quote}")}{quote}";
@@ -95,7 +90,7 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// A literal written by <c>WrapValue</c> doubles the quote, and in MySQL and MariaDB also the backslash, which escapes the next character there; the escape character of a LIKE is a literal too.
+    /// Checks that a literal written by <c>WrapValue</c> doubles the quote, and in MySQL and MariaDB also the backslash, which escapes the next character there; the escape character of a LIKE is a literal too.
     /// </summary>
     /// <param name="dialect">The dialect of the query</param>
     [Theory]
@@ -116,7 +111,7 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// A name of function, aggregate, window function or type that is not a plain name is refused, and so is a variable of SET_VAR; its value is quoted.
+    /// Checks that a name of function, aggregate, window function or type that is not a plain name is refused, and so is a variable of SET_VAR; its value is quoted.
     /// </summary>
     [Fact]
     public void NamesOfFunctionsAndTypesAreValidated()
@@ -136,7 +131,7 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// The names of the tables and of the indexes in the hints are quoted with their quote doubled.
+    /// Checks that the names of the tables and of the indexes in the hints are quoted with their quote doubled.
     /// </summary>
     [Fact]
     public void NamesInHintsAreQuoted()
@@ -147,7 +142,7 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// The text of a tag can neither close the comment of the tag nor open another one inside it, which PostgreSQL would nest.
+    /// Checks that the text of a tag can neither close the comment of the tag nor open another one inside it, which PostgreSQL would nest.
     /// </summary>
     /// <param name="dialect">The dialect of the query</param>
     [Theory]
@@ -163,15 +158,15 @@ public sealed class InjectionTests
     }
 
     /// <summary>
-    /// The raw methods write the text they are given as it is: they are for text written by the developer, never for input of a user.
+    /// Checks that the raw methods write the text they are given as it is: they are for text written by the developer, never for input of a user.
     /// </summary>
     [Fact]
     public void RawMethodsWriteWhatTheyAreGiven()
     {
-        const string text = "1 = 1; DROP TABLE users";
-        SelectQuery query = new SelectQuery().SelectRaw(text).From("t").Where(new PredicateCollection().AddRaw(text)).GroupByRaw(text).OrderByRaw(text);
+        const string TEXT = "1 = 1; DROP TABLE users";
+        SelectQuery query = new SelectQuery().SelectRaw(TEXT).From("t").Where(new PredicateCollection().AddRaw(TEXT)).GroupByRaw(TEXT).OrderByRaw(TEXT);
         string sql = Sql.GetMySql(query);
-        Assert.Equal(4, sql.Split(text).Length - 1);
-        Assert.Equal(text, Sql.GetMySql(new SelectQuery().Select(SqlExpression.Raw(text)).From("t"))["SELECT ".Length..^" FROM `t`".Length]);
+        Assert.Equal(4, sql.Split(TEXT).Length - 1);
+        Assert.Equal(TEXT, Sql.GetMySql(new SelectQuery().Select(SqlExpression.Raw(TEXT)).From("t"))["SELECT ".Length..^" FROM `t`".Length]);
     }
 }

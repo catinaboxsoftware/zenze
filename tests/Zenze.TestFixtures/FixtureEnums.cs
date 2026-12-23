@@ -8,17 +8,17 @@ namespace Zenze.TestFixtures;
 public static class FixtureEnums
 {
     /// <summary>
-    /// Values of the status column
+    /// Represents the values of the status column
     /// </summary>
     public enum Status
     {
         /// <summary>
-        /// Database value <c>draft</c>
+        /// Represents the database value <c>draft</c>
         /// </summary>
         Draft,
 
         /// <summary>
-        /// Database value <c>published</c>
+        /// Represents the database value <c>published</c>
         /// </summary>
         Published
     }

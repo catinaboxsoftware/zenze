@@ -3,7 +3,8 @@ using System;
 namespace Zenze.Orm;
 
 /// <summary>
-/// What a crudder needs to know of the change tracking of an entity, besides its columns
+/// Gives a crudder what it needs to know of the change tracking of an entity, besides its columns.
+/// Only <c>EntityBase</c> implements it, explicitly, so that generated entities, whose properties are named after the columns, get no new public member
 /// </summary>
 internal interface IEntityState
 {

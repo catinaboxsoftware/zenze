@@ -93,14 +93,8 @@ public static class IgnoreScenario
         List<FixtureEntity> more = [new() { Name = "p", CreatedAt = createdAt }, new() { Name = "q", CreatedAt = createdAt }, new() { Name = "r", CreatedAt = createdAt }];
         Assert.Equal(3, await crudder.InsertManyAsync(more));
         Assert.Equal(2, await crudder.DeleteManyAsync(more.GetRange(0, 2)));
-        if (canDeleteIgnore)
-        {
-            Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1), deleteModifier));
-        }
-        else
-        {
-            Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1)));
-        }
+        if (canDeleteIgnore) Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1), deleteModifier));
+        else Assert.Equal(1, await crudder.DeleteManyAsync(more.GetRange(2, 1)));
         Assert.Equal(0L, await crudder.CountAsync());
     }
 

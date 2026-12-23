@@ -6,22 +6,22 @@ namespace Zenze.Queries;
 public enum QueryKind
 {
     /// <summary>
-    /// A SELECT
+    /// Represents a SELECT
     /// </summary>
     Select,
 
     /// <summary>
-    /// An INSERT
+    /// Represents an INSERT
     /// </summary>
     Insert,
 
     /// <summary>
-    /// An UPDATE
+    /// Represents an UPDATE
     /// </summary>
     Update,
 
     /// <summary>
-    /// A DELETE
+    /// Represents a DELETE
     /// </summary>
     Delete
 }

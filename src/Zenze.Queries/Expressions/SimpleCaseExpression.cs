@@ -31,10 +31,12 @@ public class SimpleCaseExpression : IUntypedExpression
     /// Gets the operand compared to the values
     /// </summary>
     public ISqlExpression Operand { get; }
+
     /// <summary>
     /// Gets the WHEN branches, in order
     /// </summary>
     public IReadOnlyList<(ISqlExpression Value, ISqlExpression Result)> Whens { get; }
+
     /// <summary>
     /// Gets the ELSE result, or null for none (the CASE is NULL when no branch matches)
     /// </summary>
@@ -46,14 +48,14 @@ public class SimpleCaseExpression : IUntypedExpression
     /// <param name="value">The value the operand is compared to</param>
     /// <param name="result">The result</param>
     /// <returns>A new expression</returns>
-    public SimpleCaseExpression When(object? value, object? result) => new(Operand, [.. Whens, (SqlExpression.Arg(value), SqlExpression.Arg(result))], ElseResult);
+    public SimpleCaseExpression When(object? value, object? result) => new(Operand, [.. Whens, (SqlExpression.ConvertToArgument(value), SqlExpression.ConvertToArgument(result))], ElseResult);
 
     /// <summary>
     /// Sets the result when no branch matches: <c>ELSE result</c>
     /// </summary>
     /// <param name="result">The result</param>
     /// <returns>A new expression</returns>
-    public SimpleCaseExpression Else(object? result) => new(Operand, Whens, SqlExpression.Arg(result));
+    public SimpleCaseExpression Else(object? result) => new(Operand, Whens, SqlExpression.ConvertToArgument(result));
 
     /// <inheritdoc />
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)
@@ -78,19 +80,19 @@ public class SimpleCaseExpression : IUntypedExpression
 }
 
 /// <summary>
-/// A simple CASE on a typed column or expression (<c>CASE column WHEN value THEN result ... [ELSE result] END</c>): the values of the branches must have its type,
+/// Represents a simple CASE on a typed column or expression (<c>CASE column WHEN value THEN result ... [ELSE result] END</c>): the values of the branches must have its type,
 /// and are written as the database stores them (e.g. an enumeration as its text)
 /// </summary>
 /// <typeparam name="T">The .NET type of the operand</typeparam>
 public sealed class SimpleCaseExpression<T> : IUntypedExpression
 {
     /// <summary>
-    /// The typed operand, which converts the values of the branches
+    /// Holds the typed operand, which converts the values of the branches
     /// </summary>
     private readonly ITypedExpression<T> _operand;
 
     /// <summary>
-    /// The CASE written, with the converted values
+    /// Holds the CASE written, with the converted values
     /// </summary>
     private readonly SimpleCaseExpression _case;
 

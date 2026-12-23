@@ -11,10 +11,12 @@ public enum TableType
     /// Represents a simple table
     /// </summary>
     Table,
+
     /// <summary>
     /// Represents a table mapped via a <see cref="TableMapBase"/> instance
     /// </summary>
     TableMap,
+
     /// <summary>
     /// Represents a nested query
     /// </summary>

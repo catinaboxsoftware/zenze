@@ -11,6 +11,7 @@ internal class ExistsPredicate(IQuery query, bool negated = false) : IPredicate
     /// Gets the subquery
     /// </summary>
     public IQuery Query { get; } = query;
+
     /// <summary>
     /// Gets whether the predicate is NOT EXISTS
     /// </summary>

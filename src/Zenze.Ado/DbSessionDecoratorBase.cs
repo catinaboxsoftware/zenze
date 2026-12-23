@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace Zenze.Ado;
 
 /// <summary>
-/// The base of a session that wraps another one to add a behaviour (logging, retries, reads routed to a replica, ...): every member passes the call to the wrapped session,
+/// Provides the base of a session that wraps another one to add a behaviour (logging, retries, reads routed to a replica, ...): every member passes the call to the wrapped session,
 /// so a decorator overrides only the members it changes, and a member added to <see cref="IDbSession"/> later reaches the wrapped session without changing the decorator.
 /// The overloads without <see cref="TransactionOptions"/> call the ones with them, so a decorator of the transactions overrides one method for each operation
 /// </summary>
@@ -21,7 +21,7 @@ public abstract class DbSessionDecoratorBase(IDbSession session) : IDbSession
     public IDbSession Session { get; } = session;
 
     /// <summary>
-    /// The options of a transaction begun without options
+    /// Holds the options of a transaction begun without options
     /// </summary>
     private static readonly TransactionOptions _defaultOptions = new();
 

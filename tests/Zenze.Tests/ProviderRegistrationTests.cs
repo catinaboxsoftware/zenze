@@ -23,7 +23,7 @@ namespace Zenze.Tests;
 public sealed class ProviderRegistrationTests
 {
     /// <summary>
-    /// The five dialects name five different databases, none of them Other (MariaDB is not MySQL), and the session repeats the one of its dialect
+    /// Checks that the five dialects name five different databases, none of them Other (MariaDB is not MySQL), and the session repeats the one of its dialect
     /// </summary>
     [Fact]
     public void DialectsNameDifferentProviders()
@@ -36,7 +36,6 @@ public sealed class ProviderRegistrationTests
         Assert.Equal(DatabaseProvider.Other, AnsiSqlDialect.Instance.Provider);
     }
 
-
     /// <summary>
     /// Registers a database, builds the application and checks the dialect of the session of a scope
     /// </summary>
@@ -44,8 +43,7 @@ public sealed class ProviderRegistrationTests
     /// <param name="connectionString">The connection string put in the configuration under the name Default</param>
     /// <param name="register">The registration under test</param>
     /// <param name="key">The key of the registration, or null when it is not keyed</param>
-    private static async Task AssertRegistersAsync<TDialect>(string connectionString, Action<IHostApplicationBuilder> register, object? key = null)
-        where TDialect : SqlDialectBase
+    private static async Task AssertRegistersAsync<TDialect>(string connectionString, Action<IHostApplicationBuilder> register, object? key = null) where TDialect : SqlDialectBase
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
         builder.Configuration["ConnectionStrings:Default"] = connectionString;
@@ -57,68 +55,68 @@ public sealed class ProviderRegistrationTests
     }
 
     /// <summary>
-    /// MySQL: by connection name, by function, and the keyed forms of both.
+    /// Checks the MySQL registration by connection name, by function, and the keyed forms of both.
     /// </summary>
     [Fact]
     public async Task MySqlRegistersInEveryForm()
     {
-        const string connection = "Server=localhost;User ID=app";
-        await AssertRegistersAsync<MySqlDialect>(connection, builder => builder.AddZenzeMySql());
-        await AssertRegistersAsync<MySqlDialect>(connection, builder => builder.AddZenzeMySql(_ => new DatabaseTarget(connection)));
-        await AssertRegistersAsync<MySqlDialect>(connection, builder => builder.AddKeyedZenzeMySql("k", "Default", "shop"), "k");
-        await AssertRegistersAsync<MySqlDialect>(connection, builder => builder.AddKeyedZenzeMySql("k", (_, _) => new DatabaseTarget(connection)), "k");
+        const string CONNECTION = "Server=localhost;User ID=app";
+        await AssertRegistersAsync<MySqlDialect>(CONNECTION, builder => builder.AddZenzeMySql());
+        await AssertRegistersAsync<MySqlDialect>(CONNECTION, builder => builder.AddZenzeMySql(_ => new DatabaseTarget(CONNECTION)));
+        await AssertRegistersAsync<MySqlDialect>(CONNECTION, builder => builder.AddKeyedZenzeMySql("k", "Default", "shop"), "k");
+        await AssertRegistersAsync<MySqlDialect>(CONNECTION, builder => builder.AddKeyedZenzeMySql("k", (_, _) => new DatabaseTarget(CONNECTION)), "k");
     }
 
     /// <summary>
-    /// MariaDB: by connection name, by function, and the keyed forms of both.
+    /// Checks the MariaDB registration by connection name, by function, and the keyed forms of both.
     /// </summary>
     [Fact]
     public async Task MariaDbRegistersInEveryForm()
     {
-        const string connection = "Server=localhost;User ID=app";
-        await AssertRegistersAsync<MariaDbDialect>(connection, builder => builder.AddZenzeMariaDb());
-        await AssertRegistersAsync<MariaDbDialect>(connection, builder => builder.AddZenzeMariaDb(_ => new DatabaseTarget(connection)));
-        await AssertRegistersAsync<MariaDbDialect>(connection, builder => builder.AddKeyedZenzeMariaDb("k", "Default", "shop"), "k");
-        await AssertRegistersAsync<MariaDbDialect>(connection, builder => builder.AddKeyedZenzeMariaDb("k", (_, _) => new DatabaseTarget(connection)), "k");
+        const string CONNECTION = "Server=localhost;User ID=app";
+        await AssertRegistersAsync<MariaDbDialect>(CONNECTION, builder => builder.AddZenzeMariaDb());
+        await AssertRegistersAsync<MariaDbDialect>(CONNECTION, builder => builder.AddZenzeMariaDb(_ => new DatabaseTarget(CONNECTION)));
+        await AssertRegistersAsync<MariaDbDialect>(CONNECTION, builder => builder.AddKeyedZenzeMariaDb("k", "Default", "shop"), "k");
+        await AssertRegistersAsync<MariaDbDialect>(CONNECTION, builder => builder.AddKeyedZenzeMariaDb("k", (_, _) => new DatabaseTarget(CONNECTION)), "k");
     }
 
     /// <summary>
-    /// PostgreSQL: by connection name, by function, and the keyed forms of both.
+    /// Checks the PostgreSQL registration by connection name, by function, and the keyed forms of both.
     /// </summary>
     [Fact]
     public async Task PostgreSqlRegistersInEveryForm()
     {
-        const string connection = "Host=localhost;Username=app;Password=app";
-        await AssertRegistersAsync<PostgreSqlDialect>(connection, builder => builder.AddZenzePostgreSql());
-        await AssertRegistersAsync<PostgreSqlDialect>(connection, builder => builder.AddZenzePostgreSql(_ => new DatabaseTarget(connection)));
-        await AssertRegistersAsync<PostgreSqlDialect>(connection, builder => builder.AddKeyedZenzePostgreSql("k", "Default", "shop"), "k");
-        await AssertRegistersAsync<PostgreSqlDialect>(connection, builder => builder.AddKeyedZenzePostgreSql("k", (_, _) => new DatabaseTarget(connection)), "k");
+        const string CONNECTION = "Host=localhost;Username=app;Password=app";
+        await AssertRegistersAsync<PostgreSqlDialect>(CONNECTION, builder => builder.AddZenzePostgreSql());
+        await AssertRegistersAsync<PostgreSqlDialect>(CONNECTION, builder => builder.AddZenzePostgreSql(_ => new DatabaseTarget(CONNECTION)));
+        await AssertRegistersAsync<PostgreSqlDialect>(CONNECTION, builder => builder.AddKeyedZenzePostgreSql("k", "Default", "shop"), "k");
+        await AssertRegistersAsync<PostgreSqlDialect>(CONNECTION, builder => builder.AddKeyedZenzePostgreSql("k", (_, _) => new DatabaseTarget(CONNECTION)), "k");
     }
 
     /// <summary>
-    /// SQLite: by connection name, by function, and the keyed forms of both.
+    /// Checks the SQLite registration by connection name, by function, and the keyed forms of both.
     /// </summary>
     [Fact]
     public async Task SqliteRegistersInEveryForm()
     {
-        const string connection = "Data Source=:memory:";
-        await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddZenzeSqlite());
-        await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddZenzeSqlite(_ => new DatabaseTarget(connection)));
-        await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddKeyedZenzeSqlite("k", "Default", "main"), "k");
-        await AssertRegistersAsync<SqliteDialect>(connection, builder => builder.AddKeyedZenzeSqlite("k", (_, _) => new DatabaseTarget(connection)), "k");
+        const string CONNECTION = "Data Source=:memory:";
+        await AssertRegistersAsync<SqliteDialect>(CONNECTION, builder => builder.AddZenzeSqlite());
+        await AssertRegistersAsync<SqliteDialect>(CONNECTION, builder => builder.AddZenzeSqlite(_ => new DatabaseTarget(CONNECTION)));
+        await AssertRegistersAsync<SqliteDialect>(CONNECTION, builder => builder.AddKeyedZenzeSqlite("k", "Default", "main"), "k");
+        await AssertRegistersAsync<SqliteDialect>(CONNECTION, builder => builder.AddKeyedZenzeSqlite("k", (_, _) => new DatabaseTarget(CONNECTION)), "k");
     }
 
     /// <summary>
-    /// SQL Server: by connection name, by function, and the keyed forms of both.
+    /// Checks the SQL Server registration by connection name, by function, and the keyed forms of both.
     /// </summary>
     [Fact]
     public async Task SqlServerRegistersInEveryForm()
     {
-        const string connection = "Server=localhost;User ID=app;Password=app";
-        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddZenzeSqlServer());
-        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddZenzeSqlServer(_ => new DatabaseTarget(connection)));
-        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddKeyedZenzeSqlServer("k", "Default", "dbo"), "k");
-        await AssertRegistersAsync<SqlServerDialect>(connection, builder => builder.AddKeyedZenzeSqlServer("k", (_, _) => new DatabaseTarget(connection)), "k");
+        const string CONNECTION = "Server=localhost;User ID=app;Password=app";
+        await AssertRegistersAsync<SqlServerDialect>(CONNECTION, builder => builder.AddZenzeSqlServer());
+        await AssertRegistersAsync<SqlServerDialect>(CONNECTION, builder => builder.AddZenzeSqlServer(_ => new DatabaseTarget(CONNECTION)));
+        await AssertRegistersAsync<SqlServerDialect>(CONNECTION, builder => builder.AddKeyedZenzeSqlServer("k", "Default", "dbo"), "k");
+        await AssertRegistersAsync<SqlServerDialect>(CONNECTION, builder => builder.AddKeyedZenzeSqlServer("k", (_, _) => new DatabaseTarget(CONNECTION)), "k");
         Assert.Throws<InvalidOperationException>(() => Host.CreateApplicationBuilder().AddZenzeSqlServer("Missing"));
     }
 }

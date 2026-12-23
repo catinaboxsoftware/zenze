@@ -15,10 +15,12 @@ public class CommonTableExpression(string name, IQuery query, IReadOnlyList<stri
     /// Gets the name of the CTE
     /// </summary>
     public string Name { get; } = name;
+
     /// <summary>
     /// Gets the query defining the CTE
     /// </summary>
     public IQuery Query { get; } = query;
+
     /// <summary>
     /// Gets the optional column names of the CTE
     /// </summary>

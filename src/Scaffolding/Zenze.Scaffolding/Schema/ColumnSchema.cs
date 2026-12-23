@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Zenze.Scaffolding.Schema;
 
 /// <summary>
-/// A column of a table
+/// Represents a column of a table
 /// </summary>
 /// <param name="Name">The column name</param>
 /// <param name="DatabaseType">The full type as declared in the database (e.g. <c>varchar(50)</c>, <c>int unsigned</c>)</param>

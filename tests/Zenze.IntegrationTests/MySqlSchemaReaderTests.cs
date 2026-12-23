@@ -18,7 +18,7 @@ namespace Zenze.IntegrationTests;
 public sealed class MySqlSchemaReaderTests(MySqlFixture db)
 {
     /// <summary>
-    /// Tables, comments, columns with types, nullability, auto-increment, generated columns and ENUM values, composite primary and foreign keys are read; views are not.
+    /// Checks that tables, comments, columns with types, nullability, auto-increment, generated columns and ENUM values, composite primary and foreign keys are read; views are not.
     /// </summary>
     [Fact]
     public async Task ReadsTablesColumnsAndKeys()

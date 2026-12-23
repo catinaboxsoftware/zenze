@@ -4,7 +4,7 @@ using System.Linq;
 namespace Zenze.Queries.Mapping;
 
 /// <summary>
-/// The names a mapped table takes in a query, derived from its schema, name and alias, and the check of the schema names
+/// Provides the names a mapped table takes in a query, derived from its schema, name and alias, and the check of the schema names
 /// </summary>
 public static class TableMapNames
 {
@@ -37,10 +37,7 @@ public static class TableMapNames
     {
         ArgumentNullException.ThrowIfNull(schema);
         string? resolved = resolveSchema == null ? schema : resolveSchema(schema);
-        if (string.IsNullOrWhiteSpace(resolved) || resolved.Any(Char.IsControl))
-        {
-            throw new ArgumentException("The resolved schema is null, empty or contains a control character", nameof(resolveSchema));
-        }
+        if (string.IsNullOrWhiteSpace(resolved) || resolved.Any(Char.IsControl)) throw new ArgumentException("The resolved schema is null, empty or contains a control character", nameof(resolveSchema));
         return resolved;
     }
 

@@ -40,7 +40,7 @@ public sealed class RowMappingTests
     private static Task<List<TRow>> ReadAsync<TRow>(DataTable table) => new TableDbSession(table).GetRowsAsync<TRow>("SELECT 1");
 
     /// <summary>
-    /// A user with the members that the columns of the tests read.
+    /// Represents a user with the members that the columns of the tests read.
     /// </summary>
     public sealed class UserRow
     {
@@ -61,7 +61,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A row with a member that reads a column with another name, and one that has no column.
+    /// Represents a row with a member that reads a column with another name, and one that has no column.
     /// </summary>
     public sealed class NamedRow
     {
@@ -78,7 +78,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A row with a member of each kind that is converted from another type.
+    /// Represents a row with a member of each kind that is converted from another type.
     /// </summary>
     public sealed class ConvertedRow
     {
@@ -144,7 +144,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A record read through its constructor, with a column named by the attribute and an optional parameter, and a property set after it.
+    /// Represents a record read through its constructor, with a column named by the attribute and an optional parameter, and a property set after it.
     /// </summary>
     /// <param name="Id">The identifier</param>
     /// <param name="Name">The name, read from the column user_name</param>
@@ -158,7 +158,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A type that cannot be built, since its only constructor is not public.
+    /// Represents a type that cannot be built, since its only constructor is not public.
     /// </summary>
     public sealed class HiddenConstructorRow
     {
@@ -176,7 +176,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A type with two members that read the same column.
+    /// Represents a type with two members that read the same column.
     /// </summary>
     public sealed class AmbiguousRow
     {
@@ -192,7 +192,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A row with only the identifier, for the tests of the shapes of result.
+    /// Represents a row with only the identifier, for the tests of the shapes of result.
     /// </summary>
     public sealed class IdRow
     {
@@ -203,7 +203,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A record with optional parameters of several types, whose declared values are the ones kept when no column gives them.
+    /// Represents a record with optional parameters of several types, whose declared values are the ones kept when no column gives them.
     /// </summary>
     /// <param name="Id">The identifier</param>
     /// <param name="Status">The status, active unless a column gives it</param>
@@ -213,19 +213,19 @@ public sealed class RowMappingTests
     public sealed record DefaultedRecord(int Id, string Status = "active", int Retries = 3, DayOfWeek Day = DayOfWeek.Friday, int? Limit = 5);
 
     /// <summary>
-    /// A record with a single member, named for its column by the attribute on the parameter only.
+    /// Represents a record with a single member, named for its column by the attribute on the parameter only.
     /// </summary>
     /// <param name="Name">The name, read from the column user_name</param>
     public sealed record NamedRecord([ZenzeColumnName("user_name")] string Name);
 
     /// <summary>
-    /// A record with a single member, for the tests of the columns with the same name.
+    /// Represents a record with a single member, for the tests of the columns with the same name.
     /// </summary>
     /// <param name="Id">The identifier</param>
     public sealed record IdRecord(int Id);
 
     /// <summary>
-    /// A type with two public constructors with the same number of parameters, so that none is the one to use.
+    /// Represents a type with two public constructors with the same number of parameters, so that none is the one to use.
     /// </summary>
     public sealed class TwoConstructorsRow
     {
@@ -254,7 +254,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// An abstract type, that cannot be built.
+    /// Represents an abstract type, that cannot be built.
     /// </summary>
     public abstract class AbstractRow
     {
@@ -265,7 +265,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A row with a number that is a small integer, to see a value that does not fit.
+    /// Represents a row with a number that is a small integer, to see a value that does not fit.
     /// </summary>
     public sealed class SmallRow
     {
@@ -276,14 +276,14 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A record whose property, and not its parameter, carries the attribute that names the column.
+    /// Represents a record whose property, and not its parameter, carries the attribute that names the column.
     /// </summary>
     /// <param name="Id">The identifier</param>
     /// <param name="Name">The name, read from the column user_name through the attribute of the property</param>
     public sealed record PropertyAttributeRecord(int Id, [property: ZenzeColumnName("user_name")] string Name);
 
     /// <summary>
-    /// A class whose constructor takes a name and whose property of the same name is read from another column, named by an attribute.
+    /// Represents a class whose constructor takes a name and whose property of the same name is read from another column, named by an attribute.
     /// </summary>
     public sealed class MixedRow
     {
@@ -304,7 +304,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A class with two constructors of different length, of which the longest is the one to use.
+    /// Represents a class with two constructors of different length, of which the longest is the one to use.
     /// </summary>
     public sealed class TwoLengthsRow
     {
@@ -340,7 +340,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// The columns are read by the members with their names, ignoring case and underscores, and the columns without a member are ignored.
+    /// Checks that the columns are read by the members with their names, ignoring case and underscores, and the columns without a member are ignored.
     /// </summary>
     [Fact]
     public async Task ColumnsAreMatchedByNameIgnoringCaseAndUnderscores()
@@ -355,7 +355,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A member with the attribute reads the column of the attribute and not the one with its own name, and a member without a column keeps its value.
+    /// Checks that a member with the attribute reads the column of the attribute and not the one with its own name, and a member without a column keeps its value.
     /// </summary>
     [Fact]
     public async Task AttributeNamesTheColumn()
@@ -367,7 +367,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A NULL gives the default of the type, also for a number that is not nullable.
+    /// Checks that a NULL gives the default of the type, also for a number that is not nullable.
     /// </summary>
     [Fact]
     public async Task NullsBecomeDefaults()
@@ -378,7 +378,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// The values are converted to the type of the member when the driver gives another one: numbers, enumerations, decimals, dates, times, GUIDs, booleans and text.
+    /// Checks that the values are converted to the type of the member when the driver gives another one: numbers, enumerations, decimals, dates, times, GUIDs, booleans and text.
     /// </summary>
     [Fact]
     public async Task ValuesAreConvertedToTheTypeOfTheMember()
@@ -397,7 +397,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A record is built with its constructor, the parameter without a column gets its default, and a property that is not a parameter is set after it.
+    /// Checks that a record is built with its constructor, the parameter without a column gets its default, and a property that is not a parameter is set after it.
     /// </summary>
     [Fact]
     public async Task RecordsAreBuiltWithTheirConstructor()
@@ -408,7 +408,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A simple type is read from the first column, and a NULL gives the default.
+    /// Checks that a simple type is read from the first column, and a NULL gives the default.
     /// </summary>
     [Fact]
     public async Task SimpleTypesReadTheFirstColumn()
@@ -421,7 +421,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A type without a public constructor, a type with two members for one column and a result with no column for the type are refused with the reason.
+    /// Checks that a type without a public constructor, a type with two members for one column and a result with no column for the type are refused with the reason.
     /// </summary>
     [Fact]
     public async Task TypesThatCannotBeMappedAreRefused()
@@ -436,7 +436,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// A parameter of the constructor that no column gives keeps its declared value, of any type, and not the default of the type.
+    /// Checks that a parameter of the constructor that no column gives keeps its declared value, of any type, and not the default of the type.
     /// </summary>
     [Fact]
     public async Task OptionalParametersKeepTheirDeclaredValue()
@@ -448,7 +448,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// When two columns have the same name the first one is read, for a class and for a record, and the second never replaces it.
+    /// Checks that when two columns have the same name the first one is read, for a class and for a record, and the second never replaces it.
     /// </summary>
     [Fact]
     public async Task FirstColumnWinsWhenTwoHaveTheSameName()
@@ -459,7 +459,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// The attribute on the parameter of a record names the column, and a column with the name of the property does not replace the value read by the constructor.
+    /// Checks that the attribute on the parameter of a record names the column, and a column with the name of the property does not replace the value read by the constructor.
     /// </summary>
     [Fact]
     public async Task AttributeOnTheConstructorParameterNamesTheColumn()
@@ -470,7 +470,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// An integer that does not fit the member throws an overflow, and one that fits is read.
+    /// Checks that an integer that does not fit the member throws an overflow, and one that fits is read.
     /// </summary>
     [Fact]
     public async Task IntegersThatDoNotFitThrowAnOverflow()
@@ -480,7 +480,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// Two constructors with the same number of parameters, and an abstract type, are refused with the reason, and the conflict of two members names them.
+    /// Checks that two constructors with the same number of parameters, and an abstract type, are refused with the reason, and the conflict of two members names them.
     /// </summary>
     [Fact]
     public async Task AmbiguousAndAbstractTypesAreRefused()
@@ -494,7 +494,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// The attribute on the property of a record, or of a class whose constructor takes other parameters, names the column too.
+    /// Checks that the attribute on the property of a record, or of a class whose constructor takes other parameters, names the column too.
     /// </summary>
     [Fact]
     public async Task AttributeOnThePropertyNamesTheColumn()
@@ -506,7 +506,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// Of two constructors of different length the longest is used, with the parameters that no column gives set to their default.
+    /// Checks that of two constructors of different length the longest is used, with the parameters that no column gives set to their default.
     /// </summary>
     [Fact]
     public async Task LongestConstructorIsUsed()
@@ -516,7 +516,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// Results with the same columns reuse the mapper, results with other columns, or the same names with other types, get their own, and when many shapes pass the old ones are replaced and still work.
+    /// Checks that results with the same columns reuse the mapper, results with other columns, or the same names with other types, get their own, and when many shapes pass the old ones are replaced and still work.
     /// </summary>
     [Fact]
     public async Task ShapesOfResultAreKeptAndToldApart()
@@ -537,7 +537,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// Results read at the same time on many threads, with a few shapes, are all mapped correctly.
+    /// Checks that results read at the same time on many threads, with a few shapes, are all mapped correctly.
     /// </summary>
     [Fact]
     public async Task ManyThreadsMapTheSameTypeTogether()
@@ -553,7 +553,7 @@ public sealed class RowMappingTests
     }
 
     /// <summary>
-    /// The query session reads text and queries of the query builder onto objects, building the query with its dialect before running it.
+    /// Checks that the query session reads text and queries of the query builder onto objects, building the query with its dialect before running it.
     /// </summary>
     [Fact]
     public async Task QuerySessionReadsTextAndQueriesOntoObjects()

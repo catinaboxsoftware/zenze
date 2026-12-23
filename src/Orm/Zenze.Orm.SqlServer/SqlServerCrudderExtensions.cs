@@ -23,10 +23,7 @@ public static class SqlServerCrudderExtensions
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows inserted</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on the entity</exception>
-    public static Task<int> InsertIdentityAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default)
-        where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : TableMapBase, ITableMap<TTableMap>
-        where TEntity : EntityBase<TEntity>, new()
+    public static Task<int> InsertIdentityAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, TEntity entity, CancellationToken cancellationToken = default) where TSelf : CrudderBase<TSelf, TTableMap, TEntity> where TTableMap : TableMapBase, ITableMap<TTableMap> where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.InsertAsync(entity, IdentityInsertModifier.Instance, cancellationToken, nameof(InsertIdentityAsync));

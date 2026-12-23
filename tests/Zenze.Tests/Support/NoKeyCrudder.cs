@@ -9,7 +9,7 @@ using Zenze.TestFixtures;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// Crudder of the test table without a primary key, which the base class refuses when it is created
+/// Represents the crudder of the test table without a primary key, which the base class refuses when it is created
 /// </summary>
 public sealed class NoKeyCrudder : CrudderBase<NoKeyCrudder, NoKeyTableMap, FixtureEntity>, ICrudder<NoKeyCrudder, NoKeyTableMap>
 {
@@ -42,5 +42,4 @@ public sealed class NoKeyCrudder : CrudderBase<NoKeyCrudder, NoKeyTableMap, Fixt
         "message" => entity.Name,
         _ => throw new ArgumentException("The mapped column does not belong to this entity", nameof(column))
     };
-
 }

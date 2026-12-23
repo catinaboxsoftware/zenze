@@ -7,12 +7,12 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// An UPDATE query, independent of the database: the SQL dialect is chosen only when the query is built
+/// Represents an UPDATE query, independent of the database: the SQL dialect is chosen only when the query is built
 /// </summary>
 public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
 {
     /// <summary>
-    /// Assignments of the SET clause, in order: the column as written with more tables, the mapped column (whose unqualified name is read when the query is built), and the value
+    /// Holds the assignments of the SET clause, in order: the column as written with more tables, the mapped column (whose unqualified name is read when the query is built), and the value
     /// </summary>
     private readonly List<(IQueryStub Column, ColumnMap? MappedColumn, ISqlExpression Value)> _assignments = [];
 
@@ -24,7 +24,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     /// <returns>The updated query</returns>
     public UpdateQuery Update(string tableName, string? alias = null)
     {
-        AddSourceTable(NamedTable((tableName, alias)));
+        AddSourceTable(CreateNamedTable((tableName, alias)));
         return Self;
     }
 
@@ -35,7 +35,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     /// <returns>The updated query</returns>
     public UpdateQuery Update(TableMapBase table)
     {
-        AddSourceTable(MappedTable(table));
+        AddSourceTable(CreateMappedTable(table));
         return Self;
     }
 
@@ -48,7 +48,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     public UpdateQuery Set(string columnName, object? value)
     {
         if (String.IsNullOrWhiteSpace(columnName)) throw new ArgumentException("The column name cannot be empty", nameof(columnName));
-        _assignments.Add((new ColumnExpression(columnName), null, SqlExpression.Arg(value)));
+        _assignments.Add((new ColumnExpression(columnName), null, SqlExpression.ConvertToArgument(value)));
         return Self;
     }
 
@@ -62,7 +62,7 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
     [OverloadResolutionPriority(1)]
     public UpdateQuery Set<T>(ColumnMap<T> column, T value)
     {
-        _assignments.Add((column, column, SqlExpression.Arg(column.GetDbValue(value))));
+        _assignments.Add((column, column, SqlExpression.ConvertToArgument(column.GetDbValue(value))));
         return Self;
     }
 
@@ -118,14 +118,8 @@ public sealed class UpdateQuery : DataChangeQueryBase<UpdateQuery>
         AppendModifiers(ctx, QueryKind.Update);
         bool isTop = AppendTop(ctx);
         bool isTargetSeparate = IsTargetSeparate(ctx);
-        if (isTargetSeparate)
-        {
-            AppendTarget(ctx);
-        }
-        else
-        {
-            AppendTablesAndJoins(ctx);
-        }
+        if (isTargetSeparate) AppendTarget(ctx);
+        else AppendTablesAndJoins(ctx);
         ctx.Sql.Append(" SET ");
         for (int i = 0; i < _assignments.Count; i++)
         {

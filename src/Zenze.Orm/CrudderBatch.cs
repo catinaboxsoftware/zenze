@@ -35,10 +35,7 @@ public sealed class CrudderBatch(QuerySession session)
     {
         ArgumentNullException.ThrowIfNull(crudder);
         ArgumentNullException.ThrowIfNull(query);
-        if (_isExecuted)
-        {
-            throw new InvalidOperationException("The batch was already executed: create another one to read more rows");
-        }
+        if (_isExecuted) throw new InvalidOperationException("The batch was already executed: create another one to read more rows");
         BatchRows<TEntity> rows = new();
         _reads.Add((query, async (reader, token) => rows.SetRows(await crudder.ReadRowsAsync(reader, token)), async token => rows.SetRows(await crudder.ReadRowsAsync(query, token))));
         return rows;
@@ -51,15 +48,9 @@ public sealed class CrudderBatch(QuerySession session)
     /// <exception cref="InvalidOperationException">Thrown when the batch was already executed</exception>
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        if (_isExecuted)
-        {
-            throw new InvalidOperationException("The batch was already executed: create another one to read more rows");
-        }
+        if (_isExecuted) throw new InvalidOperationException("The batch was already executed: create another one to read more rows");
         _isExecuted = true;
-        if (_reads.Count == 0)
-        {
-            return;
-        }
+        if (_reads.Count == 0) return;
 
         //con un solo select o senza batch nel driver eseguo le letture una alla volta
         if (_reads.Count == 1 || !session.CanBatch)
@@ -73,10 +64,7 @@ public sealed class CrudderBatch(QuerySession session)
         await using DbBatchReader batchReader = await session.GetBatchReaderAsync([.. _reads.Select(read => (IQuery)read.Query)], cancellationToken: cancellationToken);
         for (int i = 0; i < _reads.Count; i++)
         {
-            if (i > 0)
-            {
-                await batchReader.Reader.NextResultAsync(cancellationToken);
-            }
+            if (i > 0) await batchReader.Reader.NextResultAsync(cancellationToken);
             await _reads[i].ReadFrom(batchReader.Reader, cancellationToken);
         }
     }

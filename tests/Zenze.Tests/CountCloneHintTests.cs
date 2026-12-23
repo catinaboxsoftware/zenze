@@ -139,7 +139,7 @@ public sealed class CountCloneHintTests
     }
 
     /// <summary>
-    /// A modifier added to a copy of a query does not change the original.
+    /// Checks that a modifier added to a copy of a query does not change the original.
     /// </summary>
     [Fact]
     public void CloneDoesNotShareTheModifiers()

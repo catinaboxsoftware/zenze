@@ -3,7 +3,7 @@ using System;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Thrown by the update and the delete of an entity when its row was changed or deleted after it was read, as its concurrency column says: nothing was written.
+/// Reports that the update or the delete of an entity found its row changed or deleted after it was read, as its concurrency column says: nothing was written.
 /// Read the row again with <c>RefreshAsync</c> and repeat the change, or let the user choose
 /// </summary>
 /// <param name="message">The message</param>

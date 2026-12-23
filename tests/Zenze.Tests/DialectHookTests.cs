@@ -20,7 +20,7 @@ namespace Zenze.Tests;
 public sealed class DialectHookTests
 {
     /// <summary>
-    /// The limit goes after SELECT and DISTINCT only when it applies to the whole query: with rows to skip or combined queries it stays at the end, and a limit of zero never needs the offset
+    /// Checks that the limit goes after SELECT and DISTINCT only when it applies to the whole query: with rows to skip or combined queries it stays at the end, and a limit of zero never needs the offset
     /// </summary>
     [Fact]
     public void WritesTheLimitAfterTheKeyword()
@@ -37,7 +37,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// The row lock is written on every table the query reads, joined ones included, but not on a subquery in FROM nor on the tables of the subqueries of its conditions, which have their own locks
+    /// Checks that the row lock is written on every table the query reads, joined ones included, but not on a subquery in FROM nor on the tables of the subqueries of its conditions, which have their own locks
     /// </summary>
     [Fact]
     public void WritesTheLockOnTheTablesOfTheQuery()
@@ -53,7 +53,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// An UPDATE and a DELETE on a table with an alias or joins name the table by its alias and write the tables in FROM, while a table alone keeps the short form
+    /// Checks that an UPDATE and a DELETE on a table with an alias or joins name the table by its alias and write the tables in FROM, while a table alone keeps the short form
     /// </summary>
     [Fact]
     public void WritesTheTablesOfAnUpdateInFrom()
@@ -70,7 +70,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// A dialect can write the whole INSERT, after the tags, or leave the ones it does not change to the standard form
+    /// Checks that a dialect can write the whole INSERT, after the tags, or leave the ones it does not change to the standard form
     /// </summary>
     [Fact]
     public void LetsTheDialectWriteTheInsert()
@@ -82,7 +82,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// A NULL is written without a parameter where the dialect asks for it, and the typed parameters of equal values are shared only when their type is the same
+    /// Checks that a NULL is written without a parameter where the dialect asks for it, and the typed parameters of equal values are shared only when their type is the same
     /// </summary>
     [Fact]
     public void WritesNullsAndTypedParameters()
@@ -97,7 +97,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// A bulk insert is split by the rows an INSERT accepts too, not only by its parameters
+    /// Checks that a bulk insert is split by the rows an INSERT accepts too, not only by its parameters
     /// </summary>
     [Fact]
     public async Task SplitsTheBulkInsertByRows()
@@ -112,7 +112,7 @@ public sealed class DialectHookTests
     }
 
     /// <summary>
-    /// The indented form leaves the keywords inside square brackets and the hints of a table on their line
+    /// Checks that the indented form leaves the keywords inside square brackets and the hints of a table on their line
     /// </summary>
     [Fact]
     public void IndentsBracketsAndTableHints()

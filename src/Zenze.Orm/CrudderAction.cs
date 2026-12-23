@@ -1,27 +1,27 @@
 namespace Zenze.Orm;
 
 /// <summary>
-/// The write a crudder made on a row
+/// Represents the write a crudder made on a row
 /// </summary>
 public enum CrudderAction
 {
     /// <summary>
-    /// The row was inserted
+    /// Represents the insert of a row
     /// </summary>
     Insert,
 
     /// <summary>
-    /// The row was updated
+    /// Represents the update of a row
     /// </summary>
     Update,
 
     /// <summary>
-    /// The row was deleted
+    /// Represents the delete of a row
     /// </summary>
     Delete,
 
     /// <summary>
-    /// The row was inserted or updated by an upsert: the databases do not all say which of the two
+    /// Represents the insert or update of a row by an upsert: the databases do not all say which of the two
     /// </summary>
     Upsert
 }

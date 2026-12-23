@@ -18,7 +18,7 @@ namespace Zenze.Tests;
 public sealed class JoinTableMapTests
 {
     /// <summary>
-    /// The columns read by the crudder on the template table.
+    /// Holds the columns read by the crudder on the template table.
     /// </summary>
     private const string TEMPLATE_COLUMNS = "`template`.`id`, `template`.`name`, `template`.`notes`, `template`.`created_at`, `template`.`status`, `template`.`updated_at`, `template`.`name_length`";
 
@@ -40,7 +40,7 @@ public sealed class JoinTableMapTests
     }
 
     /// <summary>
-    /// A composite key joins on every pair, and a condition written by the caller is used as it is.
+    /// Checks that a composite key joins on every pair, and a condition written by the caller is used as it is.
     /// </summary>
     [Fact]
     public async Task JoinsOnCompositeKeysAndConditions()
@@ -57,7 +57,7 @@ public sealed class JoinTableMapTests
     }
 
     /// <summary>
-    /// The Distinct methods read and count each entity once, the plain ones keep a row for each joined row.
+    /// Checks that the Distinct methods read and count each entity once, the plain ones keep a row for each joined row.
     /// </summary>
     [Fact]
     public async Task DistinctMethodsReadAndCountEachEntityOnce()
@@ -76,7 +76,7 @@ public sealed class JoinTableMapTests
     }
 
     /// <summary>
-    /// With a composite primary key the entities are counted as a derived table of the distinct keys, which every database accepts.
+    /// Checks that with a composite primary key the entities are counted as a derived table of the distinct keys, which every database accepts.
     /// </summary>
     [Fact]
     public async Task CountsDistinctCompositeKeysAsDerivedTable()
@@ -90,7 +90,7 @@ public sealed class JoinTableMapTests
     }
 
     /// <summary>
-    /// A name (alias or table) is used once, a join has a condition and is not CROSS, the columns must belong to the joined table and to a table already in the query,
+    /// Checks that a name (alias or table) is used once, a join has a condition and is not CROSS, the columns must belong to the joined table and to a table already in the query,
     /// and deleting by conditions refuses the joins.
     /// </summary>
     [Fact]
@@ -113,7 +113,7 @@ public sealed class JoinTableMapTests
     }
 
     /// <summary>
-    /// The factories create a new map for each crudder and each call, with the given alias.
+    /// Checks that the factories create a new map for each crudder and each call, with the given alias.
     /// </summary>
     [Fact]
     public void FactoriesCreateNewMaps()

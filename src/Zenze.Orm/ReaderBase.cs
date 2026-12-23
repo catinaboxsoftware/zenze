@@ -15,7 +15,7 @@ using Zenze.Queries.Predicates;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Base class of what reads the rows of a table or of a view through a database session: the generated readers of the views, which only read, and the crudders (<see cref="CrudderBase{TSelf, TTableMap, TEntity}"/>), which also write.
+/// Provides the base class of what reads the rows of a table or of a view through a database session: the generated readers of the views, which only read, and the crudders (<see cref="CrudderBase{TSelf, TTableMap, TEntity}"/>), which also write.
 /// Every query is tagged with the class and the method that ran it (e.g. <c>/* UsersCrudder.SelectWhereAsync */</c>), so a DBA can find it in the logs.
 /// It is meant to be created for one use (see <see cref="CrudderFactory"/>) and then dropped: it keeps the joins added with <see cref="JoinTableMap(TableMapBase, ColumnMap, ColumnMap, JoinType)"/>,
 /// used by every following read it builds (not by the queries passed to <see cref="SelectQueryAsync"/>, written by the caller), so it must not be shared.
@@ -34,7 +34,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     where TEntity : class
 {
     /// <summary>
-    /// The joined tables, in the order they were added
+    /// Holds the joined tables, in the order they were added
     /// </summary>
     private readonly List<RelatedTable> _joins = [];
 
@@ -374,6 +374,7 @@ public abstract class ReaderBase<TSelf, TTableMap, TEntity>(QuerySession session
     private Task<long> CountEntitiesAsync(PredicateCollection where, CancellationToken cancellationToken, [CallerMemberName] string caller = "")
     {
         SelectQuery selectQuery = CreateJoinedSelect(where);
+        //con una sola colonna di chiave conto i suoi valori distinti, altrimenti conto le righe di una select distinct
         if (Table.GetPrimaryKey().Count == 1) return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select(SqlExpression.Count(Table.GetPrimaryKey()[0], distinct: true)), caller), cancellationToken);
         return Session.GetScalarAsync<long>(AddCallerTag(selectQuery.Select([.. (Table.GetPrimaryKey().Count > 0 ? Table.GetPrimaryKey() : Table.GetColumns()).Cast<ISqlExpression>()]).Distinct().CreateCountQuery(), caller), cancellationToken);
     }

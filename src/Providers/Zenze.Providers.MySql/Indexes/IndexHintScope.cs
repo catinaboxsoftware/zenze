@@ -6,19 +6,22 @@ namespace Zenze.Providers.MySql;
 public enum IndexHintScope
 {
     /// <summary>
-    /// The whole query: row lookup, joins, sorting and grouping (MySQL: no FOR clause)
+    /// Represents the whole query: row lookup, joins, sorting and grouping (MySQL: no FOR clause)
     /// </summary>
     All,
+
     /// <summary>
-    /// Row lookup and joins (MySQL: FOR JOIN)
+    /// Represents row lookup and joins (MySQL: FOR JOIN)
     /// </summary>
     Join,
+
     /// <summary>
-    /// Sorting (MySQL: FOR ORDER BY)
+    /// Represents sorting (MySQL: FOR ORDER BY)
     /// </summary>
     OrderBy,
+
     /// <summary>
-    /// Grouping (MySQL: FOR GROUP BY)
+    /// Represents grouping (MySQL: FOR GROUP BY)
     /// </summary>
     GroupBy
 }

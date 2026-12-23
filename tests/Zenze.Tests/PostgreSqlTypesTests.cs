@@ -11,7 +11,7 @@ namespace Zenze.Tests;
 public sealed class PostgreSqlTypesTests
 {
     /// <summary>
-    /// Arrays map to arrays of the element type, enumerations to strings, uuid always to Guid, and the GUID option is refused on other types.
+    /// Checks that arrays map to arrays of the element type, enumerations to strings, uuid always to Guid, and the GUID option is refused on other types.
     /// </summary>
     [Fact]
     public void MapsTypes()
@@ -26,7 +26,7 @@ public sealed class PostgreSqlTypesTests
     }
 
     /// <summary>
-    /// The values are cast for the types that refuse a text parameter or compare it as text, not for the others.
+    /// Checks that the values are cast for the types that refuse a text parameter or compare it as text, not for the others.
     /// </summary>
     [Fact]
     public void CastsOnlyTheTypesThatNeedIt()
@@ -37,7 +37,7 @@ public sealed class PostgreSqlTypesTests
     }
 
     /// <summary>
-    /// Every scalar type of PostgreSQL maps to its .NET type.
+    /// Checks that every scalar type of PostgreSQL maps to its .NET type.
     /// </summary>
     [Fact]
     public void MapsEveryScalarType()

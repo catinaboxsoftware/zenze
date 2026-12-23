@@ -32,37 +32,37 @@ public sealed class FixtureTableMap : TableMapBase, ITableMap<FixtureTableMap>
     public static string? DefaultSchema => null;
 
     /// <summary>
-    /// The id column
+    /// Gets the id column
     /// </summary>
     public ColumnMap<int> Id { get; }
 
     /// <summary>
-    /// The name column
+    /// Gets the name column
     /// </summary>
     public ColumnMap<string> Name { get; }
 
     /// <summary>
-    /// The notes column
+    /// Gets the notes column
     /// </summary>
     public ColumnMap<string?> Notes { get; }
 
     /// <summary>
-    /// The created_at column
+    /// Gets the created_at column
     /// </summary>
     public ColumnMap<DateTime> CreatedAt { get; }
 
     /// <summary>
-    /// The status column
+    /// Gets the status column
     /// </summary>
     public ColumnMap<FixtureEnums.Status> Status { get; }
 
     /// <summary>
-    /// The updated_at column
+    /// Gets the updated_at column
     /// </summary>
     public ColumnMap<DateTime> UpdatedAt { get; }
 
     /// <summary>
-    /// The name_length column
+    /// Gets the name_length column
     /// </summary>
     public ColumnMap<int> NameLength { get; }
 
@@ -77,5 +77,4 @@ public sealed class FixtureTableMap : TableMapBase, ITableMap<FixtureTableMap>
 
     /// <inheritdoc />
     public static FixtureTableMap Create(string? alias, string? schema, IReadOnlyDictionary<string, string> typeSchemas) => new(alias, schema, typeSchemas);
-
 }

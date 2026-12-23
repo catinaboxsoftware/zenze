@@ -12,7 +12,7 @@ namespace Zenze.Tests;
 public sealed class MariaDbDialectTests
 {
     /// <summary>
-    /// The upsert reads the new values with VALUES(), also from a query, RETURNING is written, and a shared lock with NOWAIT stays LOCK IN SHARE MODE.
+    /// Checks that the upsert reads the new values with VALUES(), also from a query, RETURNING is written, and a shared lock with NOWAIT stays LOCK IN SHARE MODE.
     /// </summary>
     [Fact]
     public void WritesTheMariaDbSyntax()

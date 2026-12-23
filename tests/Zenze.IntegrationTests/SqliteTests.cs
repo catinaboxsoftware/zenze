@@ -69,7 +69,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The database file of the test
+    /// Holds the database file of the test
     /// </summary>
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"zenze-{Guid.NewGuid():N}.db");
 
@@ -87,7 +87,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The crudder inserts with RETURNING, reading back the rowid key, the defaults and the generated column, updates the row and inserts more rows in a batch.
+    /// Checks that the crudder inserts with RETURNING, reading back the rowid key, the defaults and the generated column, updates the row and inserts more rows in a batch.
     /// </summary>
     [Fact]
     public async Task CrudderWorks()
@@ -143,7 +143,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// On a column whose first row is NULL and the next ones are large, each value is read whole and none is cut.
+    /// Checks that on a column whose first row is NULL and the next ones are large, each value is read whole and none is cut.
     /// </summary>
     [Fact]
     public async Task NullFirstRowDoesNotCutTheNextValues()
@@ -155,7 +155,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// On a column whose rows have different types, a whole number and then a fraction, each row is read by its own value and the fraction is not cut.
+    /// Checks that on a column whose rows have different types, a whole number and then a fraction, each row is read by its own value and the fraction is not cut.
     /// </summary>
     [Fact]
     public async Task RowsOfMixedTypesAreReadByTheirOwnValue()
@@ -167,7 +167,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The Ignore variants of the crudder skip the duplicate rows with INSERT OR IGNORE and UPDATE OR IGNORE.
+    /// Checks that the Ignore variants of the crudder skip the duplicate rows with INSERT OR IGNORE and UPDATE OR IGNORE.
     /// </summary>
     [Fact]
     public async Task IgnoreVariantsSkipTheDuplicates()
@@ -194,7 +194,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The migrations apply the scripts to a SQLite file; registered with keys, each database gets its own history; zenze migrate applies them from the command line.
+    /// Checks that the migrations apply the scripts to a SQLite file; registered with keys, each database gets its own history; zenze migrate applies them from the command line.
     /// </summary>
     [Fact]
     public async Task MigrationsApplyTheScripts()
@@ -235,7 +235,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The dialect writes LIMIT and OFFSET (also an offset alone), ON CONFLICT with excluded also after a query, UNION of a query with its own LIMIT,
+    /// Checks that the dialect writes LIMIT and OFFSET (also an offset alone), ON CONFLICT with excluded also after a query, UNION of a query with its own LIMIT,
     /// LIKE with ESCAPE, the string functions, the remainder and a full join as SQLite runs them.
     /// </summary>
     [Fact]
@@ -274,7 +274,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The schema reader reads the rowid key (not an INT key, a DESC key nor the key of a table without rowid), the declared types, the GUID policy, the generated columns, the composite primary keys and the foreign keys (also towards the primary key without columns),
+    /// Checks that the schema reader reads the rowid key (not an INT key, a DESC key nor the key of a table without rowid), the declared types, the GUID policy, the generated columns, the composite primary keys and the foreign keys (also towards the primary key without columns),
     /// not the views and the internal tables.
     /// </summary>
     [Fact]
@@ -318,7 +318,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The scaffold command reads a SQLite database file and writes the code of its tables.
+    /// Checks that the scaffold command reads a SQLite database file and writes the code of its tables.
     /// </summary>
     [Fact]
     public async Task ScaffoldWritesTheCodeOfTheSchema()
@@ -359,7 +359,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The code generated for a SQLite table with a rowid key, text, decimal, boolean, date, date and time, time, a UUID and a CHAR(36) read as GUIDs with the auto policy, and a generated column
+    /// Checks that the code generated for a SQLite table with a rowid key, text, decimal, boolean, date, date and time, time, a UUID and a CHAR(36) read as GUIDs with the auto policy, and a generated column
     /// compiles, and its crudder inserts, updates and reads the row, which reads back the values as written.
     /// </summary>
     [Fact]
@@ -511,7 +511,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// Hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
+    /// Checks that hostile texts used as values, names, aliases and tags are stored and read back as they are, and the table is not dropped.
     /// </summary>
     [Fact]
     public async Task HostileTextIsDataAndNotSql()
@@ -522,7 +522,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// Checks that a column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
     /// </summary>
     [Fact]
     public async Task LeavesOutColumnsOfUnsupportedTypes()
@@ -533,7 +533,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// Checks that the generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
     /// </summary>
     [Fact]
     public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()
@@ -545,7 +545,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// When the commit itself fails the entity goes back as it was, so the same update can be repeated once the cause is gone.
+    /// Checks that when the commit itself fails the entity goes back as it was, so the same update can be repeated once the cause is gone.
     /// </summary>
     [Fact]
     public async Task AFailedCommitPutsTheEntityBack()
@@ -564,7 +564,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// SQLite runs every transaction as serializable and the driver refuses a level it does not know, leaving the session without a transaction; an action with a level joins only a transaction opened with the same level.
+    /// Checks that SQLite runs every transaction as serializable and the driver refuses a level it does not know, leaving the session without a transaction; an action with a level joins only a transaction opened with the same level.
     /// </summary>
     [Fact]
     public async Task TransactionsUseTheIsolationLevelAsked()
@@ -583,7 +583,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// SQLite has no wait for a lock to set and refuses it, before beginning the transaction.
+    /// Checks that SQLite has no wait for a lock to set and refuses it, before beginning the transaction.
     /// </summary>
     [Fact]
     public async Task WaitForALockIsRefused()
@@ -593,7 +593,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// Checks that the actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]
     public async Task ActionsRunBeforeTheCommit()
@@ -603,7 +603,7 @@ public sealed class SqliteTests : IDisposable
     }
 
     /// <summary>
-    /// A commit that the database refuses drops the actions after the rollback, as every failed commit whose result the session cannot know, and leaves nothing committed.
+    /// Checks that a commit that the database refuses drops the actions after the rollback, as every failed commit whose result the session cannot know, and leaves nothing committed.
     /// </summary>
     [Fact]
     public async Task AFailedCommitDropsTheActionsAfterTheRollback()

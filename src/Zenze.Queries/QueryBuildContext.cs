@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 using Zenze.Ado;
 using Zenze.Queries.Dialects;
 
@@ -15,7 +16,7 @@ namespace Zenze.Queries;
 public sealed class QueryBuildContext(SqlDialectBase dialect)
 {
     /// <summary>
-    /// Index of the next parameter name to try
+    /// Holds the index of the next parameter name to try
     /// </summary>
     private int _parameterIndex = 0;
 
@@ -38,7 +39,7 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
     /// <summary>
     /// Gets the SQL text being built
     /// </summary>
-    public StringBuilder Sql { get; } = TakeBuilder();
+    public StringBuilder Sql { get; } = Interlocked.Exchange(ref _keptBuilder, null) ?? new StringBuilder(256);
 
     /// <summary>
     /// Gets the parameters collected during the build
@@ -74,17 +75,13 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
     public string AddParameter(object? value)
     {
         value = Dialect.ConvertParameterValue(value);
-        if (value is null or DBNull && Dialect.WritesNullAsLiteral)
-        {
-            return "NULL";
-        }
+        if (value is null or DBNull && Dialect.WritesNullAsLiteral) return "NULL";
 
+        //riuso il parametro di un valore uguale già aggiunto
         object? key = GetSharingKey(value);
-        if (key != null && _sharedParameters != null && _sharedParameters.TryGetValue(key, out string? shared))
-        {
-            return shared;
-        }
+        if (key != null && _sharedParameters != null && _sharedParameters.TryGetValue(key, out string? shared)) return shared;
 
+        //salto i nomi già usati da altri parametri
         string name;
         do
         {
@@ -145,16 +142,5 @@ public sealed class QueryBuildContext(SqlDialectBase dialect)
             _keptBuilder = Sql;
         }
         return sql;
-    }
-
-    /// <summary>
-    /// Takes the text builder kept by the last build on the thread, or creates one; taking it empties the slot, so a build inside a build gets its own
-    /// </summary>
-    /// <returns>An empty text builder</returns>
-    private static StringBuilder TakeBuilder()
-    {
-        StringBuilder? builder = _keptBuilder;
-        _keptBuilder = null;
-        return builder ?? new StringBuilder(256);
     }
 }

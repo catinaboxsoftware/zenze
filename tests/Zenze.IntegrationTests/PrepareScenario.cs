@@ -55,10 +55,7 @@ public static class PrepareScenario
         }
 
         //le sole preparate sono quelle chieste, ognuna con un testo diverso perché il driver può riusare quelle già preparate: quattro comandi e i due del batch
-        if (countPrepares is not null)
-        {
-            Assert.Equal(expected, await countPrepares(session) - before);
-        }
+        if (countPrepares is not null) Assert.Equal(expected, await countPrepares(session) - before);
     }
 
     /// <summary>

@@ -6,15 +6,17 @@ namespace Zenze.Queries;
 public enum GroupingMode
 {
     /// <summary>
-    /// No super-aggregate rows
+    /// Represents no super-aggregate rows
     /// </summary>
     None,
+
     /// <summary>
-    /// ROLLUP: a subtotal row for each level of the grouping, from right to left, and a grand total row
+    /// Represents ROLLUP: a subtotal row for each level of the grouping, from right to left, and a grand total row
     /// </summary>
     Rollup,
+
     /// <summary>
-    /// CUBE: a subtotal row for every combination of the grouping columns, and a grand total row (not supported by MySQL)
+    /// Represents CUBE: a subtotal row for every combination of the grouping columns, and a grand total row (not supported by MySQL)
     /// </summary>
     Cube
 }

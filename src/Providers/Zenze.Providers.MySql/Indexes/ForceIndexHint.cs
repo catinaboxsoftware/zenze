@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// Index hints starting with FORCE INDEX: more FORCE clauses (e.g. with different scopes) and IGNORE clauses can be added
+/// Represents index hints starting with FORCE INDEX: more FORCE clauses (e.g. with different scopes) and IGNORE clauses can be added
 /// </summary>
 public sealed class ForceIndexHint : IndexHintBase<ForceIndexHint>
 {
@@ -14,7 +14,7 @@ public sealed class ForceIndexHint : IndexHintBase<ForceIndexHint>
     internal ForceIndexHint(IReadOnlyList<IndexHintClause> clauses) : base(clauses) { }
 
     /// <inheritdoc />
-    private protected override ForceIndexHint With(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
+    private protected override ForceIndexHint CreateWithClauses(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
 
     /// <summary>
     /// Adds a FORCE INDEX clause (e.g. with a different scope: <c>IndexHint.Force("a").ForJoin().Force("b").ForOrderBy()</c>)

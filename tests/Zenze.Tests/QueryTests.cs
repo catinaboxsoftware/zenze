@@ -12,7 +12,7 @@ namespace Zenze.Tests;
 public sealed class QueryTests
 {
     /// <summary>
-    /// SELECT, INSERT, UPDATE and DELETE started from <see cref="Query"/> write the same SQL as the queries created with <c>new</c>, with names and with maps.
+    /// Checks that SELECT, INSERT, UPDATE and DELETE started from <see cref="Query"/> write the same SQL as the queries created with <c>new</c>, with names and with maps.
     /// </summary>
     [Fact]
     public void StartsTheQueryOfEachStatement()

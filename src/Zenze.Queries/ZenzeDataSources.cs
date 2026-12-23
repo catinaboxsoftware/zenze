@@ -8,14 +8,14 @@ using Zenze.Queries.Dialects;
 namespace Zenze.Queries;
 
 /// <summary>
-/// The data sources of the application, one for each dialect and connection string, created at the first use and disposed with the application (singleton).
+/// Represents the data sources of the application, one for each dialect and connection string, created at the first use and disposed with the application (singleton).
 /// One data source is one pool of connections: the registrations and the targets on the same server share it, however many schemas they use;
 /// the dialect is part of the key, so that two drivers never share a data source, even with the same connection string.
 /// </summary>
 public sealed class ZenzeDataSources : IAsyncDisposable, IDisposable
 {
     /// <summary>
-    /// The session factories, with their data source, by dialect and connection string; lazy, so that two threads asking for the same one create a single pool
+    /// Holds the session factories, with their data source, by dialect and connection string; lazy, so that two threads asking for the same one create a single pool
     /// </summary>
     private readonly ConcurrentDictionary<(SqlDialectBase Dialect, string ConnectionString), Lazy<QuerySessionFactory>> _factories = new();
 

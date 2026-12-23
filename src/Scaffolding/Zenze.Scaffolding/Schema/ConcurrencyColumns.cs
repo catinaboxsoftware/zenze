@@ -10,7 +10,7 @@ namespace Zenze.Scaffolding.Schema;
 public static class ConcurrencyColumns
 {
     /// <summary>
-    /// The types of the columns the crudder can increment
+    /// Holds the types of the columns the crudder can increment
     /// </summary>
     private static readonly Type[] COUNTER_TYPES = [typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong)];
 
@@ -35,10 +35,7 @@ public static class ConcurrencyColumns
                     return column;
                 }
                 bool isCounter = !column.IsNullable && !column.IsAutoIncrement && !column.IsGenerated && COUNTER_TYPES.Contains(column.ClrType);
-                if (table.PrimaryKey.Contains(column.Name) || column.IsGenerated || !(isCounter || column.IsUpdatedOnUpdate))
-                {
-                    throw new InvalidOperationException($"The column {table.Name}.{column.Name} ({column.DatabaseType}) cannot be a concurrency column: it must be an integer that does not accept NULL, which the crudder increments, or a column the database changes at every update (ON UPDATE CURRENT_TIMESTAMP), outside the primary key");
-                }
+                if (table.PrimaryKey.Contains(column.Name) || column.IsGenerated || !(isCounter || column.IsUpdatedOnUpdate)) throw new InvalidOperationException($"The column {table.Name}.{column.Name} ({column.DatabaseType}) cannot be a concurrency column: it must be an integer that does not accept NULL, which the crudder increments, or a column the database changes at every update (ON UPDATE CURRENT_TIMESTAMP), outside the primary key");
                 found.UnionWith(entries);
                 return column with { IsConcurrencyToken = true };
             })]

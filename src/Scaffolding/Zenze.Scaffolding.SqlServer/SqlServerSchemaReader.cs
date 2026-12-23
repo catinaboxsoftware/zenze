@@ -22,7 +22,7 @@ namespace Zenze.Scaffolding.SqlServer;
 public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = null, string? schemaName = null, IReadOnlyList<string>? tableNames = null, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
-    /// The columns holding GUIDs, as <c>[schema.]table.column</c>
+    /// Holds the columns holding GUIDs, as <c>[schema.]table.column</c>
     /// </summary>
     private readonly HashSet<string> _guidColumns = new(guidColumns ?? [], StringComparer.Ordinal);
 
@@ -35,14 +35,7 @@ public sealed class SqlServerSchemaReader(IEnumerable<string>? guidColumns = nul
         Dictionary<string, object?> parameters = new() { ["@schema"] = schema };
 
         //limito la lettura alle tabelle richieste, senza leggere i tipi delle altre
-        List<string> tableParameters = [];
-        for (int index = 0; index < (tableNames?.Count ?? 0); index++)
-        {
-            string parameter = "@table" + index;
-            parameters[parameter] = tableNames?[index];
-            tableParameters.Add(parameter);
-        }
-        string tableFilterQuery = tableNames == null ? "" : tableParameters.Count == 0 ? " AND 1 = 0" : $" AND t.name IN ({string.Join(", ", tableParameters)})";
+        string tableFilterQuery = SchemaComposer.GetTableFilter("t.name", tableNames, parameters);
         string tablesSourceQuery = "(SELECT object_id, schema_id, name, is_ms_shipped, 0 AS is_view FROM sys.tables WHERE temporal_type <> 1 UNION ALL SELECT object_id, schema_id, name, is_ms_shipped, 1 FROM sys.views) AS t INNER JOIN sys.schemas AS s ON s.schema_id = t.schema_id ";
         string tablesConditionQuery = "WHERE s.name = @schema AND t.is_ms_shipped = 0" + SchemaComposer.GetViewFilter("t.is_view = 0", "t.name", viewNames, parameters) + tableFilterQuery;
 

@@ -11,7 +11,7 @@ namespace Zenze.IntegrationTests;
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
     /// <summary>
-    /// The PostgreSQL server container
+    /// Holds the PostgreSQL server container
     /// </summary>
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18").Build();
 

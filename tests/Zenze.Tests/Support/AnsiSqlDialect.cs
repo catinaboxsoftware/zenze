@@ -3,7 +3,7 @@ using Zenze.Queries.Dialects;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// Standard ANSI SQL dialect used by the tests: identifiers in double quotes, the standard forms of every clause.
+/// Implements the standard ANSI SQL dialect used by the tests: identifiers in double quotes, the standard forms of every clause.
 /// </summary>
 public sealed class AnsiSqlDialect : SqlDialectBase
 {

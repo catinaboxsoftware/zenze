@@ -77,5 +77,4 @@ public sealed partial class FixtureCrudder : CrudderBase<FixtureCrudder, Fixture
 
     /// <inheritdoc />
     protected override void SetGeneratedKey(FixtureEntity entity, long value) => entity.Id = (int)value;
-
 }

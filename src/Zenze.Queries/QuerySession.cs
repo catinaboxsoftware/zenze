@@ -10,7 +10,7 @@ using Zenze.Queries.Dialects;
 namespace Zenze.Queries;
 
 /// <summary>
-/// A database session that also runs the queries of the query builder, building them with its SQL dialect.
+/// Represents a database session that also runs the queries of the query builder, building them with its SQL dialect.
 /// It wraps a plain <see cref="IDbSession"/>, to which it delegates the connection, the transactions and the SQL text,
 /// so a decorated session (logging, retries, ...) keeps working under it.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class QuerySession : DbSessionDecoratorBase
     }
 
     /// <summary>
-    /// The wait for a lock set on the transaction in progress, with the statement that puts it back when the transaction is over (null when the database does it by itself), or null when none was set
+    /// Holds the wait for a lock set on the transaction in progress, with the statement that puts it back when the transaction is over (null when the database does it by itself), or null when none was set
     /// </summary>
     private (uint Milliseconds, string? RestoreSql)? _lockWait;
 
@@ -62,10 +62,7 @@ public sealed class QuerySession : DbSessionDecoratorBase
         CommandOptions options = new() { Parameters = parameters, Prepare = query.GetPrepared() };
 
         //dove il driver somma le righe scritte dai trigger chiedo al database quelle della sola istruzione
-        if (Dialect.OwnRowCountSql is { } rowCountSql && query is IChangeQuery { ChangedTable: { } changedTable } && changedTable.GetHasTriggers())
-        {
-            return Session.GetScalarAsync<int>(sql + rowCountSql, options, cancellationToken);
-        }
+        if (Dialect.OwnRowCountSql is { } rowCountSql && query is IChangeQuery { ChangedTable: { } changedTable } && changedTable.GetHasTriggers()) return Session.GetScalarAsync<int>(sql + rowCountSql, options, cancellationToken);
         return Session.ExecuteAsync(sql, options, cancellationToken);
     }
 
@@ -174,6 +171,7 @@ public sealed class QuerySession : DbSessionDecoratorBase
         (string sql, Dictionary<string, object?> parameters) = query.GetQuery(Dialect);
         return Session.GetDataRowViewAsync(sql, new CommandOptions { Parameters = parameters, Prepare = query.GetPrepared() }, cancellationToken);
     }
+
     /// <inheritdoc />
     /// <remarks>With <see cref="TransactionOptions.LockWaitTimeoutMs"/> it sets the wait for a lock of the dialect on the transaction, put back when the transaction is over</remarks>
     /// <exception cref="NotSupportedException">Thrown when the database cannot set the wait for a lock</exception>

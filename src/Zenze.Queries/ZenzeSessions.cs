@@ -8,14 +8,14 @@ using Zenze.Queries.Dialects;
 namespace Zenze.Queries;
 
 /// <summary>
-/// The sessions of a scope (e.g. a request), one for each server and dialect, disposed with the scope.
+/// Represents the sessions of a scope (e.g. a request), one for each server and dialect, disposed with the scope.
 /// The registrations on the same server share the session, so their queries and crudders use one connection and one transaction and can join tables of different schemas.
 /// </summary>
 /// <param name="dataSources">The data sources of the application</param>
 public sealed class ZenzeSessions(ZenzeDataSources dataSources) : IAsyncDisposable, IDisposable
 {
     /// <summary>
-    /// The sessions of the scope, by dialect and connection string
+    /// Holds the sessions of the scope, by dialect and connection string
     /// </summary>
     private readonly Dictionary<(SqlDialectBase Dialect, string ConnectionString), QuerySession> _sessions = [];
 

@@ -1,4 +1,6 @@
 using System;
+using System.Data;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
@@ -20,7 +22,7 @@ namespace Zenze.Tests;
 public sealed class LockWaitTimeoutTests
 {
     /// <summary>
-    /// The options accept a wait from one millisecond to <see cref="int.MaxValue"/> and the infinite one, and none; zero and a wait above the limit are refused.
+    /// Checks that the options accept a wait from one millisecond to <see cref="int.MaxValue"/> and the infinite one, and none; zero and a wait above the limit are refused.
     /// </summary>
     [Fact]
     public void OptionsRefuseZeroAndWaitsAboveTheLimit()
@@ -35,7 +37,7 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// Each dialect writes the wait in the unit of its database: MySQL and MariaDB in whole seconds rounded up, with a limit for the infinite wait,
+    /// Checks that each dialect writes the wait in the unit of its database: MySQL and MariaDB in whole seconds rounded up, with a limit for the infinite wait,
     /// PostgreSQL and SQL Server in milliseconds, each with its own value for the infinite wait; PostgreSQL has nothing to put back, SQLite refuses the wait.
     /// </summary>
     [Fact]
@@ -62,7 +64,7 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// A transaction run with a wait sets it first and puts it back after the action, also when the action fails, and the wrapped session never sees the option.
+    /// Checks that a transaction run with a wait sets it first and puts it back after the action, also when the action fails, and the wrapped session never sees the option.
     /// </summary>
     [Fact]
     public async Task WaitIsSetBeforeTheActionAndPutBackAfterIt()
@@ -87,7 +89,7 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// A database without the wait refuses it before beginning the transaction, and an option without a wait leaves the transaction as it is.
+    /// Checks that a database without the wait refuses it before beginning the transaction, and an option without a wait leaves the transaction as it is.
     /// </summary>
     [Fact]
     public async Task DatabaseWithoutTheWaitRefusesItBeforeBeginning()
@@ -100,12 +102,12 @@ public sealed class LockWaitTimeoutTests
         Assert.False(recording.InTransaction);
         Assert.Empty(recording.Sql);
 
-        await session.RunInTransactionAsync(_ => Task.CompletedTask, new TransactionOptions { IsolationLevel = System.Data.IsolationLevel.Serializable });
+        await session.RunInTransactionAsync(_ => Task.CompletedTask, new TransactionOptions { IsolationLevel = IsolationLevel.Serializable });
         Assert.Equal(1, recording.TransactionCount);
     }
 
     /// <summary>
-    /// A transaction begun by hand with a wait sets it at once and puts it back at the commit or at the rollback, and one left open is rolled back, with the wait put back, when the session is disposed.
+    /// Checks that a transaction begun by hand with a wait sets it at once and puts it back at the commit or at the rollback, and one left open is rolled back, with the wait put back, when the session is disposed.
     /// </summary>
     [Fact]
     public async Task WaitOfATransactionBegunByHandIsPutBackWhenItEnds()
@@ -133,13 +135,13 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// A transaction already open keeps its wait: an action with a wait joins it only if the session began it with the same one, and anything else is refused before the action runs.
+    /// Checks that a transaction already open keeps its wait: an action with a wait joins it only if the session began it with the same one, and anything else is refused before the action runs.
     /// </summary>
     [Fact]
     public async Task OpenTransactionKeepsItsWait()
     {
         bool isRun = false;
-        Task MarkAsync(System.Threading.CancellationToken cancellationToken)
+        Task MarkAsync(CancellationToken cancellationToken)
         {
             isRun = true;
             return Task.CompletedTask;
@@ -168,7 +170,7 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// A transaction lost without a commit or a rollback, as with a broken connection, does not leave its wait to the next one: an action with the same wait does not join it.
+    /// Checks that a transaction lost without a commit or a rollback, as with a broken connection, does not leave its wait to the next one: an action with the same wait does not join it.
     /// </summary>
     [Fact]
     public async Task LostTransactionDoesNotLeaveItsWaitToTheNextOne()
@@ -185,7 +187,7 @@ public sealed class LockWaitTimeoutTests
     }
 
     /// <summary>
-    /// A session that cannot begin a transaction (the one of the caller is over) refuses the wait instead of setting it on the connection without a transaction.
+    /// Checks that a session that cannot begin a transaction (the one of the caller is over) refuses the wait instead of setting it on the connection without a transaction.
     /// </summary>
     [Fact]
     public async Task SessionThatCannotBeginRefusesTheWait()

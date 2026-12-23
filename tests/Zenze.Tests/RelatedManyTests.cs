@@ -34,7 +34,7 @@ public sealed class RelatedManyTests
         string generated = files.Single(file => file.RelativePath == "Crudders/Generated/ParentsCrudder.g.cs").Content;
         Assert.Contains("GetRelatedChildrenListByParentIdAsync(IEnumerable<Parents> entities", generated);
         Assert.DoesNotContain("IEnumerable<Children> entities", files.Single(file => file.RelativePath == "Crudders/Generated/ChildrenCrudder.g.cs").Content);
-        const string checks = """
+        const string CHECKS = """
             using System;
             using System.Data;
             using System.Linq;
@@ -119,7 +119,7 @@ public sealed class RelatedManyTests
             }
             """;
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("ManyGenerated", files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)).Append(CSharpSyntaxTree.ParseText(checks)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedManyTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("ManyGenerated", files.Select(file => CSharpSyntaxTree.ParseText(file.Content, path: file.RelativePath)).Append(CSharpSyntaxTree.ParseText(CHECKS)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedManyTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var result = compilation.Emit(stream);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

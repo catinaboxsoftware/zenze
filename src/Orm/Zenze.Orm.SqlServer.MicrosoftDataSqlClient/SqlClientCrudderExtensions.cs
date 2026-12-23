@@ -17,7 +17,7 @@ namespace Zenze.Orm.SqlServer;
 public static class SqlClientCrudderExtensions
 {
     /// <summary>
-    /// Loads entities with the bulk copy of SQL Server, much faster than the multi-row INSERT of <c>BulkInsertAsync</c> for thousands of rows.
+    /// Inserts entities with the bulk copy of SQL Server, much faster than the multi-row INSERT of <c>BulkInsertAsync</c> for thousands of rows.
     /// The columns written are the ones set on the entities, as <c>BulkInsertAsync</c> takes them, an identity key included, and the rows of the same columns go in one bulk copy; all of them run in one transaction (the one in progress, or a new one).
     /// The constraints are checked and the triggers run, as with an INSERT. A row the database refuses fails the whole load, no hook runs and the rows are not read back; when it ends the changes of every entity are cleared.
     /// The session must be on Microsoft.Data.SqlClient
@@ -30,10 +30,7 @@ public static class SqlClientCrudderExtensions
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows copied</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity, or the session is not on Microsoft.Data.SqlClient</exception>
-    public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
-        where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : TableMapBase, ITableMap<TTableMap>
-        where TEntity : EntityBase<TEntity>, new()
+    public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) where TSelf : CrudderBase<TSelf, TTableMap, TEntity> where TTableMap : TableMapBase, ITableMap<TTableMap> where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.BulkWriteAsync(entities, async (session, columns, rows, ct) =>

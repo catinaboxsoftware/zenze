@@ -106,34 +106,22 @@ internal static class RowMapper
             || underlying == typeof(TimeSpan) || underlying == typeof(Guid) || underlying == typeof(DateOnly) || underlying == typeof(TimeOnly) || underlying == typeof(byte[]);
         if (isSimple)
         {
-            if (reader.FieldCount == 0)
-            {
-                throw new InvalidOperationException($"The result has no column to read as {type.Name}");
-            }
+            if (reader.FieldCount == 0) throw new InvalidOperationException($"The result has no column to read as {type.Name}");
             return Expression.Lambda<Func<DbDataReader, TRow>>(ReadColumn(readerParameter, 0, reader.GetFieldType(0), type), readerParameter).Compile();
         }
 
         //scelgo il costruttore senza parametri se c'è, altrimenti quello con più parametri, come il costruttore primario di un record, rifiutando i tipi astratti e i pari merito
-        if (type.IsAbstract || type.IsInterface)
-        {
-            throw new InvalidOperationException($"{type.Name} is abstract, so the rows cannot be mapped onto it");
-        }
+        if (type.IsAbstract || type.IsInterface) throw new InvalidOperationException($"{type.Name} is abstract, so the rows cannot be mapped onto it");
         ConstructorInfo[] constructors = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
         ConstructorInfo? constructor = constructors.FirstOrDefault(candidate => candidate.GetParameters().Length == 0);
         if (constructor == null && constructors.Length > 0)
         {
             int most = constructors.Max(candidate => candidate.GetParameters().Length);
             ConstructorInfo[] longest = [.. constructors.Where(candidate => candidate.GetParameters().Length == most)];
-            if (longest.Length > 1)
-            {
-                throw new InvalidOperationException($"{type.Name} has more than one public constructor with {most} parameters, so the rows cannot be mapped onto it");
-            }
+            if (longest.Length > 1) throw new InvalidOperationException($"{type.Name} has more than one public constructor with {most} parameters, so the rows cannot be mapped onto it");
             constructor = longest[0];
         }
-        if (constructor == null && !type.IsValueType)
-        {
-            throw new InvalidOperationException($"{type.Name} has no public constructor, so the rows cannot be mapped onto it");
-        }
+        if (constructor == null && !type.IsValueType) throw new InvalidOperationException($"{type.Name} has no public constructor, so the rows cannot be mapped onto it");
         ParameterInfo[] parameters = constructor?.GetParameters() ?? [];
 
         //raccolgo per nome i parametri del costruttore e le proprietà con il setter pubblico, e un membro con l'attributo si chiama come l'attributo
@@ -148,10 +136,7 @@ internal static class RowMapper
         {
             //una proprietà con lo stesso nome di un parametro del costruttore è già riempita dal costruttore, come nel record, e non la leggo una seconda volta, a meno che non abbia un attributo suo
             bool isFilledByConstructor = parameterNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase) && property.GetCustomAttribute<ZenzeColumnNameAttribute>() == null;
-            if (property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0 && !isFilledByConstructor)
-            {
-                AddTarget(propertiesByName, GetKey(property.GetCustomAttribute<ZenzeColumnNameAttribute>()?.Name ?? property.Name), property, type);
-            }
+            if (property.SetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0 && !isFilledByConstructor) AddTarget(propertiesByName, GetKey(property.GetCustomAttribute<ZenzeColumnNameAttribute>()?.Name ?? property.Name), property, type);
         }
 
         //leggo ogni colonna con il parametro o la proprietà che porta il suo nome, il parametro prima della proprietà, e salto le colonne senza un membro
@@ -163,10 +148,7 @@ internal static class RowMapper
         {
             //se due colonne hanno lo stesso nome vale la prima
             string key = GetKey(reader.GetName(ordinal));
-            if (!readKeys.Add(key))
-            {
-                continue;
-            }
+            if (!readKeys.Add(key)) continue;
             if (parametersByName.TryGetValue(key, out ParameterInfo? matchedParameter) && !constructorValues.ContainsKey(matchedParameter))
             {
                 constructorValues[matchedParameter] = ReadColumn(readerParameter, ordinal, reader.GetFieldType(ordinal), matchedParameter.ParameterType);
@@ -336,10 +318,7 @@ internal static class RowMapper<TRow>
     {
         foreach (Shape shape in Volatile.Read(ref _shapes))
         {
-            if (shape.Matches(reader))
-            {
-                return shape.Read;
-            }
+            if (shape.Matches(reader)) return shape.Read;
         }
         string[] names = new string[reader.FieldCount];
         Type[] types = new Type[reader.FieldCount];
@@ -357,10 +336,7 @@ internal static class RowMapper<TRow>
             Shape[] current = _shapes;
             foreach (Shape existing in current)
             {
-                if (existing.Matches(reader))
-                {
-                    return existing.Read;
-                }
+                if (existing.Matches(reader)) return existing.Read;
             }
             int kept = Math.Min(current.Length, MAX_SHAPES - 1);
             Shape[] next = new Shape[kept + 1];
@@ -391,16 +367,10 @@ internal static class RowMapper<TRow>
         /// <returns>True when the columns are the same</returns>
         internal bool Matches(DbDataReader reader)
         {
-            if (reader.FieldCount != names.Length)
-            {
-                return false;
-            }
+            if (reader.FieldCount != names.Length) return false;
             for (int ordinal = 0; ordinal < names.Length; ordinal++)
             {
-                if (!string.Equals(reader.GetName(ordinal), names[ordinal], StringComparison.Ordinal) || reader.GetFieldType(ordinal) != types[ordinal])
-                {
-                    return false;
-                }
+                if (!string.Equals(reader.GetName(ordinal), names[ordinal], StringComparison.Ordinal) || reader.GetFieldType(ordinal) != types[ordinal]) return false;
             }
             return true;
         }

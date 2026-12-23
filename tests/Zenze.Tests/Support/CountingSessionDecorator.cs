@@ -6,7 +6,7 @@ using Zenze.Ado;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// A decorator that counts the commands run as text and the transactions run with an action, and leaves every other member to its base
+/// Represents a decorator that counts the commands run as text and the transactions run with an action, and leaves every other member to its base
 /// </summary>
 /// <param name="session">The session to wrap</param>
 public sealed class CountingSessionDecorator(IDbSession session) : DbSessionDecoratorBase(session)

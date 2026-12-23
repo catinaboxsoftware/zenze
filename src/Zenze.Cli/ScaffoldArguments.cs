@@ -9,7 +9,7 @@ using static Zenze.Scaffolding.Schema.JsonColumns;
 namespace Zenze.Cli;
 
 /// <summary>
-/// The arguments of the <c>zenze scaffold</c> command
+/// Represents the arguments of the <c>zenze scaffold</c> command
 /// </summary>
 /// <param name="ConnectionString">The connection string of the database to read</param>
 /// <param name="OutputDirectory">The directory of the generated code, one for each generated model set</param>
@@ -33,7 +33,7 @@ namespace Zenze.Cli;
 public sealed record ScaffoldArguments(string ConnectionString, string OutputDirectory, string Namespace, string Provider, IReadOnlyList<string> GuidColumns, GuidPolicy GuidPolicy, bool Singularize, string EntitySuffix, EntitySuffixPolicy EntitySuffixPolicy, IReadOnlyDictionary<string, string> EntityNames, ScaffoldMode Mode = ScaffoldMode.Orm, IReadOnlyList<string>? ExcludedTables = null, IReadOnlyList<string>? ExcludedColumns = null, string? CustomRelationsFile = null, IReadOnlyDictionary<string, string>? SchemaAliases = null, IReadOnlyList<string>? ConcurrencyColumns = null, bool IsCheck = false, IReadOnlyList<string>? Views = null, IReadOnlyDictionary<string, string>? JsonColumns = null)
 {
     /// <summary>
-    /// The usage of the command, shown when the arguments are wrong
+    /// Holds the usage of the command, shown when the arguments are wrong
     /// </summary>
     public const string USAGE = """
         Usage: zenze scaffold --provider <name> --output <directory> --namespace <namespace> [options]
@@ -44,7 +44,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         Options:
           --connection <string>       The connection string; by default the ZENZE_CONNECTION environment variable, which keeps the password out of the shell history
           --output <directory>        The directory of the generated code, one for each generated model set
-          --namespace <namespace>     The root namespace: the code goes in its Entities, TableMapFactory, Crudders and Enums namespaces
+          --namespace <namespace>     The root namespace: the code goes in its Entities, TableMaps, Crudders, Readers and Enums namespaces
           --mode <mode>               What is generated: orm (default: entities, table maps, crudders and enumerations, for Zenze.Orm)
                                       or query (only table maps and enumerations, for the query builder of Zenze.Queries)
           --provider <name>           The database, required: mysql, mariadb, postgresql, sqlite or sqlserver
@@ -148,10 +148,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     break;
                 case "--guid":
                     string[] guidParts = value.Split('.');
-                    if (guidParts.Length is not (2 or 3) || guidParts.Any(string.IsNullOrWhiteSpace))
-                    {
-                        throw new ArgumentException($"The GUID column {value} must be written as [schema.]table.column");
-                    }
+                    if (guidParts.Length is not (2 or 3) || guidParts.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException($"The GUID column {value} must be written as [schema.]table.column");
                     guidColumns.Add(value);
                     break;
                 case "--guid-policy":
@@ -192,10 +189,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     break;
                 case "--schema-alias":
                     string[] schemaParts = value.Split('=', 2);
-                    if (schemaParts.Length != 2 || string.IsNullOrWhiteSpace(schemaParts[0]) || string.IsNullOrWhiteSpace(schemaParts[1]))
-                    {
-                        throw new ArgumentException("A schema alias must be written as physical=generated");
-                    }
+                    if (schemaParts.Length != 2 || string.IsNullOrWhiteSpace(schemaParts[0]) || string.IsNullOrWhiteSpace(schemaParts[1])) throw new ArgumentException("A schema alias must be written as physical=generated");
                     schemaAliases[SchemaAliasMapping.Validate(schemaParts[0])] = SchemaAliasMapping.Validate(schemaParts[1]);
                     break;
                 case "--exclude-table":
@@ -203,10 +197,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     break;
                 case "--exclude-column":
                     string[] columnParts = value.Split('.');
-                    if (columnParts.Length is not (2 or 3) || columnParts.Any(string.IsNullOrWhiteSpace))
-                    {
-                        throw new ArgumentException($"The column to exclude {value} must be written as [schema.]table.column");
-                    }
+                    if (columnParts.Length is not (2 or 3) || columnParts.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException($"The column to exclude {value} must be written as [schema.]table.column");
                     excludedColumns.Add(value);
                     break;
                 case "--view":
@@ -214,18 +205,12 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                     break;
                 case "--json-column":
                     string[] jsonParts = value.Split('=', 2);
-                    if (jsonParts.Length != 2 || jsonParts[0].Split('.').Length is not (2 or 3) || jsonParts[0].Split('.').Any(string.IsNullOrWhiteSpace) || !IsTypeName(jsonParts[1]))
-                    {
-                        throw new ArgumentException($"The JSON column {value} must be written as [schema.]table.column=Type, with the C# name of a type and its namespace");
-                    }
+                    if (jsonParts.Length != 2 || jsonParts[0].Split('.').Length is not (2 or 3) || jsonParts[0].Split('.').Any(string.IsNullOrWhiteSpace) || !IsTypeName(jsonParts[1])) throw new ArgumentException($"The JSON column {value} must be written as [schema.]table.column=Type, with the C# name of a type and its namespace");
                     jsonColumns[jsonParts[0]] = jsonParts[1];
                     break;
                 case "--concurrency-column":
                     string[] tokenParts = value.Split('.');
-                    if (tokenParts.Length > 3 || tokenParts.Any(string.IsNullOrWhiteSpace))
-                    {
-                        throw new ArgumentException($"The concurrency column {value} must be written as [[schema.]table.]column");
-                    }
+                    if (tokenParts.Length > 3 || tokenParts.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException($"The concurrency column {value} must be written as [[schema.]table.]column");
                     concurrencyColumns.Add(value);
                     break;
                 default:
@@ -243,10 +228,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
         //verifico che la policy dei GUID sia compatibile con il database e con le colonne indicate
         if (guidColumns.Count > 0 && guidPolicy != GuidPolicy.Manual) throw new ArgumentException("The --guid columns are used only with --guid-policy manual: auto reads every char(36), binary(16) and uuid column as Guid (on SQLite not binary(16)), never reads none");
         if (provider == "postgresql" && guidPolicy == GuidPolicy.Never) throw new ArgumentException("On PostgreSQL uuid columns are always Guid: Npgsql cannot read nor compare them as text");
-        if (provider == "sqlserver" && guidPolicy == GuidPolicy.Never)
-        {
-            throw new ArgumentException("On SQL Server uniqueidentifier columns are always Guid: Microsoft.Data.SqlClient does not read them as text");
-        }
+        if (provider == "sqlserver" && guidPolicy == GuidPolicy.Never) throw new ArgumentException("On SQL Server uniqueidentifier columns are always Guid: Microsoft.Data.SqlClient does not read them as text");
         return new ScaffoldArguments(connectionString, outputDirectory, namespaceName, provider, guidColumns, guidPolicy, singularize, entitySuffix, entitySuffixPolicy, entityNames, mode, excludedTables, excludedColumns, customRelationsFile, schemaAliases, concurrencyColumns, isCheck, views, jsonColumns);
     }
 }

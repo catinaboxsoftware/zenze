@@ -27,14 +27,14 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
     [Fact]
     public async Task ImportsQualifiedGuidOverridesForCrossSchemaModels()
     {
-        const string root = "zenze_relation_guid_root";
-        const string shared = "zenze_relation_guid_shared";
+        const string ROOT = "zenze_relation_guid_root";
+        const string SHARED = "zenze_relation_guid_shared";
         string directory = Path.Combine(Path.GetTempPath(), "zenze-guid-relations-" + Guid.NewGuid().ToString("N"));
         try
         {
-            await CreateDatabaseAsync(shared, "CREATE TABLE profile (id CHAR(36) PRIMARY KEY); CREATE TABLE ignored (value GEOMETRY)");
-            string connection = await CreateDatabaseAsync(root, $"CREATE TABLE orders (id INT PRIMARY KEY, profile_id CHAR(36), FOREIGN KEY (profile_id) REFERENCES {shared}.profile(id))");
-            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connection, "--output", directory, "--namespace", "GuidRelations.Data", "--guid", "orders.profile_id", "--guid", shared + ".profile.id", "--schema-alias", shared + "=common"], null);
+            await CreateDatabaseAsync(SHARED, "CREATE TABLE profile (id CHAR(36) PRIMARY KEY); CREATE TABLE ignored (value GEOMETRY)");
+            string connection = await CreateDatabaseAsync(ROOT, $"CREATE TABLE orders (id INT PRIMARY KEY, profile_id CHAR(36), FOREIGN KEY (profile_id) REFERENCES {SHARED}.profile(id))");
+            ScaffoldArguments arguments = ScaffoldArguments.Parse(["scaffold", "--provider", "mysql", "--connection", connection, "--output", directory, "--namespace", "GuidRelations.Data", "--guid", "orders.profile_id", "--guid", SHARED + ".profile.id", "--schema-alias", SHARED + "=common"], null);
             Assert.Equal(0, await ScaffoldRunner.RunAsync(arguments, new StringWriter()));
             Assert.Contains("public Guid Id", await File.ReadAllTextAsync(Path.Combine(directory, "Entities", "Generated", "Profile.g.cs")));
             Assert.Contains("DefaultSchema => \"common\"", await File.ReadAllTextAsync(Path.Combine(directory, "TableMaps", "ProfileTableMap.g.cs")));
@@ -44,11 +44,8 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
         }
         finally
         {
-            await RunRootAsync($"DROP DATABASE IF EXISTS {root}; DROP DATABASE IF EXISTS {shared}");
-            if (Directory.Exists(directory))
-            {
-                Directory.Delete(directory, true);
-            }
+            await RunRootAsync($"DROP DATABASE IF EXISTS {ROOT}; DROP DATABASE IF EXISTS {SHARED}");
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
     }
 
@@ -80,8 +77,9 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
         await using MySqlCommand command = new(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
+
     /// <summary>
-    /// The command reads the schema, writes the generated files with the GUID column asked for, reports the entity name of each table and the files written.
+    /// Checks that the command reads the schema, writes the generated files with the GUID column asked for, reports the entity name of each table and the files written.
     /// </summary>
     [Fact]
     public async Task WritesTheCodeOfTheDatabase()
@@ -106,7 +104,7 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A table passed with --exclude-table gets no code and is not reported; a name that is not a table is refused.
+    /// Checks that a table passed with --exclude-table gets no code and is not reported; a name that is not a table is refused.
     /// </summary>
     [Fact]
     public async Task LeavesOutTheExcludedTables()
@@ -135,7 +133,7 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
+    /// Checks that a column of a type without a .NET one stops the scaffold with an error that says how to leave it out, and the column or its table can be left out.
     /// </summary>
     [Fact]
     public async Task LeavesOutColumnsOfUnsupportedTypes()
@@ -154,7 +152,7 @@ public sealed class ScaffoldRunnerMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
+    /// Checks that the generated code writes with the upsert by key, refuses to change a row changed by someone else after it was read, reads one row at a time, views and objects from JSON; the command tells when the code does not match the database.
     /// </summary>
     [Fact]
     public async Task GeneratedCrudderUpsertsChecksTheVersionAndStreams()

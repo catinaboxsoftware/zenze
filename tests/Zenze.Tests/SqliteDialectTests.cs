@@ -14,7 +14,7 @@ namespace Zenze.Tests;
 public sealed class SqliteDialectTests
 {
     /// <summary>
-    /// Paging, upsert, RETURNING, functions and set operations are written in the SQLite syntax; decimals are passed as doubles, GUIDs and times are written as the driver writes them.
+    /// Checks that paging, upsert, RETURNING, functions and set operations are written in the SQLite syntax; decimals are passed as doubles, GUIDs and times are written as the driver writes them.
     /// </summary>
     [Fact]
     public void WritesTheSqliteSyntax()
@@ -38,7 +38,7 @@ public sealed class SqliteDialectTests
     }
 
     /// <summary>
-    /// The clauses SQLite does not have are refused when the query is built.
+    /// Checks that the clauses SQLite does not have are refused when the query is built.
     /// </summary>
     [Fact]
     public void RefusesWhatSqliteDoesNotHave()

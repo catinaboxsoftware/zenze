@@ -13,7 +13,7 @@ namespace Zenze.Tests;
 public sealed class QueryStubVisibilityTests
 {
     /// <summary>
-    /// No public type of the query builder and of the MySQL provider has a public method that writes the stub: it is implemented explicitly.
+    /// Checks that no public type of the query builder and of the MySQL provider has a public method that writes the stub: it is implemented explicitly.
     /// </summary>
     [Fact]
     public void NoPublicTypeShowsTheMethodThatWritesTheStub()

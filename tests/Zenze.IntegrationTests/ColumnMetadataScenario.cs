@@ -34,7 +34,7 @@ public static class ColumnMetadataScenario
             schema = schema with { Tables = [schema.Tables.Single(table => table.Name == "effect_plain")] };
             Assert.All(schema.Tables[0].Columns, column => Assert.False(column.IsSetOnInsert || column.IsAutoIncrement || column.IsGenerated || column.IsUpdatedOnUpdate));
             var files = new CodeGenerator(new ScaffoldingOptions("WriteEffects.Data")).CreateFiles(schema);
-            const string probe = """
+            const string PROBE = """
                 using System.Collections.Generic;
                 using System.Threading.Tasks;
                 using WriteEffects.Data.Crudders;
@@ -68,7 +68,7 @@ public static class ColumnMetadataScenario
                 }
                 """;
             string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-            CSharpCompilation compilation = CSharpCompilation.Create("Effects" + Guid.NewGuid().ToString("N"), files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(probe)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            CSharpCompilation compilation = CSharpCompilation.Create("Effects" + Guid.NewGuid().ToString("N"), files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(PROBE)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
             using MemoryStream stream = new();
             var emitted = compilation.Emit(stream);
             Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

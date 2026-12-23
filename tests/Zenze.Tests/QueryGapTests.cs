@@ -19,7 +19,7 @@ namespace Zenze.Tests;
 public sealed class QueryGapTests
 {
     /// <summary>
-    /// The count of a query is direct unless an aggregate can change the number of rows, also inside a CAST, a searched CASE and a simple CASE; explicit parameters are kept.
+    /// Checks that the count of a query is direct unless an aggregate can change the number of rows, also inside a CAST, a searched CASE and a simple CASE; explicit parameters are kept.
     /// </summary>
     [Fact]
     public void CountOfQueriesWithCastAndCaseLooksForAggregates()
@@ -53,7 +53,7 @@ public sealed class QueryGapTests
     }
 
     /// <summary>
-    /// Grouping sets, raw GROUP BY and raw ORDER BY are written as given, and an empty column of GROUP BY or ORDER BY is refused.
+    /// Checks that grouping sets, raw GROUP BY and raw ORDER BY are written as given, and an empty column of GROUP BY or ORDER BY is refused.
     /// </summary>
     [Fact]
     public void GroupingSetsAndRawClausesAreWrittenAsGiven()
@@ -65,7 +65,7 @@ public sealed class QueryGapTests
     }
 
     /// <summary>
-    /// Values and columns of a mapped table are written on an INSERT, an UPDATE and a DELETE with ORDER BY, also from a column to another column of the table.
+    /// Checks that values and columns of a mapped table are written on an INSERT, an UPDATE and a DELETE with ORDER BY, also from a column to another column of the table.
     /// </summary>
     [Fact]
     public void MappedColumnsAreWrittenOnInsertUpdateAndDelete()
@@ -85,7 +85,7 @@ public sealed class QueryGapTests
     }
 
     /// <summary>
-    /// The index hints of the same type can be chained, and each one is written with its own list of indexes.
+    /// Checks that the index hints of the same type can be chained, and each one is written with its own list of indexes.
     /// </summary>
     [Fact]
     public void IndexHintsCanBeChained()
@@ -95,7 +95,7 @@ public sealed class QueryGapTests
     }
 
     /// <summary>
-    /// A value is written as an SQL literal by its type, and one that has no literal form is refused; the dialect has a limit of parameters and has no function for the generated key.
+    /// Checks that a value is written as an SQL literal by its type, and one that has no literal form is refused; the dialect has a limit of parameters and has no function for the generated key.
     /// </summary>
     [Fact]
     public void ValuesAreWrittenAsLiteralsByTheirType()

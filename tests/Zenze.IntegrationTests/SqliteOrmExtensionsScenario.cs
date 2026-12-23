@@ -15,7 +15,7 @@ namespace Zenze.IntegrationTests;
 /// </summary>
 public static class SqliteOrmExtensionsScenario
 {
-    private static readonly DateTime CreatedAt = new(2026, 1, 1);
+    private static readonly DateTime _createdAt = new(2026, 1, 1);
 
     /// <summary>
     /// Updates with the Ignore extensions of SQLite, and checks that the bulk writes of PostgreSQL refuse the session
@@ -25,7 +25,7 @@ public static class SqliteOrmExtensionsScenario
     public static async Task RunAsync(QuerySession session)
     {
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
-        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = CreatedAt }, new() { Name = "b", CreatedAt = CreatedAt }];
+        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = _createdAt }, new() { Name = "b", CreatedAt = _createdAt }];
         Assert.Equal(2, await crudder.InsertManyAsync(rows));
         rows[1].Name = "a";
         Assert.Equal(0, await crudder.UpdateIgnoreAsync(rows[1]));
@@ -33,7 +33,7 @@ public static class SqliteOrmExtensionsScenario
         Assert.Equal(0, await crudder.UpdateManyIgnoreAsync([rows[1]]));
         rows[1].Name = "c";
         Assert.Equal(1, await crudder.UpdateIgnoreAsync(rows[1]));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.BulkCopyAsync([new FixtureEntity { Name = "x", CreatedAt = CreatedAt }]));
-        await Assert.ThrowsAsync<NotSupportedException>(() => crudder.BulkInsertUnnestAsync([new FixtureEntity { Name = "x", CreatedAt = CreatedAt }]));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => crudder.BulkCopyAsync([new FixtureEntity { Name = "x", CreatedAt = _createdAt }]));
+        await Assert.ThrowsAsync<NotSupportedException>(() => crudder.BulkInsertUnnestAsync([new FixtureEntity { Name = "x", CreatedAt = _createdAt }]));
     }
 }

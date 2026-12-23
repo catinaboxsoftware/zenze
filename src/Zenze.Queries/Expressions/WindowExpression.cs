@@ -24,6 +24,7 @@ public class WindowExpression : IUntypedExpression
     /// Gets the function computed over the window
     /// </summary>
     public FunctionExpression Function { get; }
+
     /// <summary>
     /// Gets the window
     /// </summary>

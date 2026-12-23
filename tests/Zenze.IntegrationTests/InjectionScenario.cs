@@ -13,7 +13,7 @@ namespace Zenze.IntegrationTests;
 public static class InjectionScenario
 {
     /// <summary>
-    /// Texts that try to close a string, a name or a comment and to add a statement, short enough to be a name in every database
+    /// Holds the texts that try to close a string, a name or a comment and to add a statement, short enough to be a name in every database
     /// </summary>
     private static readonly string[] _payloads =
     [

@@ -26,10 +26,7 @@ public sealed class CrudderFactory
     {
         ArgumentNullException.ThrowIfNull(session);
         tableMapFactory ??= new TableMapFactory(session);
-        if (tableMapFactory.Session != null && !ReferenceEquals(tableMapFactory.Session, session))
-        {
-            throw new ArgumentException("The table map factory belongs to a different query session", nameof(tableMapFactory));
-        }
+        if (tableMapFactory.Session != null && !ReferenceEquals(tableMapFactory.Session, session)) throw new ArgumentException("The table map factory belongs to a different query session", nameof(tableMapFactory));
         Session = session;
         TableMapFactory = tableMapFactory;
         _hooks = hooks ?? [];

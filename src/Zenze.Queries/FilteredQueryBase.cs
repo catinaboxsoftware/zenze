@@ -9,14 +9,14 @@ using Zenze.Queries.Tables;
 namespace Zenze.Queries;
 
 /// <summary>
-/// Base class of the queries that read or change rows of tables: the tables (FROM, or the target of UPDATE and DELETE), the joins and the WHERE clause
+/// Provides the base class of the queries that read or change rows of tables: the tables (FROM, or the target of UPDATE and DELETE), the joins and the WHERE clause
 /// </summary>
 /// <typeparam name="TQuery">The concrete query type, returned for fluent method chaining</typeparam>
 public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     where TQuery : FilteredQueryBase<TQuery>
 {
     /// <summary>
-    /// Conditions of the WHERE clause
+    /// Holds the conditions of the WHERE clause
     /// </summary>
     private PredicateCollection _wherePredicateCollection = new PredicateCollection();
 
@@ -142,7 +142,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     public TQuery Join(JoinType joinType, TableMapBase table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
-        Joins.Add(new Join { JoinType = joinType, Table = MappedTable(table2), Condition = joinPredicate });
+        Joins.Add(new Join { JoinType = joinType, Table = CreateMappedTable(table2), Condition = joinPredicate });
         return Self;
     }
 
@@ -196,7 +196,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
-        Joins.Add(new Join { JoinType = joinType, Table = NamedTable(table2), Condition = joinPredicate });
+        Joins.Add(new Join { JoinType = joinType, Table = CreateNamedTable(table2), Condition = joinPredicate });
         return Self;
     }
 
@@ -208,7 +208,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The column the joined table is matched to, written as given (e.g. "u.id")</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2));
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, string column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(GetTableReference(table2), column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -228,7 +228,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="column1">The column of the joined table; qualified with the joined table's alias or name unless it already contains a "."</param>
     /// <param name="column2">The mapped column or expression the joined table is matched to</param>
     /// <returns>The updated query</returns>
-    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(TableRef(table2), column1), column2));
+    public TQuery Join(JoinType joinType, (string TableName, string? TableAlias) table2, string column1, ISqlExpression column2) => Join(joinType, table2, new PredicateCollection().AddRelation(Qualify(GetTableReference(table2), column1), column2));
 
     /// <summary>
     /// Adds a JOIN of the given type on <c>column1 = column2</c>
@@ -602,7 +602,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     public TQuery Join(JoinType joinType, (IQuery Query, string Alias) table2, PredicateCollection joinPredicate)
     {
         if (joinType == JoinType.Cross) throw new ArgumentException("A CROSS JOIN has no condition: use CrossJoin", nameof(joinType));
-        Joins.Add(new Join { JoinType = joinType, Table = NestedTable(table2), Condition = joinPredicate });
+        Joins.Add(new Join { JoinType = joinType, Table = CreateNestedTable(table2), Condition = joinPredicate });
         return Self;
     }
 
@@ -863,7 +863,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// </summary>
     /// <param name="table">The mapped table</param>
     /// <returns>The table</returns>
-    private protected static Table MappedTable(TableMapBase table) => new() { TableType = TableType.TableMap, TableMap = table };
+    private protected static Table CreateMappedTable(TableMapBase table) => new() { TableType = TableType.TableMap, TableMap = table };
 
     /// <summary>
     /// Creates a derived table from a subquery and its alias, which is mandatory
@@ -871,7 +871,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <param name="table">The subquery and its alias</param>
     /// <returns>The table</returns>
     /// <exception cref="ArgumentException">Thrown when the alias is empty</exception>
-    private protected static Table NestedTable((IQuery Query, string Alias) table)
+    private protected static Table CreateNestedTable((IQuery Query, string Alias) table)
     {
         if (String.IsNullOrWhiteSpace(table.Alias)) throw new ArgumentException("A subquery used as a table must have an alias", nameof(table));
         return new() { TableType = TableType.NestedQuery, NestedQuery = table.Query, Alias = table.Alias };
@@ -882,14 +882,14 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// </summary>
     /// <param name="table">The table name and its alias, or null for none</param>
     /// <returns>The table</returns>
-    private protected static Table NamedTable((string TableName, string? TableAlias) table) => new() { TableType = TableType.Table, TableName = table.TableName, Alias = String.IsNullOrWhiteSpace(table.TableAlias) ? null : table.TableAlias };
+    private protected static Table CreateNamedTable((string TableName, string? TableAlias) table) => new() { TableType = TableType.Table, TableName = table.TableName, Alias = String.IsNullOrWhiteSpace(table.TableAlias) ? null : table.TableAlias };
 
     /// <summary>
     /// Gets the name used to reference a table in the query: its alias or its name
     /// </summary>
     /// <param name="table">The table name and its alias</param>
     /// <returns>The alias or the name</returns>
-    private static string TableRef((string TableName, string? TableAlias) table) => String.IsNullOrWhiteSpace(table.TableAlias) ? table.TableName : table.TableAlias;
+    private static string GetTableReference((string TableName, string? TableAlias) table) => String.IsNullOrWhiteSpace(table.TableAlias) ? table.TableName : table.TableAlias;
 
     /// <summary>
     /// Adds a CROSS JOIN: every row of the previous tables combined with every row of the joined table, without a condition
@@ -899,7 +899,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <returns>The updated query</returns>
     public TQuery CrossJoin(TableMapBase table2)
     {
-        Joins.Add(new Join { JoinType = JoinType.Cross, Table = MappedTable(table2) });
+        Joins.Add(new Join { JoinType = JoinType.Cross, Table = CreateMappedTable(table2) });
         return Self;
     }
 
@@ -910,7 +910,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <returns>The updated query</returns>
     public TQuery CrossJoin((string TableName, string? TableAlias) table2)
     {
-        Joins.Add(new Join { JoinType = JoinType.Cross, Table = NamedTable(table2) });
+        Joins.Add(new Join { JoinType = JoinType.Cross, Table = CreateNamedTable(table2) });
         return Self;
     }
 
@@ -921,7 +921,7 @@ public abstract class FilteredQueryBase<TQuery> : QueryBase<TQuery>
     /// <returns>The updated query</returns>
     public TQuery CrossJoin((IQuery Query, string Alias) table2)
     {
-        Joins.Add(new Join { JoinType = JoinType.Cross, Table = NestedTable(table2) });
+        Joins.Add(new Join { JoinType = JoinType.Cross, Table = CreateNestedTable(table2) });
         return Self;
     }
 

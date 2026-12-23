@@ -19,7 +19,7 @@ namespace Zenze.Benchmarks;
 public class QueryBuildBenchmarks
 {
     /// <summary>
-    /// The map of the table
+    /// Holds the map of the table
     /// </summary>
     private readonly FixtureTableMap _table = new("t");
 
@@ -44,14 +44,7 @@ public class QueryBuildBenchmarks
     /// Builds a select with a join, conditions, an order and a limit
     /// </summary>
     [Benchmark]
-    public (string, Dictionary<string, object?>) Select() => new SelectQuery()
-        .Select(_table.Id, _table.Name, _table.CreatedAt)
-        .From(_table)
-        .InnerJoin(("users", "u"), "id", "t.user_id")
-        .Where(_table.Status.EqualTo(FixtureEnums.Status.Draft).AddAnd(_table.Id.GreaterThan(100)))
-        .OrderBy(_table.Id)
-        .Limit(20)
-        .GetQuery(CurrentDialect);
+    public (string, Dictionary<string, object?>) Select() => new SelectQuery().Select(_table.Id, _table.Name, _table.CreatedAt).From(_table).InnerJoin(("users", "u"), "id", "t.user_id").Where(_table.Status.EqualTo(FixtureEnums.Status.Draft).AddAnd(_table.Id.GreaterThan(100))).OrderBy(_table.Id).Limit(20).GetQuery(CurrentDialect);
 
     /// <summary>
     /// Builds an insert that reads back the key
@@ -71,9 +64,5 @@ public class QueryBuildBenchmarks
     /// Builds an update of one column by key
     /// </summary>
     [Benchmark]
-    public (string, Dictionary<string, object?>) Update() => new UpdateQuery()
-        .Update(_table)
-        .Set(_table.Notes, "other notes")
-        .Where(_table.Id.EqualTo(7000))
-        .GetQuery(CurrentDialect);
+    public (string, Dictionary<string, object?>) Update() => new UpdateQuery().Update(_table).Set(_table.Notes, "other notes").Where(_table.Id.EqualTo(7000)).GetQuery(CurrentDialect);
 }

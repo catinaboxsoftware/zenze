@@ -19,7 +19,7 @@ public sealed class ExpressionOverloadTests
     private static string GetMySqlSelect(ISqlExpression expression) => GetMySql(new SelectQuery().Select(expression).From("t"))["SELECT ".Length..^" FROM `t`".Length];
 
     /// <summary>
-    /// The functions written on an expression, and those on a column name, write the same call.
+    /// Checks that the functions written on an expression, and those on a column name, write the same call.
     /// </summary>
     [Fact]
     public void FunctionsAcceptExpressionsAndColumnNames()
@@ -38,7 +38,7 @@ public sealed class ExpressionOverloadTests
     }
 
     /// <summary>
-    /// The arithmetic accepts column names, expressions and values on either side.
+    /// Checks that the arithmetic accepts column names, expressions and values on either side.
     /// </summary>
     [Fact]
     public void ArithmeticAcceptsColumnsExpressionsAndValues()
@@ -64,7 +64,7 @@ public sealed class ExpressionOverloadTests
     }
 
     /// <summary>
-    /// The window functions accept an expression or a column name, with or without a window, and the windows can be built from the static helpers.
+    /// Checks that the window functions accept an expression or a column name, with or without a window, and the windows can be built from the static helpers.
     /// </summary>
     [Fact]
     public void WindowFunctionsAcceptExpressionsColumnNamesAndStaticWindows()
@@ -89,7 +89,7 @@ public sealed class ExpressionOverloadTests
     }
 
     /// <summary>
-    /// A simple CASE accepts an expression as its operand, and an aliased expression is written as the expression it wraps.
+    /// Checks that a simple CASE accepts an expression as its operand, and an aliased expression is written as the expression it wraps.
     /// </summary>
     [Fact]
     public void SimpleCaseAcceptsAnExpressionAndAnAliasWritesTheExpression()

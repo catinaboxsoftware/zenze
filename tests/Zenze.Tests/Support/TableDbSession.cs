@@ -9,7 +9,7 @@ using Zenze.Ado;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// In-memory session that gives the rows of a data table to the functions that read them, without a database: the result of every read is the table.
+/// Represents an in-memory session that gives the rows of a data table to the functions that read them, without a database: the result of every read is the table.
 /// Commands and readers are not supported, since they need a real connection.
 /// </summary>
 /// <param name="table">The table whose rows every read gives</param>

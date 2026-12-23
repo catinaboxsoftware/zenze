@@ -15,7 +15,7 @@ namespace Zenze.Tests;
 public sealed class IgnoreTests
 {
     /// <summary>
-    /// The INSERT that skips the refused rows is written in the form of each database, after the optimizer hints on MySQL.
+    /// Checks that the INSERT that skips the refused rows is written in the form of each database, after the optimizer hints on MySQL.
     /// </summary>
     [Fact]
     public void WritesTheInsertOfEachDatabase()
@@ -33,7 +33,7 @@ public sealed class IgnoreTests
     }
 
     /// <summary>
-    /// The UPDATE that skips the refused rows is written with the modifier of the provider: IGNORE on MySQL and MariaDB, OR IGNORE on SQLite.
+    /// Checks that the UPDATE that skips the refused rows is written with the modifier of the provider: IGNORE on MySQL and MariaDB, OR IGNORE on SQLite.
     /// </summary>
     [Fact]
     public void WritesTheUpdateWithTheModifierOfTheProvider()
@@ -46,7 +46,7 @@ public sealed class IgnoreTests
     }
 
     /// <summary>
-    /// The DELETE that skips the refused rows is written with the modifier of MySQL and MariaDB, after the optimizer hints and before the target of a DELETE with joins.
+    /// Checks that the DELETE that skips the refused rows is written with the modifier of MySQL and MariaDB, after the optimizer hints and before the target of a DELETE with joins.
     /// </summary>
     [Fact]
     public void WritesTheDeleteWithTheModifierOfMySql()
@@ -60,7 +60,7 @@ public sealed class IgnoreTests
     }
 
     /// <summary>
-    /// A database without the modifier for a statement refuses it when the query is built: UPDATE and DELETE on PostgreSQL, DELETE on SQLite, SELECT everywhere.
+    /// Checks that a database without the modifier for a statement refuses it when the query is built: UPDATE and DELETE on PostgreSQL, DELETE on SQLite, SELECT everywhere.
     /// </summary>
     [Fact]
     public void RefusesTheModifierWhereTheDatabaseHasNone()
@@ -76,7 +76,7 @@ public sealed class IgnoreTests
     }
 
     /// <summary>
-    /// A modifier already present is not added again, so that Ignore called twice writes one IGNORE, and a null modifier is refused.
+    /// Checks that a modifier already present is not added again, so that Ignore called twice writes one IGNORE, and a null modifier is refused.
     /// </summary>
     [Fact]
     public void AddsAModifierOnlyOnce()

@@ -30,7 +30,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The plain session runs SQL text with parameters, reads rows with a read function, a raw reader, a data table (repeated column names made unique), a data row view and a data set, and changes database.
+    /// Checks that the plain session runs SQL text with parameters, reads rows with a read function, a raw reader, a data table (repeated column names made unique), a data row view and a data set, and changes database.
     /// </summary>
     [Fact]
     public async Task PlainSessionRunsSqlText()
@@ -68,7 +68,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The query session builds the queries with its dialect and runs them through the plain session it wraps.
+    /// Checks that the query session builds the queries with its dialect and runs them through the plain session it wraps.
     /// </summary>
     [Fact]
     public async Task QuerySessionRunsQueries()
@@ -85,7 +85,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// An automatic transaction commits on success and rolls back on error, rethrowing it unless the handler absorbs it;
+    /// Checks that an automatic transaction commits on success and rolls back on error, rethrowing it unless the handler absorbs it;
     /// a nested one joins the outer transaction, so the outer rollback undoes it, and its handler is called there too.
     /// </summary>
     [Fact]
@@ -118,7 +118,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// An action registered after the commit runs once the data is committed, also from a joined transaction; a rollback drops it, without a transaction it runs at once,
+    /// Checks that an action registered after the commit runs once the data is committed, also from a joined transaction; a rollback drops it, without a transaction it runs at once,
     /// and the error of an action is thrown by the commit while the data stays committed.
     /// </summary>
     [Fact]
@@ -157,7 +157,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Disposing a session rolls back the transaction it left open; on an external connection the session uses the caller's transaction and refuses to manage transactions.
+    /// Checks that disposing a session rolls back the transaction it left open; on an external connection the session uses the caller's transaction and refuses to manage transactions.
     /// </summary>
     [Fact]
     public async Task DisposalRollsBackAndExternalConnectionJoinsTheCallerTransaction()
@@ -189,7 +189,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A session on an external connection with a transaction manager joins the transaction that the caller begins after the session was created, and works without one before it begins and after it ends.
+    /// Checks that a session on an external connection with a transaction manager joins the transaction that the caller begins after the session was created, and works without one before it begins and after it ends.
     /// </summary>
     [Fact]
     public async Task ExternalConnectionFollowsTheCurrentTransactionOfTheCaller()
@@ -217,7 +217,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// Without a transaction of the caller a session with a transaction manager begins one through the manager for RunInTransactionAsync, so that more commands are atomic:
+    /// Checks that without a transaction of the caller a session with a transaction manager begins one through the manager for RunInTransactionAsync, so that more commands are atomic:
     /// it commits on success, rolls back on failure, runs the after-commit actions only after the commit, and joins a transaction of the caller without ending it.
     /// </summary>
     [Fact]
@@ -257,7 +257,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A named lock excludes another session until it is released.
+    /// Checks that a named lock excludes another session until it is released.
     /// </summary>
     [Fact]
     public async Task NamedLockExcludesOtherSessions()
@@ -276,7 +276,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A lock name longer than the limit of MySQL becomes its SHA-256, so the lock is taken and two different long names stay different;
+    /// Checks that a lock name longer than the limit of MySQL becomes its SHA-256, so the lock is taken and two different long names stay different;
     /// an empty name is refused.
     /// </summary>
     [Fact]
@@ -297,7 +297,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The work runs with the lock held and releases it after, also when it fails; when the lock is held by another session the work does not run.
+    /// Checks that the work runs with the lock held and releases it after, also when it fails; when the lock is held by another session the work does not run.
     /// </summary>
     [Fact]
     public async Task RunLockedRunsTheWorkHoldingTheLock()
@@ -329,7 +329,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
+    /// Checks that a transaction with an isolation level reads the changes of the others as that level says, the next one has the default again, and an action with a level joins only a transaction with the same level.
     /// </summary>
     [Fact]
     public async Task TransactionsUseTheIsolationLevelAsked()
@@ -340,7 +340,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
+    /// Checks that a transaction waits for a lock as long as it asks and the wait is put back when it ends, also on the pooled connection.
     /// </summary>
     [Fact]
     public async Task TransactionWaitsForALockAsLongAsItAsks()
@@ -350,7 +350,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// The actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
+    /// Checks that the actions registered before the commit run inside the transaction, in order and until none is left, and a failure commits nothing.
     /// </summary>
     [Fact]
     public async Task ActionsRunBeforeTheCommit()
@@ -360,7 +360,7 @@ public sealed class DbSessionMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// When the connection breaks during a transaction the session says that the transaction is lost, runs the actions registered for the rollback and drops those of the commit.
+    /// Checks that when the connection breaks during a transaction the session says that the transaction is lost, runs the actions registered for the rollback and drops those of the commit.
     /// </summary>
     [Fact]
     public async Task BrokenConnectionCountsAsARollback()

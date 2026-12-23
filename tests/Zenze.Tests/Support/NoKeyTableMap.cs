@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// Map of a test table without a primary key, which the crudder refuses
+/// Represents the map of a test table without a primary key, which the crudder refuses
 /// </summary>
 public sealed class NoKeyTableMap : TableMapBase, ITableMap<NoKeyTableMap>
 {

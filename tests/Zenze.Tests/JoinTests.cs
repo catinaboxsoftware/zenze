@@ -116,7 +116,7 @@ public sealed class JoinTests
     }
 
     /// <summary>
-    /// A hint is added to a table by its alias, its name or its map, in the FROM clause or in a join, and a missing, ambiguous or null table or hint is refused.
+    /// Checks that a hint is added to a table by its alias, its name or its map, in the FROM clause or in a join, and a missing, ambiguous or null table or hint is refused.
     /// </summary>
     [Fact]
     public void TableHintsFindTheTableInTheQuery()

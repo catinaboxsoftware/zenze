@@ -6,14 +6,14 @@ using Zenze.Ado;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// A named lock held on the connection of a session (MySQL <c>GET_LOCK</c>); disposing it releases the lock
+/// Represents a named lock held on the connection of a session (MySQL <c>GET_LOCK</c>); disposing it releases the lock
 /// </summary>
 /// <param name="session">The session whose connection holds the lock</param>
 /// <param name="name">The lock name</param>
 public sealed class MySqlNamedLock(IDbSession session, string name) : IAsyncDisposable
 {
     /// <summary>
-    /// Whether the lock has already been released
+    /// Holds whether the lock has already been released
     /// </summary>
     private bool _released;
 
@@ -29,6 +29,6 @@ public sealed class MySqlNamedLock(IDbSession session, string name) : IAsyncDisp
     {
         if (_released) return;
         _released = true;
-        await session.GetScalarAsync<object>("SELECT RELEASE_LOCK(@name)", new Dictionary<string, object?> { ["@name"] = Name });
+        await session.ExecuteAsync("SELECT RELEASE_LOCK(@name)", new Dictionary<string, object?> { ["@name"] = Name });
     }
 }

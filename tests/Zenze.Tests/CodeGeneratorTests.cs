@@ -19,7 +19,7 @@ namespace Zenze.Tests;
 public sealed class CodeGeneratorTests
 {
     /// <summary>
-    /// A table named like the namespace of the enumerations gets the entity suffix, so its crudder does not read the namespace as a type, and the code compiles.
+    /// Checks that a table named like the namespace of the enumerations gets the entity suffix, so its crudder does not read the namespace as a type, and the code compiles.
     /// </summary>
     [Fact]
     public void TableNamedEnumsGetsTheSuffix()
@@ -39,7 +39,7 @@ public sealed class CodeGeneratorTests
     }
 
     /// <summary>
-    /// The query mode generates only the table maps and the enumerations, which compile with Zenze.Queries alone, without Zenze.Orm.
+    /// Checks that the query mode generates only the table maps and the enumerations, which compile with Zenze.Queries alone, without Zenze.Orm.
     /// </summary>
     [Fact]
     public void QueryModeGeneratesTableMapsAndEnumsWithoutTheOrm()
@@ -61,7 +61,7 @@ public sealed class CodeGeneratorTests
     }
 
     /// <summary>
-    /// The columns called like the members that describe the table (name, schema, alias, columns, primary key, has triggers) keep their name and the code compiles;
+    /// Checks that the columns called like the members that describe the table (name, schema, alias, columns, primary key, has triggers) keep their name and the code compiles;
     /// the columns called like the methods of the map (get_name, build_columns, ...) get the column suffix.
     /// </summary>
     [Fact]
@@ -86,7 +86,7 @@ public sealed class CodeGeneratorTests
     }
 
     /// <summary>
-    /// The code generated for tables with every kind of column, composite primary keys, ENUM and generated columns, comments on more lines
+    /// Checks that the code generated for tables with every kind of column, composite primary keys, ENUM and generated columns, comments on more lines
     /// and names that clash with C# keywords, framework types, namespaces and generated members compiles without errors; the parts written by hand are separate empty partial classes;
     /// two tables giving the same class name are refused.
     /// </summary>
@@ -145,6 +145,9 @@ public sealed class CodeGeneratorTests
         Assert.Equal(new[] { "Entities/Generated/OrderItem.g.cs", "Entities/OrderItem.cs", "Enums/OrderItemEnums.g.cs", "TableMaps/OrderItemTableMap.g.cs", "Crudders/Generated/OrderItemCrudder.g.cs", "Crudders/OrderItemCrudder.cs" }, files.Take(6).Select(file => file.RelativePath));
         Assert.Equal("namespace Shop.Data.Entities;\n\npublic partial class OrderItem\n{\n}\n", files[1].Content);
         Assert.Contains(files, file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs");
+
+        //il controllo dello scaffold confronta i file per intero, quindi fisso anche la riga vuota in fondo al crudder
+        Assert.EndsWith("};\n\n    \n\n}\n", files.Single(file => file.RelativePath == "Crudders/Generated/TaskEntityCrudder.g.cs").Content.ReplaceLineEndings("\n"));
         Assert.Contains("public TaskEntityEnums.Kind Kind { get => field; set => SetColumn(ref field, value, 1); }", files.Single(file => file.RelativePath == "Entities/Generated/TaskEntity.g.cs").Content);
         Assert.DoesNotContain("<template>", string.Concat(files.Select(file => file.Content)));
         Assert.DoesNotContain("#region SchemaMembers", string.Concat(files.Select(file => file.Content)));
@@ -181,7 +184,7 @@ public sealed class CodeGeneratorTests
     }
 
     /// <summary>
-    /// The writer creates the parts written by hand only when missing, overwrites the generated parts and deletes the generated files no longer produced.
+    /// Checks that the writer creates the parts written by hand only when missing, overwrites the generated parts and deletes the generated files no longer produced.
     /// </summary>
     [Fact]
     public async Task WriterKeepsHandWrittenPartsAndDeletesStaleFiles()

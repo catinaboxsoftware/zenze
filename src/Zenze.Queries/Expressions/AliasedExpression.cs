@@ -1,7 +1,7 @@
 namespace Zenze.Queries.Expressions;
 
 /// <summary>
-/// A column or an expression with the alias it takes in a SELECT, created by <c>As</c> (e.g. <c>o.Total.As("amount")</c>): a new object,
+/// Represents a column or an expression with the alias it takes in a SELECT, created by <c>As</c> (e.g. <c>o.Total.As("amount")</c>): a new object,
 /// so the column or expression it wraps stays as it is and can be used elsewhere without alias. Outside the columns of a SELECT it is written without alias.
 /// </summary>
 /// <param name="expression">The column or expression</param>

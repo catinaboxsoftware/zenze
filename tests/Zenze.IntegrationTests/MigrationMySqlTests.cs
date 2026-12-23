@@ -18,7 +18,7 @@ namespace Zenze.IntegrationTests;
 public sealed class MigrationMySqlTests(MySqlFixture db)
 {
     /// <summary>
-    /// The scripts are applied once and in order, in the database of the connection and in another database given as schema; a changed, missing, twin or failing script is refused.
+    /// Checks that the scripts are applied once and in order, in the database of the connection and in another database given as schema; a changed, missing, twin or failing script is refused.
     /// </summary>
     [Fact]
     public async Task MigrationsApplyTheScripts()
@@ -40,7 +40,7 @@ public sealed class MigrationMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// A script that ends with spaces or NUL characters after its last statement is applied, since the database would refuse them as an empty query.
+    /// Checks that a script that ends with spaces or NUL characters after its last statement is applied, since the database would refuse them as an empty query.
     /// </summary>
     [Fact]
     public async Task ScriptsWithTrailingNulCharactersAreApplied()
@@ -63,7 +63,7 @@ public sealed class MigrationMySqlTests(MySqlFixture db)
     }
 
     /// <summary>
-    /// While another instance holds the lock of the migrations, a migration waits for it up to the timeout, then stops without running scripts.
+    /// Checks that while another instance holds the lock of the migrations, a migration waits for it up to the timeout, then stops without running scripts.
     /// </summary>
     [Fact]
     public async Task MigrationsWaitForTheLock()

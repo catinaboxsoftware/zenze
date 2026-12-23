@@ -18,7 +18,7 @@ namespace Zenze.IntegrationTests;
 /// </summary>
 public static class OrmExtensionsScenario
 {
-    private static readonly DateTime CreatedAt = new(2026, 1, 1);
+    private static readonly DateTime _createdAt = new(2026, 1, 1);
 
     /// <summary>
     /// Updates and deletes with the Ignore extensions of MySQL and MariaDB: a duplicate name is skipped, the other rows are written
@@ -28,7 +28,7 @@ public static class OrmExtensionsScenario
     public static async Task RunMySqlAsync(QuerySession session)
     {
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
-        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = CreatedAt }, new() { Name = "b", CreatedAt = CreatedAt }, new() { Name = "c", CreatedAt = CreatedAt }, new() { Name = "d", CreatedAt = CreatedAt }];
+        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = _createdAt }, new() { Name = "b", CreatedAt = _createdAt }, new() { Name = "c", CreatedAt = _createdAt }, new() { Name = "d", CreatedAt = _createdAt }];
         Assert.Equal(4, await crudder.InsertManyAsync(rows));
 
         //MariaDB non conta le righe saltate da UPDATE IGNORE e il crudder le rifiuta, MySQL le salta
@@ -57,7 +57,7 @@ public static class OrmExtensionsScenario
     }
 
     /// <summary>
-    /// Loads rows with the bulk writes of PostgreSQL, BulkCopyAsync and BulkInsertUnnestAsync, which behave in the same way, then more rows than the parameters of a statement allow
+    /// Inserts rows with the bulk writes of PostgreSQL, BulkCopyAsync and BulkInsertUnnestAsync, which behave in the same way, then more rows than the parameters of a statement allow
     /// </summary>
     /// <param name="session">The session, on PostgreSQL</param>
     /// <returns>The task</returns>
@@ -72,13 +72,13 @@ public static class OrmExtensionsScenario
 
         //con due colonne per riga supero i 65.535 parametri di un comando
         const int COUNT = 40000;
-        Assert.Equal(COUNT, await crudder.BulkInsertUnnestAsync(Enumerable.Range(1, COUNT).Select(i => new FixtureEntity { Name = $"n{i}", CreatedAt = CreatedAt.AddSeconds(i) })));
-        Assert.Equal(CreatedAt.AddSeconds(777), (await crudder.SelectWhereAsync(crudder.Table.Name.EqualTo("n777")))[0].CreatedAt);
+        Assert.Equal(COUNT, await crudder.BulkInsertUnnestAsync(Enumerable.Range(1, COUNT).Select(i => new FixtureEntity { Name = $"n{i}", CreatedAt = _createdAt.AddSeconds(i) })));
+        Assert.Equal(_createdAt.AddSeconds(777), (await crudder.SelectWhereAsync(crudder.Table.Name.EqualTo("n777")))[0].CreatedAt);
         Assert.Equal(COUNT, await crudder.DeleteAllAsync());
     }
 
     /// <summary>
-    /// Loads rows with a bulk write: different sets of columns, an auto-increment key at 0, the same transaction as the other writes, a rollback, and the refusals
+    /// Inserts rows with a bulk write: different sets of columns, an auto-increment key at 0, the same transaction as the other writes, a rollback, and the refusals
     /// </summary>
     /// <param name="session">The session, on PostgreSQL</param>
     /// <param name="crudder">The crudder of the template table</param>
@@ -89,7 +89,7 @@ public static class OrmExtensionsScenario
         Assert.Equal(0, await loadAsync([]));
 
         //due insiemi di colonne: con le note e senza, e la chiave a 0 lasciata al database
-        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = CreatedAt }, new() { Name = "b", Notes = "n", CreatedAt = CreatedAt }, new() { Id = 0, Name = "c", CreatedAt = CreatedAt }];
+        List<FixtureEntity> rows = [new() { Name = "a", CreatedAt = _createdAt }, new() { Name = "b", Notes = "n", CreatedAt = _createdAt }, new() { Id = 0, Name = "c", CreatedAt = _createdAt }];
         Assert.Equal(3, await loadAsync(rows));
         Assert.Equal(3L, await crudder.CountAsync());
         Assert.Equal(1L, await crudder.CountWhereAsync(crudder.Table.Notes.EqualTo("n")));
@@ -97,13 +97,13 @@ public static class OrmExtensionsScenario
 
         //con un valore nullo scritto e dentro una transazione annullata
         await session.BeginTransactionAsync();
-        FixtureEntity withNull = new() { Name = "d", Notes = null, CreatedAt = CreatedAt };
+        FixtureEntity withNull = new() { Name = "d", Notes = null, CreatedAt = _createdAt };
         Assert.Equal(1, await loadAsync([withNull]));
         await session.RollbackTransactionAsync();
         Assert.Equal(3L, await crudder.CountAsync());
 
         //un nome duplicato fa fallire il caricamento, che non scrive nulla
-        await Assert.ThrowsAnyAsync<Exception>(() => loadAsync([new FixtureEntity { Name = "e", CreatedAt = CreatedAt }, new FixtureEntity { Name = "a", CreatedAt = CreatedAt }]));
+        await Assert.ThrowsAnyAsync<Exception>(() => loadAsync([new FixtureEntity { Name = "e", CreatedAt = _createdAt }, new FixtureEntity { Name = "a", CreatedAt = _createdAt }]));
         Assert.Equal(3L, await crudder.CountAsync());
 
         //senza colonne impostate il caricamento è rifiutato

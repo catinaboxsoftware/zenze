@@ -5,7 +5,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Queries;
 
 /// <summary>
-/// The parts of an INSERT already checked, given to the dialects that write it in a form of their own (see <c>SqlDialectBase.AppendInsert</c>)
+/// Represents the parts of an INSERT already checked, given to the dialects that write it in a form of their own (see <c>SqlDialectBase.AppendInsert</c>)
 /// </summary>
 /// <param name="TableName">The table the rows are inserted into, optionally qualified with the schema</param>
 /// <param name="Table">The map of the table, or null when it is given by name</param>

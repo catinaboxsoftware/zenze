@@ -23,7 +23,7 @@ public sealed class QueryBuildReuseTests
     }
 
     /// <summary>
-    /// A short query built after a long one, and the long one again, give the same text as when they are built first, and the parameters keep their names past the 32nd.
+    /// Checks that a short query built after a long one, and the long one again, give the same text as when they are built first, and the parameters keep their names past the 32nd.
     /// </summary>
     [Fact]
     public void QueriesBuiltOneAfterAnotherKeepTheirText()
@@ -39,7 +39,7 @@ public sealed class QueryBuildReuseTests
     }
 
     /// <summary>
-    /// Queries built at the same time on many threads each give their own text and parameters.
+    /// Checks that queries built at the same time on many threads each give their own text and parameters.
     /// </summary>
     [Fact]
     public void QueriesBuiltOnManyThreadsDoNotMix()

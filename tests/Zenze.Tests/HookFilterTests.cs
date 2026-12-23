@@ -14,7 +14,7 @@ namespace Zenze.Tests;
 public sealed class HookFilterTests
 {
     /// <summary>
-    /// A crudder given only a hook that is not interested in its entities keeps none and deletes the row without a transaction of its own.
+    /// Checks that a crudder given only a hook that is not interested in its entities keeps none and deletes the row without a transaction of its own.
     /// </summary>
     [Fact]
     public async Task HookNotInterestedLeavesTheCrudderWithoutHooks()
@@ -31,7 +31,7 @@ public sealed class HookFilterTests
     }
 
     /// <summary>
-    /// A hook interested in the entities of the crudder keeps running, in the transaction of the write, and the crudder keeps only the hooks interested, in the order given.
+    /// Checks that a hook interested in the entities of the crudder keeps running, in the transaction of the write, and the crudder keeps only the hooks interested, in the order given.
     /// </summary>
     [Fact]
     public async Task HookInterestedKeepsRunningInTheTransaction()
@@ -50,7 +50,7 @@ public sealed class HookFilterTests
     }
 
     /// <summary>
-    /// A hook that does not say which entities it is interested in runs for all of them, as the hooks written before the choice existed.
+    /// Checks that a hook that does not say which entities it is interested in runs for all of them, as the hooks written before the choice existed.
     /// </summary>
     [Fact]
     public async Task HookWithoutAChoiceRunsForEveryEntity()

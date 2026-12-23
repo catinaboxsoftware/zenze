@@ -9,7 +9,7 @@ namespace Zenze.Queries.Expressions;
 public readonly record struct WindowFrameBound
 {
     /// <summary>
-    /// SQL text of the bound
+    /// Holds the SQL text of the bound
     /// </summary>
     private readonly string _sql;
 
@@ -19,26 +19,29 @@ public readonly record struct WindowFrameBound
     private WindowFrameBound(string sql) => _sql = sql;
 
     /// <summary>
-    /// The first row of the partition: <c>UNBOUNDED PRECEDING</c>
+    /// Gets the first row of the partition: <c>UNBOUNDED PRECEDING</c>
     /// </summary>
     public static WindowFrameBound UnboundedPreceding { get; } = new("UNBOUNDED PRECEDING");
+
     /// <summary>
-    /// The current row: <c>CURRENT ROW</c>
+    /// Gets the current row: <c>CURRENT ROW</c>
     /// </summary>
     public static WindowFrameBound CurrentRow { get; } = new("CURRENT ROW");
+
     /// <summary>
-    /// The last row of the partition: <c>UNBOUNDED FOLLOWING</c>
+    /// Gets the last row of the partition: <c>UNBOUNDED FOLLOWING</c>
     /// </summary>
     public static WindowFrameBound UnboundedFollowing { get; } = new("UNBOUNDED FOLLOWING");
 
     /// <summary>
-    /// A number of rows (ROWS) or a value distance (RANGE) before the current row: <c>n PRECEDING</c>
+    /// Creates the bound at a number of rows (ROWS) or a value distance (RANGE) before the current row: <c>n PRECEDING</c>
     /// </summary>
     /// <param name="offset">The offset, zero or positive</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the offset is negative</exception>
     public static WindowFrameBound Preceding(long offset) => new($"{CheckOffset(offset)} PRECEDING");
+
     /// <summary>
-    /// A number of rows (ROWS) or a value distance (RANGE) after the current row: <c>n FOLLOWING</c>
+    /// Creates the bound at a number of rows (ROWS) or a value distance (RANGE) after the current row: <c>n FOLLOWING</c>
     /// </summary>
     /// <param name="offset">The offset, zero or positive</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the offset is negative</exception>

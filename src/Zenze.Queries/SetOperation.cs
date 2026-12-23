@@ -6,15 +6,17 @@ namespace Zenze.Queries;
 public enum SetOperation
 {
     /// <summary>
-    /// UNION: the rows of either query
+    /// Represents UNION: the rows of either query
     /// </summary>
     Union,
+
     /// <summary>
-    /// INTERSECT: the rows of both queries (MySQL 8.0.31)
+    /// Represents INTERSECT: the rows of both queries (MySQL 8.0.31)
     /// </summary>
     Intersect,
+
     /// <summary>
-    /// EXCEPT: the rows of the first query that are not in the second (MySQL 8.0.31; Oracle: MINUS)
+    /// Represents EXCEPT: the rows of the first query that are not in the second (MySQL 8.0.31; Oracle: MINUS)
     /// </summary>
     Except
 }

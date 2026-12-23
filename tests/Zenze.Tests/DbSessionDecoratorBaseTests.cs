@@ -14,7 +14,7 @@ namespace Zenze.Tests;
 public sealed class DbSessionDecoratorBaseTests
 {
     /// <summary>
-    /// The overridden member runs the decorator, the others go to the wrapped session, also under a query session, and a transaction without options reaches the overload with options.
+    /// Checks that the overridden member runs the decorator, the others go to the wrapped session, also under a query session, and a transaction without options reaches the overload with options.
     /// </summary>
     [Fact]
     public async Task OnlyTheOverriddenMembersChange()

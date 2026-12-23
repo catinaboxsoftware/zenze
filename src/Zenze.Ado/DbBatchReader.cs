@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace Zenze.Ado;
 
 /// <summary>
-/// A data reader together with the batch that produced it: the results of the commands of the batch follow one another (see <see cref="DbDataReader.NextResultAsync()"/>),
+/// Represents a data reader together with the batch that produced it: the results of the commands of the batch follow one another (see <see cref="DbDataReader.NextResultAsync()"/>),
 /// skipping the commands without a result set (e.g. an INSERT), but not the results without rows; disposing it closes the reader and then the batch
 /// </summary>
 /// <param name="batch">The batch</param>

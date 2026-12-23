@@ -29,7 +29,7 @@ public sealed class RelatedSchemaContextTests
         TableSchema profile = new("profile", null, [new ColumnSchema("profileId", "int", typeof(int), false, false, false, null, [])], ["profileId"], [], Schema: "shared");
         IReadOnlyList<IReadOnlyList<TableRelation>> paths = [[new("user", "membership", RelationCardinality.OneToMany, [["userId", "userId"]]), new("membership", "profile", RelationCardinality.ManyToOne, [["profileId", "profileId"]], TargetSchema: "shared")]];
         var files = new CodeGenerator(new ScaffoldingOptions("RelatedContext.Data", CustomRelations: paths)).CreateFiles(new DatabaseSchema("tenant_seed", [user, membership, profile]));
-        const string probe = """
+        const string PROBE = """
             using System;
             using System.Collections.Generic;
             using System.Data;
@@ -94,7 +94,7 @@ public sealed class RelatedSchemaContextTests
             }
             """;
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("RelatedContextModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(probe)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedSchemaContextTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("RelatedContextModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(PROBE)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(RelatedSchemaContextTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var result = compilation.Emit(stream);
         Assert.True(result.Success, string.Join("\n", result.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

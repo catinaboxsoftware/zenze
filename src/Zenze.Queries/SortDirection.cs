@@ -6,11 +6,12 @@ namespace Zenze.Queries;
 public enum SortDirection
 {
     /// <summary>
-    /// Ascending order (ASC)
+    /// Represents ascending order (ASC)
     /// </summary>
     Ascending,
+
     /// <summary>
-    /// Descending order (DESC)
+    /// Represents descending order (DESC)
     /// </summary>
     Descending
 }

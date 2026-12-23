@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// Map of a test table with a composite primary key, shaped like a generated map
+/// Represents the map of a test table with a composite primary key, shaped like a generated map
 /// </summary>
 public sealed class PairTableMap : TableMapBase, ITableMap<PairTableMap>
 {
@@ -20,12 +20,12 @@ public sealed class PairTableMap : TableMapBase, ITableMap<PairTableMap>
     }
 
     /// <summary>
-    /// The first key column
+    /// Gets the first key column
     /// </summary>
     public ColumnMap<int> First { get; }
 
     /// <summary>
-    /// The second key column
+    /// Gets the second key column
     /// </summary>
     public ColumnMap<int> Second { get; }
 

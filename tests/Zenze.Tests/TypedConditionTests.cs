@@ -25,7 +25,7 @@ namespace Zenze.Tests;
 public sealed class TypedConditionTests
 {
     /// <summary>
-    /// Values of the type of the column are converted by the column: an enumeration becomes its text, also in IN, BETWEEN and the collection methods.
+    /// Checks that values of the type of the column are converted by the column: an enumeration becomes its text, also in IN, BETWEEN and the collection methods.
     /// </summary>
     [Fact]
     public void ConvertsTheValuesOfTheColumn()
@@ -42,7 +42,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// A typed column is compared with another column of the same type, with an expression without a type and with a query, written as they are.
+    /// Checks that a typed column is compared with another column of the same type, with an expression without a type and with a query, written as they are.
     /// </summary>
     [Fact]
     public void ComparesWithColumnsExpressionsAndQueries()
@@ -54,7 +54,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// A column with a cast writes its values cast to its type, with the schema of the map when the type belongs to the schema of the table, also in an IN list.
+    /// Checks that a column with a cast writes its values cast to its type, with the schema of the map when the type belongs to the schema of the table, also in an IN list.
     /// </summary>
     [Fact]
     public void CastsTheValuesOfAColumnWithACast()
@@ -89,7 +89,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// A simple CASE on a typed column converts the values of its branches, and As&lt;T&gt;() of the same type keeps the conversion of the column.
+    /// Checks that a simple CASE on a typed column converts the values of its branches, and As&lt;T&gt;() of the same type keeps the conversion of the column.
     /// </summary>
     [Fact]
     public void ConvertsTheValuesOfCaseAndAs()
@@ -101,7 +101,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// A nullable column is compared with values and columns of its type without nullability, and set to them; NULL values get a parameter each;
+    /// Checks that a nullable column is compared with values and columns of its type without nullability, and set to them; NULL values get a parameter each;
     /// a column typed as object takes values of any type.
     /// </summary>
     [Fact]
@@ -119,7 +119,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// A value of another type on a typed column is a compile error, in the column methods and in the collection methods; an untyped column accepts it.
+    /// Checks that a value of another type on a typed column is a compile error, in the column methods and in the collection methods; an untyped column accepts it.
     /// </summary>
     [Fact]
     public void RefusesValuesOfAnotherTypeAtCompileTime()
@@ -135,7 +135,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// Only conditions can be added to a collection of predicates: a nested collection is accepted,
+    /// Checks that only conditions can be added to a collection of predicates: a nested collection is accepted,
     /// while an expression, a column or a query that is not a condition is a compile error.
     /// </summary>
     [Fact]
@@ -149,7 +149,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// The arguments of functions, aggregates, operations, CASE and windows are expressions: a collection, a table or a query is a compile error,
+    /// Checks that the arguments of functions, aggregates, operations, CASE and windows are expressions: a collection, a table or a query is a compile error,
     /// and a query is accepted wrapped by Subquery.
     /// </summary>
     [Fact]
@@ -179,7 +179,7 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
-    /// In the arithmetic of untyped operands a string is a column, a number is a parameter and an expression is written as it is: a value of another type,
+    /// Checks that in the arithmetic of untyped operands a string is a column, a number is a parameter and an expression is written as it is: a value of another type,
     /// or an object that could be either, is a compile error, so that the same text never changes meaning with its static type.
     /// </summary>
     [Fact]

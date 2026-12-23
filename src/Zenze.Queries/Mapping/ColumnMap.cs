@@ -71,7 +71,7 @@ public abstract class ColumnMap(TableMapBase owningTable, string name, bool isPr
 }
 
 /// <summary>
-/// A typed column of a table map, as the scaffold generates it: the conditions, the SET of an UPDATE and the values of an INSERT on it accept only values of
+/// Represents a typed column of a table map, as the scaffold generates it: the conditions, the SET of an UPDATE and the values of an INSERT on it accept only values of
 /// its .NET type, so a value of another type is a compile error, and write them as the database stores them, with the conversion of the column
 /// (e.g. an enumeration as its text, a GUID as text, a cast to a PostgreSQL enumeration)
 /// </summary>
@@ -95,6 +95,6 @@ public sealed class ColumnMap<T>(TableMapBase owningTable, string name, Func<T, 
     {
         if (value is null) return null;
         object? dbValue = toDbValue != null ? toDbValue(value) : value;
-        return dbTypeName == null ? dbValue : new DbValueExpression(SqlExpression.Arg(dbValue), dbTypeName, dbTypeOwnerSchema ?? OwningTable.GetSchema());
+        return dbTypeName == null ? dbValue : new DbValueExpression(SqlExpression.ConvertToArgument(dbValue), dbTypeName, dbTypeOwnerSchema ?? OwningTable.GetSchema());
     }
 }

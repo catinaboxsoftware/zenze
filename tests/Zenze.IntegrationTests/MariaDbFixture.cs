@@ -11,7 +11,7 @@ namespace Zenze.IntegrationTests;
 public sealed class MariaDbFixture : IAsyncLifetime
 {
     /// <summary>
-    /// The MariaDB server container
+    /// Holds the MariaDB server container
     /// </summary>
     private readonly MariaDbContainer _container = new MariaDbBuilder("mariadb:12.3").Build();
 

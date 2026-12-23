@@ -23,12 +23,12 @@ namespace Zenze.Scaffolding.Sqlite;
 public sealed class SqliteSchemaReader(IEnumerable<string>? guidColumns = null, GuidPolicy guidPolicy = GuidPolicy.Manual, SchemaExclusions? exclusions = null, IReadOnlyList<string>? viewNames = null) : ISchemaReader
 {
     /// <summary>
-    /// The name SQLite gives to the database of the connection
+    /// Holds the name SQLite gives to the database of the connection
     /// </summary>
     private const string MAIN = "main";
 
     /// <summary>
-    /// The columns holding GUIDs, as <c>[schema.]table.column</c>
+    /// Holds the columns holding GUIDs, as <c>[schema.]table.column</c>
     /// </summary>
     private readonly HashSet<string> _guidColumns = new(guidColumns ?? [], StringComparer.Ordinal);
 

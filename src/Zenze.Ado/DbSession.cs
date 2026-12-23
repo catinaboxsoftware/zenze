@@ -10,63 +10,63 @@ using System.Threading.Tasks;
 namespace Zenze.Ado;
 
 /// <summary>
-/// Session on any ADO.NET provider: the driver is chosen by the application, which passes its <see cref="DbDataSource"/>
+/// Represents a session on any ADO.NET provider: the driver is chosen by the application, which passes its <see cref="DbDataSource"/>
 /// (e.g. MySqlConnector's MySqlDataSource) or an existing connection
 /// </summary>
 public sealed class DbSession : IDbSession
 {
     /// <summary>
-    /// Source of the connection, or null when the session works on an external connection
+    /// Holds the source of the connection, or null when the session works on an external connection
     /// </summary>
     private readonly DbDataSource? _dataSource;
 
     /// <summary>
-    /// Connection of the session, created at the first command when it comes from the data source
+    /// Holds the connection of the session, created at the first command when it comes from the data source
     /// </summary>
     private DbConnection? _connection;
 
     /// <summary>
-    /// Current transaction, or null
+    /// Holds the current transaction, or null
     /// </summary>
     private DbTransaction? _transaction;
 
     /// <summary>
-    /// Manager of the transactions of the library that shares the connection, or null when the session owns its transactions or works in a fixed transaction of the caller
+    /// Holds the manager of the transactions of the library that shares the connection, or null when the session owns its transactions or works in a fixed transaction of the caller
     /// </summary>
     private readonly IExternalTransactionManager? _transactionManager;
 
     /// <summary>
-    /// Whether the transaction in progress was begun by this session through the manager, so that the session commits or rolls it back
+    /// Holds whether the transaction in progress was begun by this session through the manager, so that the session commits or rolls it back
     /// </summary>
     private bool _ownsManagedTransaction;
 
     /// <summary>
-    /// Isolation level asked for the transaction that the session opened last: the one the driver tells can differ (e.g. SQLite turns read committed into serializable)
+    /// Holds the isolation level asked for the transaction that the session opened last: the one the driver tells can differ (e.g. SQLite turns read committed into serializable)
     /// </summary>
     private IsolationLevel _isolationLevel;
 
     /// <summary>
-    /// The options of a transaction begun without options
+    /// Holds the options of a transaction begun without options
     /// </summary>
     private static readonly TransactionOptions _defaultOptions = new();
 
     /// <summary>
-    /// Whether the session owns the connection and its transactions: false when they belong to the caller (e.g. another data access library)
+    /// Holds whether the session owns the connection and its transactions: false when they belong to the caller (e.g. another data access library)
     /// </summary>
     private readonly bool _ownsConnection;
 
     /// <summary>
-    /// Whether the session begins, commits and rolls back its own transactions: on its own connection, and on one of the caller without a transaction
+    /// Holds whether the session begins, commits and rolls back its own transactions: on its own connection, and on one of the caller without a transaction
     /// </summary>
     private readonly bool _ownsTransactions;
 
     /// <summary>
-    /// Whether the session opened an external connection that was closed, so it closes it again when disposed
+    /// Holds whether the session opened an external connection that was closed, so it closes it again when disposed
     /// </summary>
     private bool _openedExternalConnection;
 
     /// <summary>
-    /// Whether the session has been disposed
+    /// Holds whether the session has been disposed
     /// </summary>
     private bool _disposed;
 
@@ -76,32 +76,32 @@ public sealed class DbSession : IDbSession
     internal bool IsStreaming { get; set; }
 
     /// <summary>
-    /// The actions to run inside the current transaction before its commit, in order
+    /// Holds the actions to run inside the current transaction before its commit, in order
     /// </summary>
     private readonly List<Func<CancellationToken, Task>> _beforeCommitActions = [];
 
     /// <summary>
-    /// Whether the actions before the commit are running, so that they cannot begin, commit or roll back the transaction they are part of
+    /// Holds whether the actions before the commit are running, so that they cannot begin, commit or roll back the transaction they are part of
     /// </summary>
     private bool _isRunningBeforeCommit;
 
     /// <summary>
-    /// Whether the actions after the rollback are running, so that they cannot begin a transaction that the caller did not ask for
+    /// Holds whether the actions after the rollback are running, so that they cannot begin a transaction that the caller did not ask for
     /// </summary>
     private bool _isRunningAfterRollback;
 
     /// <summary>
-    /// Whether an action before the commit failed, so that the open transaction can only be rolled back
+    /// Holds whether an action before the commit failed, so that the open transaction can only be rolled back
     /// </summary>
     private bool _isCommitRefused;
 
     /// <summary>
-    /// The actions to run after the commit of the current transaction, in order
+    /// Holds the actions to run after the commit of the current transaction, in order
     /// </summary>
     private readonly List<Func<CancellationToken, Task>> _afterCommitActions = [];
 
     /// <summary>
-    /// The actions to run after the rollback of the current transaction, in order
+    /// Holds the actions to run after the rollback of the current transaction, in order
     /// </summary>
     private readonly List<Func<CancellationToken, Task>> _afterRollbackActions = [];
 
@@ -190,10 +190,7 @@ public sealed class DbSession : IDbSession
             }
 
             //preparo il comando sul server solo se richiesto, perché costa un giro in più e conviene solo se il comando si ripete sulla stessa connessione
-            if (options?.Prepare ?? PrepareCommands)
-            {
-                await command.PrepareAsync(cancellationToken);
-            }
+            if (options?.Prepare ?? PrepareCommands) await command.PrepareAsync(cancellationToken);
             return command;
         }
         catch
@@ -228,10 +225,7 @@ public sealed class DbSession : IDbSession
                 }
                 batch.BatchCommands.Add(command);
             }
-            if (options?.Prepare ?? PrepareCommands)
-            {
-                await batch.PrepareAsync(cancellationToken);
-            }
+            if (options?.Prepare ?? PrepareCommands) await batch.PrepareAsync(cancellationToken);
             return new DbBatchReader(batch, await batch.ExecuteReaderAsync(cancellationToken));
         }
         catch
@@ -617,18 +611,9 @@ public sealed class DbSession : IDbSession
         //imposto il tipo prima del valore, così il driver non lo deduce, e solo le misure indicate
         parameter.DbType = typed.DbType;
         parameter.Value = typed.Value ?? DBNull.Value;
-        if (typed.Size is { } size)
-        {
-            parameter.Size = size;
-        }
-        if (typed.Precision is { } precision)
-        {
-            parameter.Precision = precision;
-        }
-        if (typed.Scale is { } scale)
-        {
-            parameter.Scale = scale;
-        }
+        if (typed.Size is { } size) parameter.Size = size;
+        if (typed.Precision is { } precision) parameter.Precision = precision;
+        if (typed.Scale is { } scale) parameter.Scale = scale;
         return parameter;
     }
 
@@ -749,10 +734,7 @@ public sealed class DbSession : IDbSession
     /// <exception cref="InvalidOperationException">Thrown when a loop is reading rows</exception>
     private void CheckNotStreaming()
     {
-        if (IsStreaming)
-        {
-            throw new InvalidOperationException("The session is reading rows one at a time and its connection is busy until the loop ends: use another session inside the loop, or read the rows in blocks with a limit");
-        }
+        if (IsStreaming) throw new InvalidOperationException("The session is reading rows one at a time and its connection is busy until the loop ends: use another session inside the loop, or read the rows in blocks with a limit");
     }
 
     /// <summary>

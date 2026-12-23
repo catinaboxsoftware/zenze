@@ -9,13 +9,13 @@ using Zenze.Ado;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// Named locks of MySQL (<c>GET_LOCK</c>) on a session: shared by every process and instance that uses the same server,
+/// Provides named locks of MySQL (<c>GET_LOCK</c>) on a session: shared by every process and instance that uses the same server,
 /// to make them exclude each other around a piece of work (e.g. a scheduled job that must not run twice at the same time)
 /// </summary>
 public static class MySqlNamedLocks
 {
     /// <summary>
-    /// Maximum length of a lock name in MySQL
+    /// Holds the maximum length of a lock name in MySQL
     /// </summary>
     private const int MAX_LOCK_NAME_LENGTH = 64;
 

@@ -27,7 +27,7 @@ public sealed class PredicateOverloadTests
     }
 
     /// <summary>
-    /// A comparison on a column name, on an untyped expression and on a typed column is linked with AND or with OR, also against lists, queries, columns and expressions.
+    /// Checks that a comparison on a column name, on an untyped expression and on a typed column is linked with AND or with OR, also against lists, queries, columns and expressions.
     /// </summary>
     [Fact]
     public void ComparisonsAreLinkedWithAndOrOr()
@@ -45,7 +45,7 @@ public sealed class PredicateOverloadTests
     }
 
     /// <summary>
-    /// LIKE and NOT LIKE on a column name, on an untyped expression and on a typed column, with or without escape, are linked with AND or with OR.
+    /// Checks that LIKE and NOT LIKE on a column name, on an untyped expression and on a typed column, with or without escape, are linked with AND or with OR.
     /// </summary>
     [Fact]
     public void LikesAreLinkedWithAndOrOr()
@@ -58,7 +58,7 @@ public sealed class PredicateOverloadTests
     }
 
     /// <summary>
-    /// BETWEEN and NOT BETWEEN on a column name, on an untyped expression and on a typed column are linked with AND or with OR.
+    /// Checks that BETWEEN and NOT BETWEEN on a column name, on an untyped expression and on a typed column are linked with AND or with OR.
     /// </summary>
     [Fact]
     public void BetweensAreLinkedWithAndOrOr()
@@ -73,7 +73,7 @@ public sealed class PredicateOverloadTests
     }
 
     /// <summary>
-    /// A nested collection, a raw condition and a relation between columns are linked with AND or with OR, with the four forms of columns and expressions.
+    /// Checks that a nested collection, a raw condition and a relation between columns are linked with AND or with OR, with the four forms of columns and expressions.
     /// </summary>
     [Fact]
     public void NestedRawAndRelationConditionsAreLinkedWithAndOrOr()
@@ -85,7 +85,7 @@ public sealed class PredicateOverloadTests
     }
 
     /// <summary>
-    /// IS NULL, IS NOT NULL and the existence of a subquery are linked with AND or with OR, on a column name and on an expression.
+    /// Checks that IS NULL, IS NOT NULL and the existence of a subquery are linked with AND or with OR, on a column name and on an expression.
     /// </summary>
     [Fact]
     public void NullAndExistsConditionsAreLinkedWithAndOrOr()

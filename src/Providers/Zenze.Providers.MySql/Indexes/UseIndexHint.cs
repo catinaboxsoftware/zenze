@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Zenze.Providers.MySql;
 
 /// <summary>
-/// Index hints starting with USE INDEX: more USE clauses (e.g. with different scopes) and IGNORE clauses can be added
+/// Represents index hints starting with USE INDEX: more USE clauses (e.g. with different scopes) and IGNORE clauses can be added
 /// </summary>
 public sealed class UseIndexHint : IndexHintBase<UseIndexHint>
 {
@@ -14,7 +14,7 @@ public sealed class UseIndexHint : IndexHintBase<UseIndexHint>
     internal UseIndexHint(IReadOnlyList<IndexHintClause> clauses) : base(clauses) { }
 
     /// <inheritdoc />
-    private protected override UseIndexHint With(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
+    private protected override UseIndexHint CreateWithClauses(IReadOnlyList<IndexHintClause> clauses) => new(clauses);
 
     /// <summary>
     /// Adds a USE INDEX clause (e.g. with a different scope: <c>IndexHint.Use("a").ForJoin().Use("b").ForOrderBy()</c>)

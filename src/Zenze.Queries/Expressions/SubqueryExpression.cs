@@ -3,7 +3,7 @@ using System;
 namespace Zenze.Queries.Expressions;
 
 /// <summary>
-/// A select query used as a value, in parentheses: <c>(SELECT ...)</c>, to give where an expression is expected (an argument of a function, an operand of an operation, the result of a CASE, a selected column)
+/// Represents a select query used as a value, in parentheses: <c>(SELECT ...)</c>, to give where an expression is expected (an argument of a function, an operand of an operation, the result of a CASE, a selected column)
 /// </summary>
 public sealed class SubqueryExpression : IUntypedExpression
 {

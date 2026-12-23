@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Zenze.Cli;
 
 /// <summary>
-/// The arguments of the <c>zenze migrate</c> command
+/// Represents the arguments of the <c>zenze migrate</c> command
 /// </summary>
 /// <param name="ConnectionString">The connection string of the database to migrate</param>
 /// <param name="Provider">The database: <c>mysql</c>, <c>mariadb</c>, <c>postgresql</c>, <c>sqlite</c> or <c>sqlserver</c></param>
@@ -17,7 +17,7 @@ namespace Zenze.Cli;
 public sealed record MigrateArguments(string ConnectionString, string Provider, string Directory, string? Schema, string TableName, string LockName, TimeSpan LockTimeout)
 {
     /// <summary>
-    /// The usage of the command, shown when the arguments are wrong
+    /// Holds the usage of the command, shown when the arguments are wrong
     /// </summary>
     public const string USAGE = """
         Usage: zenze migrate --provider <name> --directory <directory> [options]

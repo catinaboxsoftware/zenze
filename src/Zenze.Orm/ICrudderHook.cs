@@ -6,7 +6,7 @@ using Zenze.Queries;
 namespace Zenze.Orm;
 
 /// <summary>
-/// Code run after every write a crudder makes on the row of an entity (insert, update, delete, also of the Many methods), in the same transaction:
+/// Runs code after every write a crudder makes on the row of an entity (insert, update, delete, also of the Many methods), in the same transaction:
 /// if the hook throws, the write is rolled back (inside a transaction of the caller, when the error reaches whoever opened it). Writes without entities (BulkInsertAsync, DeleteWhereAsync, queries written by hand) do not run it.
 /// It is an interface because the application provides the hooks (e.g. the activity log of the changes), more of them, registered on the <see cref="CrudderFactory"/>.
 /// </summary>

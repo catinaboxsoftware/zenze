@@ -17,7 +17,7 @@ namespace Zenze.Orm.PostgreSql;
 public static class NpgsqlCrudderExtensions
 {
     /// <summary>
-    /// Loads entities with the binary <c>COPY</c> of PostgreSQL, much faster than the multi-row INSERT of <c>BulkInsertAsync</c> for thousands of rows.
+    /// Inserts entities with the binary <c>COPY</c> of PostgreSQL, much faster than the multi-row INSERT of <c>BulkInsertAsync</c> for thousands of rows.
     /// The columns written are the ones set on the entities, as <c>BulkInsertAsync</c> takes them, and the rows of the same columns go in one COPY; all the COPYs run in one transaction (the one in progress, or a new one).
     /// COPY cannot skip the rows the database refuses (a conflict on a unique key fails the whole load), no hook runs and the rows are not read back; when it ends the changes of every entity are cleared.
     /// The session must be on Npgsql
@@ -30,10 +30,7 @@ public static class NpgsqlCrudderExtensions
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The number of rows copied</returns>
     /// <exception cref="InvalidOperationException">Thrown when no column is set on an entity, or the session is not on Npgsql</exception>
-    public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
-        where TSelf : CrudderBase<TSelf, TTableMap, TEntity>
-        where TTableMap : TableMapBase, ITableMap<TTableMap>
-        where TEntity : EntityBase<TEntity>, new()
+    public static Task<int> BulkCopyAsync<TSelf, TTableMap, TEntity>(this CrudderBase<TSelf, TTableMap, TEntity> crudder, IEnumerable<TEntity> entities, CancellationToken cancellationToken = default) where TSelf : CrudderBase<TSelf, TTableMap, TEntity> where TTableMap : TableMapBase, ITableMap<TTableMap> where TEntity : EntityBase<TEntity>, new()
     {
         ArgumentNullException.ThrowIfNull(crudder);
         return crudder.BulkWriteAsync(entities, async (session, columns, rows, ct) =>

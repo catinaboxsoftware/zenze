@@ -40,7 +40,7 @@ public static partial class SqlServerScript
                 char next = i + 1 < line.Length ? line[i + 1] : '\0';
                 if (closing != null)
                 {
-                    //una chiusura raddoppiata richiude e riapre subito, quindi non serve distinguerla
+                    //non distinguo una chiusura raddoppiata, perché richiude e riapre subito
                     if (line[i] == closing)
                     {
                         closing = null;

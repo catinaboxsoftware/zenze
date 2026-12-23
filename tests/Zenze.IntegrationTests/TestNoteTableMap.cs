@@ -4,7 +4,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.IntegrationTests;
 
 /// <summary>
-/// Map of the test table of notes, children of the template table, shaped like a generated map
+/// Represents the map of the test table of notes, children of the template table, shaped like a generated map
 /// </summary>
 public sealed class TestNoteTableMap : TableMapBase, ITableMap<TestNoteTableMap>
 {
@@ -21,17 +21,17 @@ public sealed class TestNoteTableMap : TableMapBase, ITableMap<TestNoteTableMap>
     }
 
     /// <summary>
-    /// The id column
+    /// Gets the id column
     /// </summary>
     public ColumnMap<int> Id { get; }
 
     /// <summary>
-    /// The template_id column
+    /// Gets the template_id column
     /// </summary>
     public ColumnMap<int> TemplateId { get; }
 
     /// <summary>
-    /// The active column
+    /// Gets the active column
     /// </summary>
     public ColumnMap<bool> Active { get; }
 

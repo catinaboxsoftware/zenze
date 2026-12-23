@@ -9,7 +9,7 @@ using Zenze.Queries;
 namespace Zenze.Tests.Support;
 
 /// <summary>
-/// A crudder hook interested only in the entities of some types, which counts the writes it sees and the times it is asked
+/// Represents a crudder hook interested only in the entities of some types, which counts the writes it sees and the times it is asked
 /// </summary>
 /// <param name="types">The types of the entities it is interested in</param>
 public sealed class EntityTypeHook(params Type[] types) : ICrudderHook

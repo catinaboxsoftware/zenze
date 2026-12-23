@@ -23,7 +23,7 @@ public class CaseExpression : IUntypedExpression
     }
 
     /// <summary>
-    /// An empty CASE: add at least one WHEN
+    /// Gets an empty CASE: add at least one WHEN
     /// </summary>
     internal static CaseExpression Empty { get; } = new([], null);
 
@@ -31,6 +31,7 @@ public class CaseExpression : IUntypedExpression
     /// Gets the WHEN branches, in order
     /// </summary>
     public IReadOnlyList<(PredicateCollection Condition, ISqlExpression Result)> Whens { get; }
+
     /// <summary>
     /// Gets the ELSE result, or null for none (the CASE is NULL when no branch matches)
     /// </summary>
@@ -46,7 +47,7 @@ public class CaseExpression : IUntypedExpression
     {
         ArgumentNullException.ThrowIfNull(condition);
         if (condition.LinkedPredicates.Count == 0) throw new ArgumentException("A WHEN condition cannot be empty", nameof(condition));
-        return new([.. Whens, (condition, SqlExpression.Arg(result))], ElseResult);
+        return new([.. Whens, (condition, SqlExpression.ConvertToArgument(result))], ElseResult);
     }
 
     /// <summary>
@@ -72,7 +73,7 @@ public class CaseExpression : IUntypedExpression
     /// </summary>
     /// <param name="result">The result: an expression or mapped column is written as-is, anything else as a parameter</param>
     /// <returns>A new expression</returns>
-    public CaseExpression Else(object? result) => new(Whens, SqlExpression.Arg(result));
+    public CaseExpression Else(object? result) => new(Whens, SqlExpression.ConvertToArgument(result));
 
     /// <inheritdoc />
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)

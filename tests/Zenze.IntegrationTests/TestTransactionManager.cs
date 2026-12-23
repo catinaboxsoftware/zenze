@@ -13,7 +13,7 @@ namespace Zenze.IntegrationTests;
 public sealed class TestTransactionManager(DbConnection connection) : IExternalTransactionManager
 {
     /// <summary>
-    /// The transaction in progress, or null
+    /// Holds the transaction in progress, or null
     /// </summary>
     private DbTransaction? _current;
 

@@ -18,7 +18,7 @@ namespace Zenze.Tests;
 public sealed class BulkInsertUnnestTests
 {
     /// <summary>
-    /// The rows with the same columns go in one statement with one array for each column, NULL for a column without values, on the schema of the map
+    /// Checks that the rows with the same columns go in one statement with one array for each column, NULL for a column without values, on the schema of the map
     /// </summary>
     [Fact]
     public async Task WritesOneArrayForEachColumn()
@@ -32,7 +32,7 @@ public sealed class BulkInsertUnnestTests
     }
 
     /// <summary>
-    /// When every value is null the rows are counted with a series, since there is no array to expand
+    /// Checks that when every value is null the rows are counted with a series, since there is no array to expand
     /// </summary>
     [Fact]
     public async Task CountsTheRowsWithoutValues()
@@ -45,7 +45,7 @@ public sealed class BulkInsertUnnestTests
     }
 
     /// <summary>
-    /// A session on another database is refused before running a statement
+    /// Checks that a session on another database is refused before running a statement
     /// </summary>
     [Fact]
     public async Task RefusesAnotherDatabase()

@@ -3,7 +3,7 @@ using Zenze.Queries.Mapping;
 namespace Zenze.Orm;
 
 /// <summary>
-/// A column written by a crudder, with its value before and after the write
+/// Represents a column written by a crudder, with its value before and after the write
 /// </summary>
 /// <param name="Column">The column</param>
 /// <param name="OldValue">The value before the write: null for an insert, the value read from the database (or set before the first change) for an update</param>

@@ -17,10 +17,12 @@ public class ArithmeticExpression(ISqlExpression left, ArithmeticOperator op, IS
     /// Gets the left operand
     /// </summary>
     public ISqlExpression Left { get; } = left;
+
     /// <summary>
     /// Gets the operator
     /// </summary>
     public ArithmeticOperator Operator { get; } = op;
+
     /// <summary>
     /// Gets the right operand
     /// </summary>

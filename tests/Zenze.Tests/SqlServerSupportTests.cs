@@ -12,7 +12,7 @@ namespace Zenze.Tests;
 public sealed class SqlServerSupportTests
 {
     /// <summary>
-    /// A script is divided on the lines with only GO, in any case, with a count and a comment, and not on a GO inside a text, a name or a comment, also nested
+    /// Checks that a script is divided on the lines with only GO, in any case, with a count and a comment, and not on a GO inside a text, a name or a comment, also nested
     /// </summary>
     [Fact]
     public void DividesTheScriptsOnGo()
@@ -27,7 +27,7 @@ public sealed class SqlServerSupportTests
     }
 
     /// <summary>
-    /// The columns map to their .NET types, the ones without a .NET type are refused, and only the older texts and dates need a type for their parameters
+    /// Checks that the columns map to their .NET types, the ones without a .NET type are refused, and only the older texts and dates need a type for their parameters
     /// </summary>
     [Fact]
     public void MapsTypes()
@@ -41,7 +41,7 @@ public sealed class SqlServerSupportTests
     }
 
     /// <summary>
-    /// Both commands accept SQL Server by its two names, and the scaffold refuses to read its GUIDs as text
+    /// Checks that both commands accept SQL Server by its two names, and the scaffold refuses to read its GUIDs as text
     /// </summary>
     [Fact]
     public void CommandsAcceptSqlServer()

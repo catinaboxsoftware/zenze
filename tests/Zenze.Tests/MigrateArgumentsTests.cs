@@ -18,7 +18,7 @@ namespace Zenze.Tests;
 public sealed class MigrateArgumentsTests
 {
     /// <summary>
-    /// The options are read, with the defaults of the history table and of the lock; wrong or missing options are refused.
+    /// Checks that the options are read, with the defaults of the history table and of the lock; wrong or missing options are refused.
     /// </summary>
     [Fact]
     public void ReadsTheOptions()
@@ -36,7 +36,7 @@ public sealed class MigrateArgumentsTests
     }
 
     /// <summary>
-    /// MySQL and MariaDB are two providers of the command line: each one opens its connection with its own dialect, which differ in how they write and count the rows they skip.
+    /// Checks that MySQL and MariaDB are two providers of the command line: each one opens its connection with its own dialect, which differ in how they write and count the rows they skip.
     /// </summary>
     [Fact]
     public async Task MySqlAndMariaDbHaveTheirOwnDialect()
@@ -54,7 +54,7 @@ public sealed class MigrateArgumentsTests
     }
 
     /// <summary>
-    /// The scripts are read in the order of their number, as numbers and not as text; files with another name are left out, two equal numbers are refused.
+    /// Checks that the scripts are read in the order of their number, as numbers and not as text; files with another name are left out, two equal numbers are refused.
     /// </summary>
     [Fact]
     public async Task ReadsTheScriptsInOrder()

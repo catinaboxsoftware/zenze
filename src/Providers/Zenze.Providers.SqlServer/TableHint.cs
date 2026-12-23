@@ -6,7 +6,7 @@ using Zenze.Queries;
 namespace Zenze.Providers.SqlServer;
 
 /// <summary>
-/// The hints of a table in SQL Server, written as <c>WITH (hint, ...)</c> after the table and added to a query with <c>AddTableHint</c>
+/// Represents the hints of a table in SQL Server, written as <c>WITH (hint, ...)</c> after the table and added to a query with <c>AddTableHint</c>
 /// (e.g. <c>AddTableHint("o", TableHint.Index("ix_orders_user"))</c>). Instances are immutable; with a row lock (<c>ForUpdate</c>, <c>ForShare</c>) the hints are written in the same list
 /// </summary>
 public sealed class TableHint : ITableHint
@@ -30,10 +30,7 @@ public sealed class TableHint : ITableHint
     /// <exception cref="ArgumentException">Thrown when there are no names or a name is empty</exception>
     public static TableHint Index(params string[] indexNames)
     {
-        if (indexNames.Length == 0 || indexNames.Any(string.IsNullOrWhiteSpace))
-        {
-            throw new ArgumentException("At least one index name is required, and none can be empty", nameof(indexNames));
-        }
+        if (indexNames.Length == 0 || indexNames.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("At least one index name is required, and none can be empty", nameof(indexNames));
         return new([$"INDEX ({string.Join(", ", indexNames.Select(SqlServerDialect.Instance.WrapAlias))})"]);
     }
 

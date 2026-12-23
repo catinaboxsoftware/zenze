@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace Zenze.Migrations;
 
 /// <summary>
-/// A migration script read from the directory of the migrations
+/// Represents a migration script read from the directory of the migrations
 /// </summary>
 /// <param name="Version">The number of the script, from the start of its file name</param>
 /// <param name="FileName">The file name</param>

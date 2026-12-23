@@ -54,7 +54,7 @@ public sealed class ColumnMetadataTests
         var files = new CodeGenerator(new ScaffoldingOptions("Metadata.Data")).CreateFiles(schema);
         Assert.DoesNotContain("GetInsertValues", string.Concat(files.Select(file => file.Content)));
         Assert.DoesNotContain("IsReadAfterUpdate", string.Concat(files.Select(file => file.Content)));
-        const string probe = """
+        const string PROBE = """
             using System;
             using System.Data;
             using System.Threading.Tasks;
@@ -128,7 +128,7 @@ public sealed class ColumnMetadataTests
             }
             """;
         string[] assemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
-        CSharpCompilation compilation = CSharpCompilation.Create("ColumnMetadataModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(probe)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(ColumnMetadataTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpCompilation compilation = CSharpCompilation.Create("ColumnMetadataModels", files.Select(file => CSharpSyntaxTree.ParseText(file.Content)).Append(CSharpSyntaxTree.ParseText(PROBE)), assemblies.Append(typeof(ICrudder<>).Assembly.Location).Append(typeof(ColumnMetadataTests).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using MemoryStream stream = new();
         var emitted = compilation.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)));

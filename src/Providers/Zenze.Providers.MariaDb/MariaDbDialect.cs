@@ -10,7 +10,7 @@ using Zenze.Queries.Expressions;
 namespace Zenze.Providers.MariaDb;
 
 /// <summary>
-/// MariaDB dialect: the MySQL dialect with the differences of MariaDB, the upsert with <c>VALUES(c)</c> instead of the row alias,
+/// Implements the MariaDB dialect: the MySQL dialect with the differences of MariaDB, the upsert with <c>VALUES(c)</c> instead of the row alias,
 /// and RETURNING on INSERT (MariaDB 10.5), so the crudders read the inserted row in the same statement.
 /// MySQL optimizer hints are written as in MySQL: MariaDB before 12 reads them as comments and ignores them.
 /// MariaDB has no GROUPING() function, CUBE or GROUPING SETS: the dialect refuses them, as the MySQL dialect refuses CUBE and GROUPING SETS.
