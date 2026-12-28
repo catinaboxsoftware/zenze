@@ -5,8 +5,10 @@ using Xunit;
 using Zenze.Orm;
 using Zenze.Orm.MySql;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
@@ -116,9 +118,9 @@ public sealed class CrudderTests
         RecordingDbSession session = new();
         FixtureCrudder crudder = new CrudderFactory(new QuerySession(session, MySqlDialect.Instance)).Create<FixtureCrudder>();
 
-        await MySqlCrudderExtensions.DeleteWhereIgnoreAsync(crudder, new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
-        await MySqlCrudderExtensions.DeleteAllIgnoreAsync(crudder);
-        await MySqlCrudderExtensions.UpdateIgnoreAsync(crudder, new FixtureEntity { Id = 1, Notes = "n" });
+        await MySqlCrudderBaseExtensions.DeleteWhereIgnoreAsync(crudder, new PredicateCollection().AddComparison(crudder.Table.Name, "a"));
+        await MySqlCrudderBaseExtensions.DeleteAllIgnoreAsync(crudder);
+        await MySqlCrudderBaseExtensions.UpdateIgnoreAsync(crudder, new FixtureEntity { Id = 1, Notes = "n" });
 
         Assert.StartsWith("/* FixtureCrudder.DeleteWhereIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[0]);
         Assert.StartsWith("/* FixtureCrudder.DeleteAllIgnoreAsync */ DELETE IGNORE FROM `template`", session.Sql[1]);

@@ -5,8 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Sessions;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.PostgreSql;
@@ -130,7 +130,7 @@ public static class ScaffoldRunner
         if (arguments.IsCheck)
         {
             //confronto il codice con quello appena generato, senza scrivere nulla
-            (IReadOnlyList<string> outdated, IReadOnlyList<string> obsolete) = await GeneratedFileWriter.CompareAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
+            (IReadOnlyList<string> outdated, IReadOnlyList<string> obsolete) = await GeneratedFileWriter.GetDifferencesAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
             foreach (string change in outdated.Select(path => $"  to write {path}").Concat(obsolete.Select(path => $"  to delete {path}")))
             {
                 await output.WriteLineAsync(change);
@@ -139,7 +139,7 @@ public static class ScaffoldRunner
             await output.WriteLineAsync(isUpToDate ? $"The code in {Path.GetFullPath(arguments.OutputDirectory)} matches the database {schema.Name}" : $"The code in {Path.GetFullPath(arguments.OutputDirectory)} does not match the database {schema.Name}: run the same command without --check");
             return isUpToDate ? 0 : 1;
         }
-        (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.WriteAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
+        (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.SaveAsync(arguments.OutputDirectory, files, arguments.Mode, cancellationToken);
 
         //riporto i nomi scelti per le tabelle, da controllare alla prima generazione, e i file scritti e cancellati
         await output.WriteLineAsync($"Database {schema.Name}: {schema.Tables.Count(table => !table.IsView)} tables" + (schema.Tables.Any(table => table.IsView) ? $" and {schema.Tables.Count(table => table.IsView)} views" : ""));

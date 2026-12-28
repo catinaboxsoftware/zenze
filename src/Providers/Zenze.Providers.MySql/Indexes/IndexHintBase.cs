@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Zenze.Providers.MySql;
+namespace Zenze.Providers.MySql.Indexes;
 
 /// <summary>
 /// Provides the base class of the index hint chains: the methods return the concrete type, so the chain keeps its own methods

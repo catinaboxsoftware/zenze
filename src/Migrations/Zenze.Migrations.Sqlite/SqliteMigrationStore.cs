@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations.Sqlite;
 
@@ -21,7 +21,7 @@ public sealed class SqliteMigrationStore(QuerySession session, MigrationOptions 
 
     /// <inheritdoc />
     /// <exception cref="NotSupportedException">Thrown always: the scripts of SQLite run in the main database of the connection</exception>
-    public override Task UseSchemaAsync(string schema, CancellationToken cancellationToken) => throw new NotSupportedException("The migrations of SQLite run in the main database of the connection: give each database its own file and connection string");
+    public override Task SetSchemaAsync(string schema, CancellationToken cancellationToken) => throw new NotSupportedException("The migrations of SQLite run in the main database of the connection: give each database its own file and connection string");
 
     /// <inheritdoc />
     protected override string GetCreateTableSql() => $"CREATE TABLE IF NOT EXISTS {Session.Dialect.WrapTableName(Options.TableName)} ({Session.Dialect.WrapColumnName("version")} INTEGER NOT NULL PRIMARY KEY, {Session.Dialect.WrapColumnName("hash")} TEXT NOT NULL, {Session.Dialect.WrapColumnName("executionDateTime")} DATETIME NOT NULL)";

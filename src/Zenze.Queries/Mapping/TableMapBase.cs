@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Mapping;
 
@@ -36,12 +37,12 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// <summary>
     /// Holds the mapped columns, read once from <see cref="BuildColumns"/>
     /// </summary>
-    private IReadOnlyList<ColumnMap>? _columns;
+    private IReadOnlyList<ColumnMapBase>? _columns;
 
     /// <summary>
     /// Holds the primary key, read once from <see cref="BuildPrimaryKey"/>
     /// </summary>
-    private IReadOnlyList<ColumnMap>? _primaryKey;
+    private IReadOnlyList<ColumnMapBase>? _primaryKey;
 
     /// <summary>
     /// Gets the name of the table in the database
@@ -58,7 +59,7 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// <summary>
     /// Gets the alias of the table, if any. The alias belongs to the instance and cannot be overridden in a query:
     /// to use the same table with different aliases (e.g. in a self-join), create one instance per alias.
-    /// Mapped columns read it through <see cref="ColumnMap.OwningTable"/>.
+    /// Mapped columns read it through <see cref="ColumnMapBase.OwningTable"/>.
     /// </summary>
     /// <returns>The alias, or null for none</returns>
     public string? GetAlias() => _alias;
@@ -74,12 +75,12 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// </summary>
     /// <returns>The columns</returns>
     /// <remarks>Read once and kept: when two threads ask at the same time the first list kept is the one both get</remarks>
-    public IReadOnlyList<ColumnMap> GetColumns()
+    public IReadOnlyList<ColumnMapBase> GetColumns()
     {
-        IReadOnlyList<ColumnMap>? columns = Volatile.Read(ref _columns);
+        IReadOnlyList<ColumnMapBase>? columns = Volatile.Read(ref _columns);
         if (columns == null)
         {
-            IReadOnlyList<ColumnMap> built = [.. BuildColumns()];
+            IReadOnlyList<ColumnMapBase> built = [.. BuildColumns()];
             columns = Interlocked.CompareExchange(ref _columns, built, null) ?? built;
         }
         return columns;
@@ -90,12 +91,12 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// </summary>
     /// <returns>The key columns</returns>
     /// <remarks>Read once and kept: when two threads ask at the same time the first list kept is the one both get</remarks>
-    public IReadOnlyList<ColumnMap> GetPrimaryKey()
+    public IReadOnlyList<ColumnMapBase> GetPrimaryKey()
     {
-        IReadOnlyList<ColumnMap>? primaryKey = Volatile.Read(ref _primaryKey);
+        IReadOnlyList<ColumnMapBase>? primaryKey = Volatile.Read(ref _primaryKey);
         if (primaryKey == null)
         {
-            IReadOnlyList<ColumnMap> built = BuildPrimaryKey();
+            IReadOnlyList<ColumnMapBase> built = BuildPrimaryKey();
             primaryKey = Interlocked.CompareExchange(ref _primaryKey, built, null) ?? built;
         }
         return primaryKey;
@@ -116,11 +117,11 @@ public abstract class TableMapBase(string name, string? alias, string? schema = 
     /// Builds the mapped columns, in the table order
     /// </summary>
     /// <returns>The columns</returns>
-    protected abstract IEnumerable<ColumnMap> BuildColumns();
+    protected abstract IEnumerable<ColumnMapBase> BuildColumns();
 
     /// <summary>
     /// Builds the columns of the primary key, in order
     /// </summary>
     /// <returns>The key columns</returns>
-    protected abstract IReadOnlyList<ColumnMap> BuildPrimaryKey();
+    protected abstract IReadOnlyList<ColumnMapBase> BuildPrimaryKey();
 }

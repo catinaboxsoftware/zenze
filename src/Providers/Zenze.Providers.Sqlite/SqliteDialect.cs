@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Zenze.Ado;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.Sqlite;
 
@@ -103,7 +105,7 @@ public sealed class SqliteDialect : SqlDialectBase
 
     /// <inheritdoc />
     /// <remarks>A decimal is passed as <see cref="double"/>: the driver would write it as text, which SQLite sorts after every number when it is compared with an expression</remarks>
-    public override object? ConvertParameterValue(object? value) => value is decimal d ? (double)d : value;
+    public override object? ToParameterValue(object? value) => value is decimal d ? (double)d : value;
 
     /// <inheritdoc />
     /// <remarks>GUIDs and times are written as Microsoft.Data.Sqlite writes their parameters: GUIDs in uppercase, times with seven decimal digits when they have a fraction of second</remarks>

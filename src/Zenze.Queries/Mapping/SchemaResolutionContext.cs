@@ -1,3 +1,5 @@
+using Zenze.Queries.Sessions;
+
 namespace Zenze.Queries.Mapping;
 
 /// <summary>

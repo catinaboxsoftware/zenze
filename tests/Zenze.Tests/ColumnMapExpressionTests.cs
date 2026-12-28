@@ -2,9 +2,9 @@ using System;
 using Xunit;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 
 namespace Zenze.Tests;
@@ -21,8 +21,8 @@ public sealed class ColumnMapExpressionTests
     public void QualifiesColumnsInFunctionsAggregatesAndWindows()
     {
         FixtureTableMap table = new("t", "shop");
-        ColumnMap column = table.Id;
-        ColumnMap[] columns = [column, table.Name];
+        ColumnMapBase column = table.Id;
+        ColumnMapBase[] columns = [column, table.Name];
         WindowSpec window = WindowSpec.Empty;
         (ISqlExpression Expression, string Sql)[] cases =
         [
@@ -60,7 +60,7 @@ public sealed class ColumnMapExpressionTests
         {
             Assert.Equal("SELECT " + sql, new SelectQuery().Select(expression).GetQuery(MySqlDialect.Instance).query);
         }
-        Assert.Throws<ArgumentException>(() => SqlExpression.Grouping(Array.Empty<ColumnMap>()));
+        Assert.Throws<ArgumentException>(() => SqlExpression.Grouping(Array.Empty<ColumnMapBase>()));
     }
 
     /// <summary>

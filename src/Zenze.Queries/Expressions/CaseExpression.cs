@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Expressions;
 
@@ -47,7 +48,7 @@ public class CaseExpression : IUntypedExpression
     {
         ArgumentNullException.ThrowIfNull(condition);
         if (condition.LinkedPredicates.Count == 0) throw new ArgumentException("A WHEN condition cannot be empty", nameof(condition));
-        return new([.. Whens, (condition, SqlExpression.ConvertToArgument(result))], ElseResult);
+        return new([.. Whens, (condition, SqlExpression.ToArgument(result))], ElseResult);
     }
 
     /// <summary>
@@ -73,7 +74,7 @@ public class CaseExpression : IUntypedExpression
     /// </summary>
     /// <param name="result">The result: an expression or mapped column is written as-is, anything else as a parameter</param>
     /// <returns>A new expression</returns>
-    public CaseExpression Else(object? result) => new(Whens, SqlExpression.ConvertToArgument(result));
+    public CaseExpression Else(object? result) => new(Whens, SqlExpression.ToArgument(result));
 
     /// <inheritdoc />
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)

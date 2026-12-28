@@ -1,5 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Expressions;
 

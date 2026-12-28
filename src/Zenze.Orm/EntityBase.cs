@@ -123,21 +123,21 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     /// </summary>
     /// <param name="column">The mapped column, whose schema and alias do not affect its position</param>
     /// <returns>True when the column has pending changes</returns>
-    public bool IsColumnChanged(ColumnMap column) => IsColumnChanged(GetColumnOrdinal(column));
+    public bool IsColumnChanged(ColumnMapBase column) => IsColumnChanged(GetColumnOrdinal(column));
 
     /// <summary>
     /// Sets one column's pending-change flag without assigning its value
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="isChanged">True to mark it without inventing an original value; false to clear its flag and recorded original value</param>
-    public void SetColumnChange(ColumnMap column, bool isChanged) => SetColumnChange(GetColumnOrdinal(column), isChanged);
+    public void SetColumnChange(ColumnMapBase column, bool isChanged) => SetColumnChange(GetColumnOrdinal(column), isChanged);
 
     /// <summary>
     /// Gets the mapped column value before its first change after hydration or persistence
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <returns>The recorded value, or null when no original value was recorded</returns>
-    public object? GetOriginalValue(ColumnMap column)
+    public object? GetOriginalValue(ColumnMapBase column)
     {
         int ordinal = GetColumnOrdinal(column);
         return _originalValues?[ordinal];
@@ -207,7 +207,7 @@ public abstract class EntityBase<TSelf> : IEntityState where TSelf : EntityBase<
     /// <param name="column">The mapped column</param>
     /// <returns>The entity-owned position</returns>
     /// <exception cref="ArgumentException">Thrown when the map refers to another table or an unknown column</exception>
-    private int GetColumnOrdinal(ColumnMap column)
+    private int GetColumnOrdinal(ColumnMapBase column)
     {
         ArgumentNullException.ThrowIfNull(column);
         if (column.OwningTable.GetName() != _tableName || !_columnOrdinals.TryGetValue(column.Name, out int ordinal)) throw new ArgumentException("The mapped column does not belong to this entity", nameof(column));

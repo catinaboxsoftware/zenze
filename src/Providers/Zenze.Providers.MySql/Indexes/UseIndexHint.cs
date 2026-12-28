@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Zenze.Providers.MySql;
+namespace Zenze.Providers.MySql.Indexes;
 
 /// <summary>
 /// Represents index hints starting with USE INDEX: more USE clauses (e.g. with different scopes) and IGNORE clauses can be added

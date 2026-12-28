@@ -26,15 +26,15 @@ public sealed class ColumnMetadataTests
     public void DescribesIndependentDatabaseColumnEffects()
     {
         FixtureTableMap table = new();
-        ColumnMap plain = new ColumnMap<int>(table, "plain");
+        ColumnMapBase plain = new ColumnMap<int>(table, "plain");
         Assert.False(plain.IsPrimaryKey || plain.IsGenerated || plain.IsAutoIncrement || plain.IsSetOnInsert || plain.IsUpdatedOnUpdate);
-        ColumnMap identity = new ColumnMap<int>(table, "identity", isPrimaryKey: true, isAutoIncrement: true);
+        ColumnMapBase identity = new ColumnMap<int>(table, "identity", isPrimaryKey: true, isAutoIncrement: true);
         Assert.True(identity.IsPrimaryKey && identity.IsAutoIncrement && identity.IsSetOnInsert);
         Assert.False(identity.IsGenerated || identity.IsUpdatedOnUpdate);
-        ColumnMap calculated = new ColumnMap<int>(table, "calculated", isGenerated: true);
+        ColumnMapBase calculated = new ColumnMap<int>(table, "calculated", isGenerated: true);
         Assert.True(calculated.IsGenerated && calculated.IsSetOnInsert && calculated.IsUpdatedOnUpdate);
         Assert.False(calculated.IsPrimaryKey || calculated.IsAutoIncrement);
-        ColumnMap timestamp = new ColumnMap<DateTime>(table, "timestamp", isSetOnInsert: true, isUpdatedOnUpdate: true);
+        ColumnMapBase timestamp = new ColumnMap<DateTime>(table, "timestamp", isSetOnInsert: true, isUpdatedOnUpdate: true);
         Assert.True(timestamp.IsSetOnInsert && timestamp.IsUpdatedOnUpdate);
         Assert.False(timestamp.IsGenerated || timestamp.IsAutoIncrement);
     }
@@ -64,7 +64,10 @@ public sealed class ColumnMetadataTests
             using Xunit;
             using Zenze.Orm;
             using Zenze.Providers.MySql;
-            using Zenze.Queries;
+            using Zenze.Queries.Clauses;
+            using Zenze.Queries.Modifiers;
+            using Zenze.Queries.Sessions;
+            using Zenze.Queries.Statements;
             using Zenze.Tests.Support;
 
             public static class MetadataChecks

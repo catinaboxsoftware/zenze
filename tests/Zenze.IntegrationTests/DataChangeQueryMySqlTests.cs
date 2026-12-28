@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
-using Zenze.Queries;
+using Zenze.Queries.Statements;
 using static Zenze.Queries.Expressions.SqlExpression;
 
 namespace Zenze.IntegrationTests;

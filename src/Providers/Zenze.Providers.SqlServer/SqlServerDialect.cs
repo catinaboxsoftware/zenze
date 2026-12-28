@@ -4,10 +4,12 @@ using System.Data;
 using System.Globalization;
 using System.Linq;
 using Zenze.Ado;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.SqlServer;
 
@@ -76,10 +78,10 @@ public sealed class SqlServerDialect : SqlDialectBase
 
     /// <inheritdoc />
     /// <remarks>Every simple value gets a type, which <c>Prepare</c> needs too; the unsigned integers, which SQL Server does not have, become the next larger signed type</remarks>
-    public override object? ConvertParameterValue(object? value) => value switch
+    public override object? ToParameterValue(object? value) => value switch
     {
         string text => new DbParameterValue(text, DbType.String) { Size = text.Length <= MAX_UNICODE_SIZE ? MAX_UNICODE_SIZE : MAX_TYPE_SIZE },
-        char character => ConvertParameterValue(character.ToString()),
+        char character => ToParameterValue(character.ToString()),
         bool => new DbParameterValue(value, DbType.Boolean),
         byte => new DbParameterValue(value, DbType.Byte),
         sbyte number => new DbParameterValue((short)number, DbType.Int16),
@@ -88,7 +90,7 @@ public sealed class SqlServerDialect : SqlDialectBase
         int => new DbParameterValue(value, DbType.Int32),
         uint number => new DbParameterValue((long)number, DbType.Int64),
         long => new DbParameterValue(value, DbType.Int64),
-        ulong number => ConvertParameterValue((decimal)number),
+        ulong number => ToParameterValue((decimal)number),
         float => new DbParameterValue(value, DbType.Single),
         double => new DbParameterValue(value, DbType.Double),
 
@@ -100,7 +102,7 @@ public sealed class SqlServerDialect : SqlDialectBase
         TimeOnly or TimeSpan => new DbParameterValue(value, DbType.Time) { Size = 5 },
         Guid => new DbParameterValue(value, DbType.Guid),
         byte[] bytes => new DbParameterValue(bytes, DbType.Binary) { Size = bytes.Length <= MAX_BYTE_SIZE ? MAX_BYTE_SIZE : MAX_TYPE_SIZE },
-        Enum => ConvertParameterValue(Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture)),
+        Enum => ToParameterValue(Convert.ChangeType(value, Enum.GetUnderlyingType(value.GetType()), CultureInfo.InvariantCulture)),
         _ => value
     };
 
@@ -247,7 +249,7 @@ public sealed class SqlServerDialect : SqlDialectBase
 
     /// <inheritdoc />
     /// <remarks>SQL Server sets <c>LOCK_TIMEOUT</c> in milliseconds for the session, where -1 means no limit</remarks>
-    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCK_TIMEOUT {(milliseconds == TransactionOptions.InfiniteLockWait ? -1 : milliseconds)}";
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCK_TIMEOUT {(milliseconds == TransactionOptions.INFINITE_LOCK_WAIT ? -1 : milliseconds)}";
 
     /// <inheritdoc />
     public override string? GetLockWaitTimeoutRestoreSql() => "SET LOCK_TIMEOUT -1";

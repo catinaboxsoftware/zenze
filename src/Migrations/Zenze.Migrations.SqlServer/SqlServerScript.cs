@@ -41,10 +41,7 @@ public static partial class SqlServerScript
                 if (closing != null)
                 {
                     //non distinguo una chiusura raddoppiata, perché richiude e riapre subito
-                    if (line[i] == closing)
-                    {
-                        closing = null;
-                    }
+                    if (line[i] == closing) closing = null;
                 }
                 else if (line[i] == '/' && next == '*')
                 {

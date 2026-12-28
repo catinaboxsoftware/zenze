@@ -6,7 +6,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Ado;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Dialects;
 
@@ -78,7 +82,7 @@ public abstract class SqlDialectBase
     /// </summary>
     /// <param name="value">The value of the parameter</param>
     /// <returns>The value passed to the driver</returns>
-    public virtual object? ConvertParameterValue(object? value) => value;
+    public virtual object? ToParameterValue(object? value) => value;
 
     /// <summary>
     /// Gets whether a NULL is written as <c>NULL</c> in the query instead of as a parameter, for the databases that refuse a NULL parameter without a type on some columns (e.g. SQL Server on varbinary)
@@ -99,12 +103,12 @@ public abstract class SqlDialectBase
     /// </summary>
     /// <param name="index">The zero-based parameter index</param>
     /// <returns>The parameter name</returns>
-    public virtual string GetParameterName(int index) => index < DEFAULT_PARAMETER_NAMES.Length ? DEFAULT_PARAMETER_NAMES[index] : $"@p{index}";
+    public virtual string GetParameterName(int index) => index < _defaultParameterNames.Length ? _defaultParameterNames[index] : $"@p{index}";
 
     /// <summary>
     /// Holds the default names of the first parameters, made once, since almost every query has fewer than this
     /// </summary>
-    private static readonly string[] DEFAULT_PARAMETER_NAMES = [.. Enumerable.Range(0, 32).Select(index => $"@p{index}")];
+    private static readonly string[] _defaultParameterNames = [.. Enumerable.Range(0, 32).Select(index => $"@p{index}")];
 
     /// <summary>
     /// Gets the keyword of a join type (e.g. "LEFT JOIN")
@@ -361,7 +365,7 @@ public abstract class SqlDialectBase
     /// Gets the statement that sets how long the transaction just begun waits for a lock held by another one, run on its connection.
     /// The databases apply the wait as they do, for each wait of a lock and not for the whole transaction
     /// </summary>
-    /// <param name="milliseconds">The wait in milliseconds, at least 1 and at most <see cref="int.MaxValue"/>, or <see cref="TransactionOptions.InfiniteLockWait"/> to wait without a limit</param>
+    /// <param name="milliseconds">The wait in milliseconds, at least 1 and at most <see cref="int.MaxValue"/>, or <see cref="TransactionOptions.INFINITE_LOCK_WAIT"/> to wait without a limit</param>
     /// <returns>The statement</returns>
     /// <exception cref="NotSupportedException">Thrown when the database has no wait to set (by default)</exception>
     public virtual string GetLockWaitTimeoutSql(uint milliseconds) => throw new NotSupportedException($"The {Provider} provider cannot set how long a transaction waits for a lock");

@@ -154,9 +154,9 @@ public sealed class EntityBaseTests
                 {
                     WideTableMap table = new("mapped", "archive");
                     Wide entity = new();
-                    ColumnMap[] columns = [table.C0, table.C63, table.C64, table.C127, table.C128, table.C129];
+                    ColumnMapBase[] columns = [table.C0, table.C63, table.C64, table.C127, table.C128, table.C129];
                     Action<Wide, int>[] setters = [(row, value) => row.C0 = value, (row, value) => row.C63 = value, (row, value) => row.C64 = value, (row, value) => row.C127 = value, (row, value) => row.C128 = value, (row, value) => row.C129 = value];
-                    foreach (ColumnMap column in table.GetColumns())
+                    foreach (ColumnMapBase column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         entity.SetColumnChange(column, false);
@@ -188,26 +188,26 @@ public sealed class EntityBaseTests
                     Wide withKeys = entity.Clone(includePrimaryKey: true);
                     Assert.Equal((entity.C0, entity.C64, entity.C128), (withKeys.C0, withKeys.C64, withKeys.C128));
                     Assert.Equal(entity.C129, clone.C129);
-                    foreach (ColumnMap column in columns)
+                    foreach (ColumnMapBase column in columns)
                     {
                         Assert.Equal(column.Name is not ("c0" or "c64" or "c128"), clone.IsColumnChanged(column));
                         Assert.Null(clone.GetOriginalValue(column));
                     }
                     Assert.False(clone.IsColumnChanged(table.C130));
                     entity.MarkAllColumnsChanged();
-                    foreach (ColumnMap column in table.GetColumns())
+                    foreach (ColumnMapBase column in table.GetColumns())
                     {
                         Assert.True(entity.IsColumnChanged(column));
                     }
                     entity.Hydrate(clone);
-                    foreach (ColumnMap column in table.GetColumns())
+                    foreach (ColumnMapBase column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                         Assert.Null(entity.GetOriginalValue(column));
                     }
                     entity.MarkAllColumnsChanged();
                     entity.ClearChangedColumns();
-                    foreach (ColumnMap column in table.GetColumns())
+                    foreach (ColumnMapBase column in table.GetColumns())
                     {
                         Assert.False(entity.IsColumnChanged(column));
                     }

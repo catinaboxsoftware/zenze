@@ -19,9 +19,12 @@ using Zenze.Migrations;
 using Zenze.Migrations.Sqlite;
 using Zenze.Orm;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
 using Zenze.Scaffolding.Sqlite;
@@ -378,7 +381,10 @@ public sealed class SqliteTests : IDisposable
             using Gen.Data.Crudders;
             using Gen.Data.Entities;
             using Zenze.Orm;
-            using Zenze.Queries;
+            using Zenze.Queries.Clauses;
+            using Zenze.Queries.Modifiers;
+            using Zenze.Queries.Sessions;
+            using Zenze.Queries.Statements;
 
             namespace Gen.Data;
 
@@ -454,7 +460,10 @@ public sealed class SqliteTests : IDisposable
                 using RelationSqlite.Data.Entities;
                 using RelationSqlite.Data.TableMaps;
                 using Zenze.Orm;
-                using Zenze.Queries;
+                using Zenze.Queries.Clauses;
+                using Zenze.Queries.Modifiers;
+                using Zenze.Queries.Sessions;
+                using Zenze.Queries.Statements;
                 using Zenze.Queries.Mapping;
 
                 namespace RelationSqlite.Data;

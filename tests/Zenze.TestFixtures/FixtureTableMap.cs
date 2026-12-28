@@ -70,10 +70,10 @@ public sealed class FixtureTableMap : TableMapBase, ITableMap<FixtureTableMap>
     public static FixtureTableMap Create(string? alias, string? schema) => new(alias, schema);
 
     /// <inheritdoc />
-    protected override IEnumerable<ColumnMap> BuildColumns() => [Id, Name, Notes, CreatedAt, Status, UpdatedAt, NameLength];
+    protected override IEnumerable<ColumnMapBase> BuildColumns() => [Id, Name, Notes, CreatedAt, Status, UpdatedAt, NameLength];
 
     /// <inheritdoc />
-    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [Id];
+    protected override IReadOnlyList<ColumnMapBase> BuildPrimaryKey() => [Id];
 
     /// <inheritdoc />
     public static FixtureTableMap Create(string? alias, string? schema, IReadOnlyDictionary<string, string> typeSchemas) => new(alias, schema, typeSchemas);

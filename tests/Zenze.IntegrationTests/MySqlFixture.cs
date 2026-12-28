@@ -5,7 +5,7 @@ using MySqlConnector;
 using Testcontainers.MySql;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Statements;
 
 namespace Zenze.IntegrationTests;
 

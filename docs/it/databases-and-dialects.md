@@ -39,7 +39,7 @@ Il dialetto scrive la stessa query nella sintassi del suo database: virgolette, 
 - **Lock delle righe.** `ForUpdate` tiene fuori gli altri `ForUpdate` e le scritture, ma un `ForShare` passa lo stesso, e poi fa aspettare la scrittura: una transazione che scriverà la riga deve leggerla con `ForUpdate`.
 - **Chiavi identity.** SQL Server rifiuta un valore scelto per una colonna identity: lo scrive `await users.InsertIdentityAsync(user)` di `Zenze.Orm.SqlServer`.
 - **Molte righe.** `await users.BulkCopyAsync(list)` di `Zenze.Orm.SqlServer.MicrosoftDataSqlClient` le carica con `SqlBulkCopy`, controllando i vincoli ed eseguendo i trigger.
-- **Solo qui.** `SqlServerExpressions.StringAgg("u.name", ", ").OrderBy("u.name")` e gli hint di tabella `TableHint.Index("ix_users")`, `ForceSeek()` e `NoLock()`, aggiunti con `AddTableHint`.
+- **Solo qui.** `SqlExpression.StringAgg("u.name", ", ").OrderBy("u.name")` e gli hint di tabella `TableHint.Index("ix_users")`, `ForceSeek()` e `NoLock()`, aggiunti con `AddTableHint`.
 - **Medie e sottoquery.** `Avg` di una colonna intera dà un intero: converti prima la colonna (`SqlExpression.Cast("o.qty", SqlDataType.Decimal)`). Una sottoquery non può avere un suo WITH: aggiungi la common table expression alla query esterna.
 - **Tipi.** Le colonne `geography`, `geometry`, `hierarchyid` e `sql_variant` non hanno un tipo .NET in Zenze: escludile con `--exclude-column`, oppure escludi la loro tabella con `--exclude-table` (vedi [il comando scaffold](scaffold.md)).
 

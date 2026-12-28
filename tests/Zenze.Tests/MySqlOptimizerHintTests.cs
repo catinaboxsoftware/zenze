@@ -1,8 +1,9 @@
 using System;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 using Zenze.Tests.Support;
 using static Zenze.Tests.Support.Sql;
 

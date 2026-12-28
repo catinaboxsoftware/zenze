@@ -125,7 +125,7 @@ await session.RunInTransactionAsync(async ct =>
 }, new TransactionOptions { LockWaitTimeoutMs = 5000 });
 ```
 
-- The value goes from 1 to `Int32.MaxValue`, or `TransactionOptions.InfiniteLockWait` to wait without a limit. Zero is refused, since the databases give it opposite meanings (no limit on PostgreSQL, no wait on SQL Server).
+- The value goes from 1 to `Int32.MaxValue`, or `TransactionOptions.INFINITE_LOCK_WAIT` to wait without a limit. Zero is refused, since the databases give it opposite meanings (no limit on PostgreSQL, no wait on SQL Server).
 - The wait is per lock, not per transaction: a transaction that waits for several locks can take longer.
 - MySQL and MariaDB count in whole seconds, so the value is rounded up (1500 becomes 2 seconds).
 - The wait is put back to the one of the server when the transaction ends, also when it fails, and the connection goes back to the pool without it. On PostgreSQL it ends with the transaction by itself. On MySQL, MariaDB and SQL Server it goes back to the default of the server, so a wait you had set by hand on a connection of yours is lost; the actions run after the commit still have the wait of the transaction.

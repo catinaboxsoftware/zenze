@@ -39,7 +39,7 @@ The dialect writes the same query in the syntax of its database: quoting, paging
 - **Row locks.** `ForUpdate` keeps out the other `ForUpdate` and the writes, but a `ForShare` still passes, and then makes the write wait: a transaction that will write the row must read it with `ForUpdate`.
 - **Identity keys.** SQL Server refuses a chosen value for an identity column: `await users.InsertIdentityAsync(user)` of `Zenze.Orm.SqlServer` writes it.
 - **Many rows.** `await users.BulkCopyAsync(list)` of `Zenze.Orm.SqlServer.MicrosoftDataSqlClient` loads them with `SqlBulkCopy`, checking the constraints and running the triggers.
-- **Only here.** `SqlServerExpressions.StringAgg("u.name", ", ").OrderBy("u.name")` and the table hints `TableHint.Index("ix_users")`, `ForceSeek()` and `NoLock()`, added with `AddTableHint`.
+- **Only here.** `SqlExpression.StringAgg("u.name", ", ").OrderBy("u.name")` and the table hints `TableHint.Index("ix_users")`, `ForceSeek()` and `NoLock()`, added with `AddTableHint`.
 - **Averages and subqueries.** `Avg` of an integer column gives an integer: convert the column first (`SqlExpression.Cast("o.qty", SqlDataType.Decimal)`). A subquery cannot have its own WITH: add the common table expression to the outer query.
 - **Types.** `geography`, `geometry`, `hierarchyid` and `sql_variant` columns have no .NET type in Zenze: leave them out with `--exclude-column`, or their table with `--exclude-table` (see [the scaffold command](scaffold.md)).
 

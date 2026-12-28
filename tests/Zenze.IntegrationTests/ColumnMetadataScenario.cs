@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 using Zenze.Orm;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
 
@@ -41,7 +41,10 @@ public static class ColumnMetadataScenario
                 using WriteEffects.Data.Entities;
                 using Xunit;
                 using Zenze.Orm;
-                using Zenze.Queries;
+                using Zenze.Queries.Clauses;
+                using Zenze.Queries.Modifiers;
+                using Zenze.Queries.Sessions;
+                using Zenze.Queries.Statements;
                 using Zenze.Queries.Mapping;
 
                 public static class EffectWrites
@@ -56,7 +59,7 @@ public static class ColumnMetadataScenario
                         Assert.Equal(2, await crudder.InsertManyAsync(rows));
                         foreach (EffectPlain row in rows)
                         {
-                            foreach (ColumnMap column in crudder.Table.GetColumns())
+                            foreach (ColumnMapBase column in crudder.Table.GetColumns())
                             {
                                 Assert.False(row.IsColumnChanged(column));
                             }

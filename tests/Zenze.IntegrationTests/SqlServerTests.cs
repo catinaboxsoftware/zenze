@@ -19,10 +19,13 @@ using Zenze.Migrations.SqlServer;
 using Zenze.Orm;
 using Zenze.Orm.SqlServer;
 using Zenze.Providers.SqlServer;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
 using Zenze.Scaffolding.SqlServer;
@@ -203,7 +206,7 @@ public sealed class SqlServerTests(SqlServerFixture db)
         //raggruppo con i totali, concateno e uso una CTE ricorsiva
         SelectQuery totalsQuery = new SelectQuery().Select("kind").Select(SqlExpression.Sum("qty").As("total"), SqlExpression.Grouping("kind").As("is_total")).From("items").GroupingSets(["kind"], []).OrderBy("is_total").OrderBy("kind");
         Assert.Equal(new (string?, int)[] { ("a", 23), ("b", 4), (null, 27) }, await session.GetRowsAsync(totalsQuery, reader => (reader.IsDBNull(0) ? null : reader.GetString(0), reader.GetInt32(1))));
-        Assert.Equal(new[] { "2; 1", "3" }, await session.GetRowsAsync(new SelectQuery().Select(SqlServerExpressions.StringAgg("id", "; ").OrderBy("id", SortDirection.Descending).As("ids")).From("items").GroupBy("kind").OrderBy("kind"), reader => reader.GetString(0)));
+        Assert.Equal(new[] { "2; 1", "3" }, await session.GetRowsAsync(new SelectQuery().Select(SqlExpression.StringAgg("id", "; ").OrderBy("id", SortDirection.Descending).As("ids")).From("items").GroupBy("kind").OrderBy("kind"), reader => reader.GetString(0)));
         SelectQuery numbersQuery = new SelectQuery().Select(SqlExpression.Int(1)).UnionAll(new SelectQuery().SelectRaw("n + 1").From("numbers").Where(w => w.AddComparison("n", 3, Operator.LessThan)));
         Assert.Equal(new[] { 1, 2, 3 }, await session.GetRowsAsync(new SelectQuery().WithRecursive("numbers", numbersQuery, "n").Select("n").From("numbers"), reader => reader.GetInt32(0)));
         Assert.Equal(3L, await session.GetScalarAsync<long>(new SelectQuery().Select("id").From("items").AddTableHint("items", TableHint.NoLock()).OrderBy("id").CreateCountQuery()));
@@ -335,7 +338,10 @@ public sealed class SqlServerTests(SqlServerFixture db)
                 using Ms.Data.Entities;
                 using Zenze.Orm;
                 using Zenze.Orm.SqlServer;
-                using Zenze.Queries;
+                using Zenze.Queries.Clauses;
+                using Zenze.Queries.Modifiers;
+                using Zenze.Queries.Sessions;
+                using Zenze.Queries.Statements;
                 using Zenze.Queries.Predicates;
 
                 public static class TriggerRunner

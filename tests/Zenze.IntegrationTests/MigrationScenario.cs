@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Migrations;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.IntegrationTests;
 

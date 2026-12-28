@@ -9,8 +9,8 @@ using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
 using Zenze.Providers.SqlServer;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Sessions;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;
@@ -30,10 +30,10 @@ public sealed class LockWaitTimeoutTests
         Assert.Null(new TransactionOptions().LockWaitTimeoutMs);
         Assert.Equal(1u, new TransactionOptions { LockWaitTimeoutMs = 1 }.LockWaitTimeoutMs);
         Assert.Equal((uint)int.MaxValue, new TransactionOptions { LockWaitTimeoutMs = int.MaxValue }.LockWaitTimeoutMs);
-        Assert.Equal(uint.MaxValue, new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.InfiniteLockWait }.LockWaitTimeoutMs);
+        Assert.Equal(uint.MaxValue, new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.INFINITE_LOCK_WAIT }.LockWaitTimeoutMs);
         Assert.Throws<ArgumentOutOfRangeException>(() => new TransactionOptions { LockWaitTimeoutMs = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => new TransactionOptions { LockWaitTimeoutMs = (uint)int.MaxValue + 1 });
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.InfiniteLockWait - 1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.INFINITE_LOCK_WAIT - 1 });
     }
 
     /// <summary>
@@ -51,13 +51,13 @@ public sealed class LockWaitTimeoutTests
             Assert.Equal("SET SESSION innodb_lock_wait_timeout = 20", mysql.GetLockWaitTimeoutSql(20000));
             Assert.Equal("SET SESSION innodb_lock_wait_timeout = DEFAULT", mysql.GetLockWaitTimeoutRestoreSql());
         }
-        Assert.Equal("SET SESSION innodb_lock_wait_timeout = 1073741824", MySqlDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.InfiniteLockWait));
-        Assert.Equal("SET SESSION innodb_lock_wait_timeout = 100000000", MariaDbDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.InfiniteLockWait));
+        Assert.Equal("SET SESSION innodb_lock_wait_timeout = 1073741824", MySqlDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.INFINITE_LOCK_WAIT));
+        Assert.Equal("SET SESSION innodb_lock_wait_timeout = 100000000", MariaDbDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.INFINITE_LOCK_WAIT));
         Assert.Equal("SET LOCAL lock_timeout = 500", PostgreSqlDialect.Instance.GetLockWaitTimeoutSql(500));
-        Assert.Equal("SET LOCAL lock_timeout = 0", PostgreSqlDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.InfiniteLockWait));
+        Assert.Equal("SET LOCAL lock_timeout = 0", PostgreSqlDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.INFINITE_LOCK_WAIT));
         Assert.Null(PostgreSqlDialect.Instance.GetLockWaitTimeoutRestoreSql());
         Assert.Equal("SET LOCK_TIMEOUT 500", SqlServerDialect.Instance.GetLockWaitTimeoutSql(500));
-        Assert.Equal("SET LOCK_TIMEOUT -1", SqlServerDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.InfiniteLockWait));
+        Assert.Equal("SET LOCK_TIMEOUT -1", SqlServerDialect.Instance.GetLockWaitTimeoutSql(TransactionOptions.INFINITE_LOCK_WAIT));
         Assert.Equal("SET LOCK_TIMEOUT -1", SqlServerDialect.Instance.GetLockWaitTimeoutRestoreSql());
         Assert.Throws<NotSupportedException>(() => SqliteDialect.Instance.GetLockWaitTimeoutSql(500));
         Assert.Null(SqliteDialect.Instance.GetLockWaitTimeoutRestoreSql());

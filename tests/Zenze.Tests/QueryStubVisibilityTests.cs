@@ -2,7 +2,7 @@ using System.Linq;
 using System.Reflection;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests;
 

@@ -2,8 +2,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests;
 

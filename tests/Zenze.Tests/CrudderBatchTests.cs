@@ -3,8 +3,10 @@ using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 

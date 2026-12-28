@@ -1,13 +1,14 @@
+using System;
 using System.Collections.Generic;
 using Xunit;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
@@ -21,7 +22,7 @@ public sealed class PortableFunctionTests
     /// <summary>
     /// Holds the dialects under test, with a name for the messages
     /// </summary>
-    private static readonly (string Name, SqlDialectBase Dialect)[] DIALECTS = [("MySQL", MySqlDialect.Instance), ("MariaDB", MariaDbDialect.Instance), ("PostgreSQL", PostgreSqlDialect.Instance), ("SQLite", SqliteDialect.Instance)];
+    private static readonly (string Name, SqlDialectBase Dialect)[] _dialects = [("MySQL", MySqlDialect.Instance), ("MariaDB", MariaDbDialect.Instance), ("PostgreSQL", PostgreSqlDialect.Instance), ("SQLite", SqliteDialect.Instance)];
 
     /// <summary>
     /// Checks that the parts of a date are the functions of MySQL and MariaDB, EXTRACT converted to integer in PostgreSQL and strftime converted to integer in SQLite
@@ -70,7 +71,7 @@ public sealed class PortableFunctionTests
             ["SQLite"] = ["CAST(\"t\".\"x\" AS TEXT)", "CAST(\"t\".\"x\" AS INTEGER)", "CAST(\"t\".\"x\" AS NUMERIC)", "date(\"t\".\"x\")", "datetime(\"t\".\"x\")"]
         };
         SqlDataType[] types = [SqlDataType.Text, SqlDataType.Integer, SqlDataType.Decimal, SqlDataType.Date, SqlDataType.DateTime];
-        foreach ((string name, SqlDialectBase dialect) in DIALECTS)
+        foreach ((string name, SqlDialectBase dialect) in _dialects)
         {
             for (int index = 0; index < types.Length; index++)
             {
@@ -90,7 +91,7 @@ public sealed class PortableFunctionTests
         Assert.Equal("SELECT CAST(`t`.`id` AS CHAR) FROM `template` AS `t`", new SelectQuery().Select(SqlExpression.Cast(t.Id, SqlDataType.Text)).From(t).GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("SELECT CAST(`t`.`id` AS CHAR) FROM `template` AS `t`", new SelectQuery().Select(SqlExpression.Cast((ISqlExpression)t.Id, SqlDataType.Text)).From(t).GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("SELECT CAST(\"t\".\"x\" AS bigint) FROM \"t\"", new SelectQuery().Select(SqlExpression.Cast("t.x", SqlDataType.Integer)).From("t").GetQuery(AnsiSqlDialect.Instance).query);
-        Assert.Throws<System.ArgumentOutOfRangeException>(() => new SelectQuery().Select(SqlExpression.Cast("t.x", (SqlDataType)99)).From("t").GetQuery(MySqlDialect.Instance));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SelectQuery().Select(SqlExpression.Cast("t.x", (SqlDataType)99)).From("t").GetQuery(MySqlDialect.Instance));
     }
 
     /// <summary>

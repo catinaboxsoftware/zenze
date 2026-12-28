@@ -5,10 +5,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
@@ -56,7 +56,7 @@ public sealed class TypedWriteTests
         Assert.EndsWith("ON CONFLICT DO NOTHING", Sql.GetAnsiSql(Create().OnConflictIgnore()));
         Assert.Equal(Sql.GetAnsiSql(Create().OnConflictUpdate(["name"], "notes")), Sql.GetAnsiSql(Create().OnConflictUpdate(keyColumns: [t.Name], updateColumns: [t.Notes])));
 
-        Assert.Throws<ArgumentException>(() => Create().OnConflictUpdate([t.Name], Array.Empty<ColumnMap>()));
+        Assert.Throws<ArgumentException>(() => Create().OnConflictUpdate([t.Name], Array.Empty<ColumnMapBase>()));
         Assert.NotEmpty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([t.Name], t.Missing);"));
         Assert.Empty(GetCompileErrors("FixtureTableMap t = new(); var insert = new InsertQuery().Into(t).Value(t.Name, \"a\").OnConflictUpdate([\"name\"], \"notes\");"));
     }
@@ -119,7 +119,7 @@ public sealed class TypedWriteTests
     /// <returns>The compile errors</returns>
     private static Diagnostic[] GetCompileErrors(string statement)
     {
-        string code = $"using Zenze.Queries; using Zenze.Queries.Expressions; using Zenze.Queries.Predicates; using Zenze.TestFixtures;\npublic static class Probe {{ public static void Run() {{ {statement} }} }}";
+        string code = $"using Zenze.Queries.Clauses; using Zenze.Queries.Modifiers; using Zenze.Queries.Sessions; using Zenze.Queries.Statements; using Zenze.Queries.Expressions; using Zenze.Queries.Predicates; using Zenze.TestFixtures;\npublic static class Probe {{ public static void Run() {{ {statement} }} }}";
         string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
         CSharpCompilation compilation = CSharpCompilation.Create("Probe", [CSharpSyntaxTree.ParseText(code)],
             trustedAssemblies.Append(typeof(FixtureTableMap).Assembly.Location).Append(typeof(SelectQuery).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)),

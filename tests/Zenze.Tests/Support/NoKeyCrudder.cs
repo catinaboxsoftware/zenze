@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 
 namespace Zenze.Tests.Support;
@@ -37,7 +37,7 @@ public sealed class NoKeyCrudder : CrudderBase<NoKeyCrudder, NoKeyTableMap, Fixt
     protected override Func<DbDataReader, FixtureEntity> CreateRowReader(DbDataReader reader) => row => new FixtureEntity { Name = row.GetString(0) };
 
     /// <inheritdoc />
-    protected override object? GetColumnValue(FixtureEntity entity, ColumnMap column, bool useDbValue) => column.Name switch
+    protected override object? GetColumnValue(FixtureEntity entity, ColumnMapBase column, bool useDbValue) => column.Name switch
     {
         "message" => entity.Name,
         _ => throw new ArgumentException("The mapped column does not belong to this entity", nameof(column))

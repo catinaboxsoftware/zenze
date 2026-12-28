@@ -5,9 +5,9 @@ using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
 using Zenze.Providers.SqlServer;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 
 namespace Zenze.Benchmarks;

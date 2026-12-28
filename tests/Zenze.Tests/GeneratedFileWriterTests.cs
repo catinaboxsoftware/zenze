@@ -19,9 +19,9 @@ public sealed class GeneratedFileWriterTests
         string directory = Directory.CreateTempSubdirectory("zenze-empty-").FullName;
         try
         {
-            await GeneratedFileWriter.WriteAsync(directory, [new GeneratedFile("TableMaps/UserTableMap.g.cs", "class A;", IsUserFile: false)]);
-            Assert.Empty((await GeneratedFileWriter.WriteAsync(directory, [])).Deleted);
-            Assert.Equal("TableMaps/UserTableMap.g.cs", Assert.Single((await GeneratedFileWriter.CompareAsync(directory, [])).Obsolete));
+            await GeneratedFileWriter.SaveAsync(directory, [new GeneratedFile("TableMaps/UserTableMap.g.cs", "class A;", IsUserFile: false)]);
+            Assert.Empty((await GeneratedFileWriter.SaveAsync(directory, [])).Deleted);
+            Assert.Equal("TableMaps/UserTableMap.g.cs", Assert.Single((await GeneratedFileWriter.GetDifferencesAsync(directory, [])).Obsolete));
         }
         finally
         {

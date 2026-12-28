@@ -1,0 +1,59 @@
+using System;
+using Zenze.Queries.Mapping;
+
+namespace Zenze.Queries.Statements;
+
+/// <summary>
+/// Represents a DELETE query, independent of the database: the SQL dialect is chosen only when the query is built
+/// </summary>
+public sealed class DeleteQuery : DataChangeQueryBase<DeleteQuery>
+{
+    /// <summary>
+    /// Adds a table to the FROM clause; rows are deleted from the first table
+    /// </summary>
+    /// <param name="tableName">The table name, optionally qualified with the schema</param>
+    /// <param name="alias">The alias, or null for none</param>
+    /// <returns>The updated query</returns>
+    public DeleteQuery From(string tableName, string? alias = null)
+    {
+        AddSourceTable(CreateNamedTable((tableName, alias)));
+        return Self;
+    }
+
+    /// <summary>
+    /// Adds a mapped table to the FROM clause; its alias is the one of the map instance. Rows are deleted from the first table.
+    /// </summary>
+    /// <param name="table">The mapped table</param>
+    /// <returns>The updated query</returns>
+    public DeleteQuery From(TableMapBase table)
+    {
+        AddSourceTable(CreateMappedTable(table));
+        return Self;
+    }
+
+    /// <inheritdoc />
+    private protected override void AppendQuery(QueryBuildContext ctx)
+    {
+        CheckTablesAndFilter(ctx);
+        if (!IsMultiTable && Tables[0].Hint != null) throw new InvalidOperationException("Table hints are allowed only in a DELETE with joins: the single-table DELETE syntax does not accept them");
+
+        AppendHeader(ctx);
+        ctx.Sql.Append("DELETE ");
+        AppendHints(ctx);
+        AppendModifiers(ctx, QueryKind.Delete);
+
+        bool isTop = AppendTop(ctx);
+
+        //indico prima della FROM la tabella da cui cancello, la prima, se sono più di una o se il database non accetta il suo alias da solo
+        if (IsMultiTable || IsTargetSeparate(ctx))
+        {
+            AppendTarget(ctx);
+            ctx.Sql.Append(' ');
+        }
+        ctx.Sql.Append("FROM ");
+        AppendTablesAndJoins(ctx);
+
+        AppendWhere(ctx);
+        AppendOrderAndLimit(ctx, isTop);
+    }
+}

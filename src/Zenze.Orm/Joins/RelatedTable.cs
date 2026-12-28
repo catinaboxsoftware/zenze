@@ -1,4 +1,4 @@
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
 

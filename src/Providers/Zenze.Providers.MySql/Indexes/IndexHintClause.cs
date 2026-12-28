@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Zenze.Providers.MySql;
+namespace Zenze.Providers.MySql.Indexes;
 
 /// <summary>
 /// Represents a single index hint clause (e.g. <c>USE INDEX FOR JOIN (idx_user_id)</c>), as written by the SQL dialect

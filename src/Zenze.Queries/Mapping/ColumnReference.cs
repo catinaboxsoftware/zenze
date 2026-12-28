@@ -13,7 +13,7 @@ internal sealed class ColumnReference
     /// <summary>
     /// Holds the mapped column, when given by map
     /// </summary>
-    private readonly ColumnMap? _column;
+    private readonly ColumnMapBase? _column;
 
     /// <summary>
     /// Creates the reference of a column given by name
@@ -25,7 +25,7 @@ internal sealed class ColumnReference
     /// Creates the reference of a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public ColumnReference(ColumnMap column) => _column = column;
+    public ColumnReference(ColumnMapBase column) => _column = column;
 
     /// <summary>
     /// Gets the column name, without table: the name given or the name of the mapped column

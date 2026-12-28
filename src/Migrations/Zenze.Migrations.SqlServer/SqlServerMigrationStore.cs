@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations.SqlServer;
 
@@ -24,14 +24,8 @@ public sealed class SqlServerMigrationStore(QuerySession session, MigrationOptio
         while (true)
         {
             int result = await Session.GetScalarAsync<int>("DECLARE @result int; EXEC @result = sp_getapplock @Resource = @name, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 250; SELECT @result", new Dictionary<string, object?> { ["@name"] = Options.LockName }, cancellationToken);
-            if (result >= 0)
-            {
-                return;
-            }
-            if (DateTime.UtcNow >= deadline)
-            {
-                throw new MigrationException($"The lock {Options.LockName} of the migrations is held by another instance after {Options.LockTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
-            }
+            if (result >= 0) return;
+            if (DateTime.UtcNow >= deadline) throw new MigrationException($"The lock {Options.LockName} of the migrations is held by another instance after {Options.LockTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
         }
     }
 
@@ -40,7 +34,7 @@ public sealed class SqlServerMigrationStore(QuerySession session, MigrationOptio
 
     /// <inheritdoc />
     /// <exception cref="NotSupportedException">Thrown always: the scripts of SQL Server run in the default schema of the user</exception>
-    public override Task UseSchemaAsync(string schema, CancellationToken cancellationToken) => throw new NotSupportedException("SQL Server cannot change the schema of a session: write the schema in the names of the scripts, or connect with a user whose default schema is that one");
+    public override Task SetSchemaAsync(string schema, CancellationToken cancellationToken) => throw new NotSupportedException("SQL Server cannot change the schema of a session: write the schema in the names of the scripts, or connect with a user whose default schema is that one");
 
     /// <inheritdoc />
     public override IReadOnlyList<string> GetBatches(string sql) => SqlServerScript.GetBatches(sql);

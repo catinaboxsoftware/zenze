@@ -3,7 +3,7 @@ using Zenze.Migrations;
 using Zenze.Migrations.MariaDb;
 using Zenze.Migrations.MySql;
 using Zenze.Providers.MariaDb;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;

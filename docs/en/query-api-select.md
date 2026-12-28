@@ -100,7 +100,7 @@ SelectQuery paidQuery = Query
 | `AddRaw("o.total > o.paid")` | `o.total > o.paid` |
 | `AddNested(condition)` | `(...)`, see below |
 
-Every method that takes a column takes it as a name or as a map; with a column of a generated map the value must have its type, as in the column form. `AddRelation` and the joins compare two columns without checking their types; `a.EqualTo(b)` on two typed columns checks that they have the same type (or the same type with and without nullability). Every method has an `...Or` variant, joined to the previous condition with `OR`, and an `...And` variant, the same as the method; `AddNotLike`, `AddNotBetween`, `AddIsNotNull` and `AddNotExists` complete the list. With `LikePattern.Escape` and an escape character, the `%`, `_` and `[` (a wildcard on SQL Server) of a text searched by the user are matched as text, not as wildcards.
+Every method that takes a column takes it as a name or as a map; with a column of a generated map the value must have its type, as in the column form. `AddRelation` compares two columns without checking their types; `a.EqualTo(b)` and the joins on two typed columns check that they have the same type (or the same type with and without nullability). Every method has an `...Or` variant, joined to the previous condition with `OR`, and an `...And` variant, the same as the method; `AddNotLike`, `AddNotBetween`, `AddIsNotNull` and `AddNotExists` complete the list. With `LikePattern.Escape` and an escape character, the `%`, `_` and `[` (a wildcard on SQL Server) of a text searched by the user are matched as text, not as wildcards.
 
 The operator of `AddComparison` is a value of the `Operator` enum, `Equals` when omitted (`AddRelation`, which compares two columns, takes the comparison operators and `Like`/`NotLike`, and refuses the others); each one has its method in the column form:
 
@@ -160,6 +160,8 @@ where.AddIsNull("o.deleted_at");
 
 A join takes the table, by map or by name with its alias, and the condition: two columns, or a condition collection for anything else.
 
+Two typed columns, such as those of the generated maps, must have the same .NET type, also when one of them is nullable: `InnerJoin(u, u.Id, o.UserId)` compiles with an `int` key and an `int?` foreign key, `InnerJoin(u, u.Email, o.UserId)` does not, and neither does an `int` with a `long` or two different enumerations. A column by name or an expression without a type joins any column. To compare columns of different types on purpose, pass the condition: `InnerJoin(u, new PredicateCollection().AddRelation(u.Id, o.UserId))`. A column held in a variable of type `ColumnMapBase`, without its .NET type, joins a column by name or an expression without a type, and `AddRelation` for the rest.
+
 ```csharp
 OrderTableMap o = new("o");
 UserTableMap u = new("u");
@@ -183,4 +185,4 @@ SelectQuery query = Query
 | `InnerJoin((totalsQuery, "t"), "user_id", "o.user_id")` | `INNER JOIN (SELECT user_id FROM orders) AS t ON t.user_id = o.user_id` |
 | `InnerJoin(("users", "u"), "id", "o.user_id").AddTableHint("u", IndexHint.Force("idx_users").ForJoin())` | `INNER JOIN users AS u FORCE INDEX FOR JOIN (idx_users) ON u.id = o.user_id` |
 
-`FullJoin` writes `FULL JOIN` on PostgreSQL, SQLite and SQL Server (MySQL and MariaDB do not have it). `totalsQuery` is any `SelectQuery`, used as a derived table. Index hints (`IndexHint.Use`, `Force`, `Ignore` of `Zenze.Providers.MySql`) are added to a table of the query, in `From` or in a join, with `AddTableHint("o", IndexHint.Force("idx_users"))` (by alias, name or map); they exist on MySQL and MariaDB only, while SQL Server has its own (`TableHint` of `Zenze.Providers.SqlServer`).
+`FullJoin` writes `FULL JOIN` on PostgreSQL, SQLite and SQL Server (MySQL and MariaDB do not have it). `totalsQuery` is any `SelectQuery`, used as a derived table. Index hints (`IndexHint.Use`, `Force`, `Ignore` of `Zenze.Providers.MySql.Indexes`) are added to a table of the query, in `From` or in a join, with `AddTableHint("o", IndexHint.Force("idx_users"))` (by alias, name or map); they exist on MySQL and MariaDB only, while SQL Server has its own (`TableHint` of `Zenze.Providers.SqlServer`).

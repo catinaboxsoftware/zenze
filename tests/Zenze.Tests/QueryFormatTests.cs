@@ -3,9 +3,9 @@ using Xunit;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests;
 

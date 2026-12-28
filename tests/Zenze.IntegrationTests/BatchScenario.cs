@@ -3,8 +3,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Orm;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;

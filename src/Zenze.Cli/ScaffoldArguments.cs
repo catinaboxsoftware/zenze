@@ -190,7 +190,7 @@ public sealed record ScaffoldArguments(string ConnectionString, string OutputDir
                 case "--schema-alias":
                     string[] schemaParts = value.Split('=', 2);
                     if (schemaParts.Length != 2 || string.IsNullOrWhiteSpace(schemaParts[0]) || string.IsNullOrWhiteSpace(schemaParts[1])) throw new ArgumentException("A schema alias must be written as physical=generated");
-                    schemaAliases[SchemaAliasMapping.Validate(schemaParts[0])] = SchemaAliasMapping.Validate(schemaParts[1]);
+                    schemaAliases[SchemaAliasMapping.Check(schemaParts[0])] = SchemaAliasMapping.Check(schemaParts[1]);
                     break;
                 case "--exclude-table":
                     excludedTables.Add(value);

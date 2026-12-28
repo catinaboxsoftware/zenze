@@ -10,9 +10,9 @@ using Zenze.Cli;
 using Zenze.Orm;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Statements;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.Schema;
 

@@ -37,5 +37,5 @@ public static class SchemaAliasMapping
     /// <param name="name">The physical or generated schema name</param>
     /// <returns>The name</returns>
     /// <exception cref="ArgumentException">Thrown when the name is empty or contains a control character</exception>
-    public static string Validate(string name) => string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) ? throw new ArgumentException("A schema alias name is empty or contains a control character", nameof(name)) : name;
+    public static string Check(string name) => string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) ? throw new ArgumentException("A schema alias name is empty or contains a control character", nameof(name)) : name;
 }

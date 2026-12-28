@@ -1,8 +1,8 @@
 using System.Globalization;
 using Zenze.Ado;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.PostgreSql;
 
@@ -54,7 +54,7 @@ public sealed class PostgreSqlDialect : SqlDialectBase
 
     /// <inheritdoc />
     /// <remarks>PostgreSQL sets <c>lock_timeout</c> in milliseconds for the transaction only (<c>SET LOCAL</c>), where 0 means no limit, so there is nothing to put back</remarks>
-    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCAL lock_timeout = {(milliseconds == TransactionOptions.InfiniteLockWait ? 0 : milliseconds)}";
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET LOCAL lock_timeout = {(milliseconds == TransactionOptions.INFINITE_LOCK_WAIT ? 0 : milliseconds)}";
 
     /// <inheritdoc />
     /// <remarks>PostgreSQL accepts up to 65,535 parameters in a statement</remarks>

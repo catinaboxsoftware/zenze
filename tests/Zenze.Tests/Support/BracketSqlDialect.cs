@@ -2,8 +2,9 @@ using System;
 using System.Data;
 using System.Linq;
 using Zenze.Ado;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests.Support;
 
@@ -37,7 +38,7 @@ public sealed class BracketSqlDialect : SqlDialectBase
     protected override string QuoteIdentifier(string identifier) => $"[{identifier.Replace("]", "]]")}]";
 
     /// <inheritdoc />
-    public override object? ConvertParameterValue(object? value) => value is string text ? new DbParameterValue(text, DbType.String) { Size = 4000 } : value;
+    public override object? ToParameterValue(object? value) => value is string text ? new DbParameterValue(text, DbType.String) { Size = 4000 } : value;
 
     /// <inheritdoc />
     public override bool AppendTop(QueryBuildContext ctx, long limit)

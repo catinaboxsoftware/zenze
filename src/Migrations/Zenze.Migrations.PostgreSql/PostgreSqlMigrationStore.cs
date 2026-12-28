@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations.PostgreSql;
 
@@ -38,7 +38,7 @@ public sealed class PostgreSqlMigrationStore(QuerySession session, MigrationOpti
     public override async Task ReleaseLockAsync(CancellationToken cancellationToken) => await Session.GetScalarAsync<bool>("SELECT pg_advisory_unlock(hashtext(@name))", new Dictionary<string, object?> { ["@name"] = Options.LockName }, cancellationToken);
 
     /// <inheritdoc />
-    public override async Task UseSchemaAsync(string schema, CancellationToken cancellationToken) => await Session.ExecuteAsync($"SET search_path TO {Session.Dialect.WrapTableName(schema)}", null, cancellationToken);
+    public override async Task SetSchemaAsync(string schema, CancellationToken cancellationToken) => await Session.ExecuteAsync($"SET search_path TO {Session.Dialect.WrapTableName(schema)}", null, cancellationToken);
 
     /// <inheritdoc />
     protected override string GetCreateTableSql() => $"CREATE TABLE IF NOT EXISTS {Session.Dialect.WrapTableName(Options.TableName)} ({Session.Dialect.WrapColumnName("version")} bigint NOT NULL PRIMARY KEY, {Session.Dialect.WrapColumnName("hash")} char(64) NOT NULL, {Session.Dialect.WrapColumnName("executionDateTime")} timestamptz NOT NULL)";

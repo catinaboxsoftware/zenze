@@ -1,4 +1,4 @@
-namespace Zenze.Providers.MySql;
+namespace Zenze.Providers.MySql.Indexes;
 
 /// <summary>
 /// Represents the part of the query an index hint clause applies to

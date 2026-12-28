@@ -2,6 +2,28 @@
 
 What changes in each version of Zenze, for those who use it. While the version is 0.x the API can still change: what needs attention when you upgrade is under **Upgrading**.
 
+## 0.16.0
+
+### Upgrading
+
+- **A join on two typed columns requires the same .NET type**, also when one of them is nullable: `InnerJoin(u, u.Email, o.UserId)`, an `int` with a `long` and two different enumerations no longer compile. A column by name or an expression without a type still joins any column. To compare different types on purpose, pass the condition: `InnerJoin(u, new PredicateCollection().AddRelation(u.Id, o.UserId))`. The same holds for `LeftJoin`, `RightJoin`, `FullJoin` and `Join`, with a table or a subquery.
+- **A join on two columns needs both sides with the same .NET type, or at least one side given as a name or an expression without a type** (`IUntypedExpression`). An operand whose static type is `ISqlExpression` or `ColumnMapBase` therefore joins only a name or an expression without a type; otherwise use `AddRelation`. Your own `ISqlExpression` implementations can implement `IUntypedExpression`.
+- A join of a `string` column with a `string?` one gets the compiler's nullability warning CS8620, as `EqualTo` on the same columns already does.
+- Compile your code again: the signatures of these methods have changed.
+- **The namespace `Zenze.Queries` is split in four**, one for each folder: `Zenze.Queries.Statements` (`Query`, `SelectQuery`, `InsertQuery`, `UpdateQuery`, `DeleteQuery`, `IQuery`), `Zenze.Queries.Clauses` (`JoinType`, `SortDirection`, `SetOperation`), `Zenze.Queries.Modifiers` (`LockMode`, `LockWait`, `OptimizerHint`, `ITableHint`) and `Zenze.Queries.Sessions` (`QuerySession`, `ZenzeSessions`, the registration of the services). Change your `using` directives, and run the scaffold again: the generated code imports the new namespaces.
+- **The index hints of MySQL and MariaDB are in `Zenze.Providers.MySql.Indexes`** (`IndexHint` and the other types of the hints): add that `using`.
+- **The constant `TransactionOptions.InfiniteLockWait` is now `TransactionOptions.INFINITE_LOCK_WAIT`.** Its value does not change.
+- **The abstract class of the mapped columns, `ColumnMap`, is now `ColumnMapBase`**; `ColumnMap<T>` does not change. Run the scaffold again, since the generated code names the class.
+- **`SqlDialectBase.ConvertParameterValue` is now `ToParameterValue`**: rename the override in a dialect of your own.
+- **In `MigrationStoreBase`, `RecordAsync` is now `AddRecordAsync` and `UseSchemaAsync` is now `SetSchemaAsync`**: change the calls, and the override in a store of your own.
+- **In `Zenze.Scaffolding`, three methods have new names**: `SchemaAliasMapping.Validate` is now `Check`, `GeneratedFileWriter.CompareAsync` is now `GetDifferencesAsync` and `GeneratedFileWriter.WriteAsync` is now `SaveAsync`. The command line tool does not change.
+- **The classes of the extension methods are named after the type they extend**, with the database in front in the packages of a database: `IDbSessionExtensions` (was `DbSessionMappingExtensions` and `DbSessionStreamingExtensions`), `QuerySessionExtensions`, `ITypedExpressionExtensions`, `IUntypedExpressionExtensions` and `ISqlExpressionExtensions` (were `ExpressionConditions`, `ExpressionAliases` and `ExpressionTypes`), `TableMapBaseExtensions` (the properties that were in `TableMapNames`), `IServiceCollectionExtensions`, `IHostApplicationBuilderExtensions`, `IHostExtensions`, `IServiceProviderExtensions`, and for a database `...CrudderBaseExtensions`, `...IHostApplicationBuilderExtensions`, `...MigrationOptionsExtensions`, `MySqlSqlExpressionExtensions`, `SqlServerSqlExpressionExtensions`, `MySqlIDbSessionExtensions`, `MySqlOptimizerHintExtensions`, `MySqlUpdateQueryExtensions`, `MySqlDeleteQueryExtensions` and `SqliteUpdateQueryExtensions`. Calls written as extension methods do not change; change the code that names a class, and compile again.
+- **`STRING_AGG` of SQL Server is now written `SqlExpression.StringAgg(...)`**, like the functions of the other databases, instead of `SqlServerExpressions.StringAgg(...)`.
+
+### Fixed
+
+- A table named like a type of `Zenze.Queries.Predicates` (e.g. `operator`) now gets the entity suffix: with relationships, its generated code did not compile. The suffix applies also without relationships: a table that compiled before is renamed when you run the scaffold again, so update the code that names it.
+
 ## 0.15.0 - 2026-12-23
 
 ### Upgrading

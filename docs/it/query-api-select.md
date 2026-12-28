@@ -100,7 +100,7 @@ SelectQuery paidQuery = Query
 | `AddRaw("o.total > o.paid")` | `o.total > o.paid` |
 | `AddNested(condition)` | `(...)`, vedi sotto |
 
-Ogni metodo che prende una colonna la prende come nome o come mappa; con una colonna di una mappa generata il valore deve avere il suo tipo, come nella forma per colonna. `AddRelation` e le join confrontano due colonne senza controllarne i tipi; `a.EqualTo(b)` su due colonne tipizzate controlla che abbiano lo stesso tipo (o lo stesso tipo con e senza NULL). Ogni metodo ha una variante `...Or`, unita alla condizione precedente con `OR`, e una variante `...And`, uguale al metodo; `AddNotLike`, `AddNotBetween`, `AddIsNotNull` e `AddNotExists` completano l'elenco. Con `LikePattern.Escape` e un carattere di escape, i `%`, `_` e `[` (un carattere jolly su SQL Server) di un testo cercato dall'utente valgono come testo, non come caratteri jolly.
+Ogni metodo che prende una colonna la prende come nome o come mappa; con una colonna di una mappa generata il valore deve avere il suo tipo, come nella forma per colonna. `AddRelation` confronta due colonne senza controllarne i tipi; `a.EqualTo(b)` e le join su due colonne tipizzate controllano che abbiano lo stesso tipo (o lo stesso tipo con e senza NULL). Ogni metodo ha una variante `...Or`, unita alla condizione precedente con `OR`, e una variante `...And`, uguale al metodo; `AddNotLike`, `AddNotBetween`, `AddIsNotNull` e `AddNotExists` completano l'elenco. Con `LikePattern.Escape` e un carattere di escape, i `%`, `_` e `[` (un carattere jolly su SQL Server) di un testo cercato dall'utente valgono come testo, non come caratteri jolly.
 
 L'operatore di `AddComparison` è un valore dell'enum `Operator`, `Equals` se omesso (`AddRelation`, che confronta due colonne, prende gli operatori di confronto e `Like`/`NotLike`, e rifiuta gli altri); ognuno ha il suo metodo nella forma per colonna:
 
@@ -160,6 +160,8 @@ where.AddIsNull("o.deleted_at");
 
 Una join prende la tabella, per mappa o per nome con il suo alias, e la condizione: due colonne, oppure una collezione di condizioni per tutto il resto.
 
+Due colonne tipizzate, come quelle delle mappe generate, devono avere lo stesso tipo .NET, anche quando una delle due accetta NULL: `InnerJoin(u, u.Id, o.UserId)` compila con una chiave `int` e una chiave esterna `int?`, `InnerJoin(u, u.Email, o.UserId)` no, e nemmeno un `int` con un `long` o due enumerazioni diverse. Una colonna per nome o un'espressione senza tipo si unisce a qualunque colonna. Per confrontare di proposito colonne di tipi diversi si passa la condizione: `InnerJoin(u, new PredicateCollection().AddRelation(u.Id, o.UserId))`. Una colonna tenuta in una variabile di tipo `ColumnMapBase`, senza il suo tipo .NET, si unisce a una colonna per nome o a un'espressione senza tipo, e per il resto si usa `AddRelation`.
+
 ```csharp
 OrderTableMap o = new("o");
 UserTableMap u = new("u");
@@ -183,4 +185,4 @@ SelectQuery query = Query
 | `InnerJoin((totalsQuery, "t"), "user_id", "o.user_id")` | `INNER JOIN (SELECT user_id FROM orders) AS t ON t.user_id = o.user_id` |
 | `InnerJoin(("users", "u"), "id", "o.user_id").AddTableHint("u", IndexHint.Force("idx_users").ForJoin())` | `INNER JOIN users AS u FORCE INDEX FOR JOIN (idx_users) ON u.id = o.user_id` |
 
-`FullJoin` scrive `FULL JOIN` su PostgreSQL, SQLite e SQL Server (MySQL e MariaDB non lo hanno). `totalsQuery` è una qualsiasi `SelectQuery`, usata come tabella derivata. Gli index hint (`IndexHint.Use`, `Force`, `Ignore` di `Zenze.Providers.MySql`) si aggiungono a una tabella della query, in `From` o in una join, con `AddTableHint("o", IndexHint.Force("idx_users"))` (per alias, nome o mappa); esistono solo su MySQL e MariaDB, mentre SQL Server ha i suoi (`TableHint` di `Zenze.Providers.SqlServer`).
+`FullJoin` scrive `FULL JOIN` su PostgreSQL, SQLite e SQL Server (MySQL e MariaDB non lo hanno). `totalsQuery` è una qualsiasi `SelectQuery`, usata come tabella derivata. Gli index hint (`IndexHint.Use`, `Force`, `Ignore` di `Zenze.Providers.MySql.Indexes`) si aggiungono a una tabella della query, in `From` o in una join, con `AddTableHint("o", IndexHint.Force("idx_users"))` (per alias, nome o mappa); esistono solo su MySQL e MariaDB, mentre SQL Server ha i suoi (`TableHint` di `Zenze.Providers.SqlServer`).

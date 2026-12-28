@@ -4,7 +4,8 @@ using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests;
 
@@ -39,9 +40,9 @@ public sealed class IgnoreTests
     public void WritesTheUpdateWithTheModifierOfTheProvider()
     {
         UpdateQuery Create() => new UpdateQuery().Update("users").Set("email", "b").Where(w => w.AddComparison("id", 1));
-        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", MySqlIgnoreExtensions.Ignore(Create()).GetQuery(MySqlDialect.Instance).query);
+        Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", MySqlUpdateQueryExtensions.Ignore(Create()).GetQuery(MySqlDialect.Instance).query);
         Assert.Equal("UPDATE IGNORE `users` SET `email` = @p0 WHERE `id` = @p1", Create().AddModifier(IgnoreModifier.Instance).GetQuery(MariaDbDialect.Instance).query);
-        Assert.Equal("UPDATE OR IGNORE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", SqliteIgnoreExtensions.Ignore(Create()).GetQuery(SqliteDialect.Instance).query);
+        Assert.Equal("UPDATE OR IGNORE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", SqliteUpdateQueryExtensions.Ignore(Create()).GetQuery(SqliteDialect.Instance).query);
         Assert.Equal("UPDATE \"users\" SET \"email\" = @p0 WHERE \"id\" = @p1", Create().GetQuery(PostgreSqlDialect.Instance).query);
     }
 

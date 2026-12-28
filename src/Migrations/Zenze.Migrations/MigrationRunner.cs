@@ -64,7 +64,7 @@ public sealed partial class MigrationRunner(MigrationOptions options)
         ArgumentNullException.ThrowIfNull(target);
         if (options.LockTimeout < TimeSpan.Zero || options.LockTimeout.TotalSeconds > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(options), options.LockTimeout, "The timeout of the lock must be between 0 and int.MaxValue seconds");
         MigrationStoreBase store = (options.CreateStore ?? throw new InvalidOperationException("Choose the database of the migrations: call UseMySql, UseMariaDb, UsePostgreSql, UseSqlite or UseSqlServer of its package on the options"))(target.Session, options);
-        if (target.Schema != null) await store.UseSchemaAsync(target.Schema, cancellationToken);
+        if (target.Schema != null) await store.SetSchemaAsync(target.Schema, cancellationToken);
         if (options.BeforeApply != null) await options.BeforeApply(target, cancellationToken);
 
         //tengo il lock per tutto il controllo e l'esecuzione, così un'altra istanza non applica gli stessi script insieme a questa
@@ -99,7 +99,7 @@ public sealed partial class MigrationRunner(MigrationOptions options)
                     {
                         await target.Session.ExecuteAsync(batch, null, transactionToken);
                     }
-                    await store.RecordAsync(script, transactionToken);
+                    await store.AddRecordAsync(script, transactionToken);
                     applied++;
                 }, cancellationToken: cancellationToken);
             }

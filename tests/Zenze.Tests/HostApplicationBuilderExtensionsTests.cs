@@ -7,7 +7,7 @@ using Zenze.Orm;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests.Support;
 

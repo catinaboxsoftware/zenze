@@ -3,8 +3,9 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.IntegrationTests;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Queries.Mapping;
 
@@ -11,6 +12,9 @@ namespace Zenze.Queries.Mapping;
 /// <param name="resolveSchema">Resolves a schema request, or null to use references literally</param>
 public sealed class TableMapFactory(QuerySession? session = null, string? schema = null, Func<SchemaResolutionContext, string>? resolveSchema = null)
 {
+    /// <summary>
+    /// Holds the function that resolves the logical schemas, or null to keep them as they are
+    /// </summary>
     private readonly Func<SchemaResolutionContext, string>? _resolver = resolveSchema;
 
     /// <summary>

@@ -7,8 +7,8 @@ using Xunit;
 using Zenze.Orm;
 using Zenze.Orm.MySql;
 using Zenze.Orm.PostgreSql;
-using Zenze.Queries;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;
@@ -18,6 +18,9 @@ namespace Zenze.IntegrationTests;
 /// </summary>
 public static class OrmExtensionsScenario
 {
+    /// <summary>
+    /// Holds the creation date of the rows of the scenario
+    /// </summary>
     private static readonly DateTime _createdAt = new(2026, 1, 1);
 
     /// <summary>

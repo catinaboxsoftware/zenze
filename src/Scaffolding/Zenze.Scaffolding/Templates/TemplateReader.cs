@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Scaffolding.Templates;
 

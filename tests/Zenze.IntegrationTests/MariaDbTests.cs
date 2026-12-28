@@ -13,8 +13,10 @@ using Xunit;
 using Zenze.Migrations.MariaDb;
 using Zenze.Orm;
 using Zenze.Providers.MariaDb;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.Schema;
@@ -255,7 +257,10 @@ public sealed class MariaDbTests(MariaDbFixture db)
             using {{namespaceName}}.Crudders;
             using {{namespaceName}}.Entities;
             using Zenze.Orm;
-            using Zenze.Queries;
+            using Zenze.Queries.Clauses;
+            using Zenze.Queries.Modifiers;
+            using Zenze.Queries.Sessions;
+            using Zenze.Queries.Statements;
 
             namespace {{namespaceName}};
 

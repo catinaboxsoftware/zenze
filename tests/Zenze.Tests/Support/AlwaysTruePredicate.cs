@@ -1,5 +1,5 @@
-using Zenze.Queries;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests.Support;
 

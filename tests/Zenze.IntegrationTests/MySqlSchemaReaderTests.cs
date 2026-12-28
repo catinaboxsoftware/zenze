@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using MySqlConnector;
 using Xunit;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 using Zenze.Scaffolding.MySql;
 using Zenze.Scaffolding.Schema;
 

@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Cli;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.IntegrationTests;
 

@@ -307,7 +307,7 @@ internal static class RowMapper<TRow>
     /// <summary>
     /// Holds the shapes kept, replaced as a whole when one is added, so that a reader never sees a list that changes
     /// </summary>
-    private static Shape[] _shapes = [];
+    private static RowMapperShape<TRow>[] _shapes = [];
 
     /// <summary>
     /// Gets the function that maps the current row of a reader onto objects of the row type, building it the first time the columns of the reader are seen
@@ -316,9 +316,9 @@ internal static class RowMapper<TRow>
     /// <returns>The function that reads the current row</returns>
     internal static Func<DbDataReader, TRow> Get(DbDataReader reader)
     {
-        foreach (Shape shape in Volatile.Read(ref _shapes))
+        foreach (RowMapperShape<TRow> shape in Volatile.Read(ref _shapes))
         {
-            if (shape.Matches(reader)) return shape.Read;
+            if (shape.IsMatch(reader)) return shape.Read;
         }
         string[] names = new string[reader.FieldCount];
         Type[] types = new Type[reader.FieldCount];
@@ -327,52 +327,23 @@ internal static class RowMapper<TRow>
             names[ordinal] = reader.GetName(ordinal);
             types[ordinal] = reader.GetFieldType(ordinal);
         }
-        Shape created = new(names, types, RowMapper.Build<TRow>(reader));
+        RowMapperShape<TRow> created = new(names, types, RowMapper.Build<TRow>(reader));
 
         //aggiungo la forma in una copia dell'elenco, tenendo le ultime se sono troppe
         lock (_lock)
         {
             //se un altro thread ha già aggiunto la stessa forma uso la sua, senza metterla due volte
-            Shape[] current = _shapes;
-            foreach (Shape existing in current)
+            RowMapperShape<TRow>[] current = _shapes;
+            foreach (RowMapperShape<TRow> existing in current)
             {
-                if (existing.Matches(reader)) return existing.Read;
+                if (existing.IsMatch(reader)) return existing.Read;
             }
             int kept = Math.Min(current.Length, MAX_SHAPES - 1);
-            Shape[] next = new Shape[kept + 1];
+            RowMapperShape<TRow>[] next = new RowMapperShape<TRow>[kept + 1];
             Array.Copy(current, current.Length - kept, next, 0, kept);
             next[kept] = created;
             Volatile.Write(ref _shapes, next);
         }
         return created.Read;
-    }
-
-    /// <summary>
-    /// Holds the names and the types of the columns of a result and the function that maps its rows
-    /// </summary>
-    /// <param name="names">The names of the columns, in order</param>
-    /// <param name="types">The types of the columns, in order</param>
-    /// <param name="read">The function that maps the current row</param>
-    private sealed class Shape(string[] names, Type[] types, Func<DbDataReader, TRow> read)
-    {
-        /// <summary>
-        /// Gets the function that maps the current row
-        /// </summary>
-        internal Func<DbDataReader, TRow> Read { get; } = read;
-
-        /// <summary>
-        /// Tells whether a reader has the columns of this shape, with the same names and types in the same order
-        /// </summary>
-        /// <param name="reader">The reader</param>
-        /// <returns>True when the columns are the same</returns>
-        internal bool Matches(DbDataReader reader)
-        {
-            if (reader.FieldCount != names.Length) return false;
-            for (int ordinal = 0; ordinal < names.Length; ordinal++)
-            {
-                if (!string.Equals(reader.GetName(ordinal), names[ordinal], StringComparison.Ordinal) || reader.GetFieldType(ordinal) != types[ordinal]) return false;
-            }
-            return true;
-        }
     }
 }

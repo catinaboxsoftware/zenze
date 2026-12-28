@@ -18,9 +18,11 @@ using Zenze.Migrations;
 using Zenze.Migrations.PostgreSql;
 using Zenze.Orm;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.Scaffolding.Generation;
 using Zenze.Scaffolding.PostgreSql;
 using Zenze.Scaffolding.Schema;
@@ -276,7 +278,10 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
                 using System.Threading.Tasks;
                 using SharedTypes.Data.Enums;
                 using SharedTypes.Data.TableMaps;
-                using Zenze.Queries;
+                using Zenze.Queries.Clauses;
+                using Zenze.Queries.Modifiers;
+                using Zenze.Queries.Sessions;
+                using Zenze.Queries.Statements;
 
                 public static class SharedTypeWriter
                 {
@@ -386,7 +391,10 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
             using Gen.Data.Enums;
             using Zenze.Orm;
             using Zenze.Orm.PostgreSql;
-            using Zenze.Queries;
+            using Zenze.Queries.Clauses;
+            using Zenze.Queries.Modifiers;
+            using Zenze.Queries.Sessions;
+            using Zenze.Queries.Statements;
             using Zenze.Queries.Mapping;
             using Zenze.Queries.Predicates;
 
@@ -485,7 +493,10 @@ public sealed class PostgreSqlTests(PostgreSqlFixture db)
                 using Casts.Data.Entities;
                 using Zenze.Orm;
                 using Zenze.Orm.PostgreSql;
-                using Zenze.Queries;
+                using Zenze.Queries.Clauses;
+                using Zenze.Queries.Modifiers;
+                using Zenze.Queries.Sessions;
+                using Zenze.Queries.Statements;
                 using Zenze.Queries.Mapping;
                 using Zenze.Queries.Predicates;
 

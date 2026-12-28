@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;

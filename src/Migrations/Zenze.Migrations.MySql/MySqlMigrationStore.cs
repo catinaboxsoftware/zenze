@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations.MySql;
 
@@ -28,7 +28,7 @@ public class MySqlMigrationStore(QuerySession session, MigrationOptions options)
     public override async Task ReleaseLockAsync(CancellationToken cancellationToken) => await Session.GetScalarAsync<long?>("SELECT RELEASE_LOCK(@name)", new Dictionary<string, object?> { ["@name"] = Options.LockName }, cancellationToken);
 
     /// <inheritdoc />
-    public override Task UseSchemaAsync(string schema, CancellationToken cancellationToken) => Session.ChangeDatabaseAsync(schema, cancellationToken);
+    public override Task SetSchemaAsync(string schema, CancellationToken cancellationToken) => Session.ChangeDatabaseAsync(schema, cancellationToken);
 
     /// <inheritdoc />
     protected override string GetCreateTableSql() => $"CREATE TABLE IF NOT EXISTS {Session.Dialect.WrapTableName(Options.TableName)} ({Session.Dialect.WrapColumnName("version")} int unsigned NOT NULL, {Session.Dialect.WrapColumnName("hash")} char(64) NOT NULL, {Session.Dialect.WrapColumnName("executionDateTime")} datetime NOT NULL, PRIMARY KEY ({Session.Dialect.WrapColumnName("version")})) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";

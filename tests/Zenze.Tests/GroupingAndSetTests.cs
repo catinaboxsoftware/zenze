@@ -1,8 +1,8 @@
 using System;
 using Xunit;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;
 

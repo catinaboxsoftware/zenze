@@ -5,8 +5,8 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.IntegrationTests;
 
@@ -43,7 +43,7 @@ public static class LockWaitScenario
         Assert.Equal(defaultWait, await ReadWaitAsync(session));
 
         //l'attesa senza limite è accettata dal server, che la rimette come le altre
-        await session.RunInTransactionAsync(_ => Task.CompletedTask, new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.InfiniteLockWait });
+        await session.RunInTransactionAsync(_ => Task.CompletedTask, new TransactionOptions { LockWaitTimeoutMs = TransactionOptions.INFINITE_LOCK_WAIT });
         Assert.Equal(defaultWait, await ReadWaitAsync(session));
 
         //lo stesso per una transazione aperta a mano, e un'azione con la stessa attesa vi si unisce, mentre un'altra attesa o nessuna è rifiutata

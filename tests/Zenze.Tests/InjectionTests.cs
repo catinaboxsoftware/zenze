@@ -3,12 +3,14 @@ using System.Linq;
 using Xunit;
 using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
+using Zenze.Providers.MySql.Indexes;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.Tests.Support;
 
 namespace Zenze.Tests;

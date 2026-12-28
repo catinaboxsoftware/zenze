@@ -28,10 +28,10 @@ public sealed class DriverDependencyTests
     [InlineData(typeof(PostgreSqlDialect))]
     [InlineData(typeof(SqliteDialect))]
     [InlineData(typeof(SqlServerDialect))]
-    [InlineData(typeof(MySqlCrudderExtensions))]
-    [InlineData(typeof(PostgreSqlCrudderExtensions))]
-    [InlineData(typeof(SqliteCrudderExtensions))]
-    [InlineData(typeof(SqlServerCrudderExtensions))]
+    [InlineData(typeof(MySqlCrudderBaseExtensions))]
+    [InlineData(typeof(PostgreSqlCrudderBaseExtensions))]
+    [InlineData(typeof(SqliteCrudderBaseExtensions))]
+    [InlineData(typeof(SqlServerCrudderBaseExtensions))]
     public void PackagesWithoutADriverNameReferenceNoDriver(Type type) => Assert.DoesNotContain(type.Assembly.GetReferencedAssemblies(), reference => reference.Name is "MySqlConnector" or "Npgsql" or "Microsoft.Data.Sqlite" or "Microsoft.Data.SqlClient");
 
     /// <summary>
@@ -40,11 +40,11 @@ public sealed class DriverDependencyTests
     /// <param name="type">The registration extensions</param>
     /// <param name="driver">The assembly of the driver</param>
     [Theory]
-    [InlineData(typeof(MySqlHostApplicationBuilderExtensions), "MySqlConnector")]
-    [InlineData(typeof(MariaDbHostApplicationBuilderExtensions), "MySqlConnector")]
-    [InlineData(typeof(PostgreSqlHostApplicationBuilderExtensions), "Npgsql")]
-    [InlineData(typeof(SqliteHostApplicationBuilderExtensions), "Microsoft.Data.Sqlite")]
-    [InlineData(typeof(SqlServerHostApplicationBuilderExtensions), "Microsoft.Data.SqlClient")]
+    [InlineData(typeof(MySqlIHostApplicationBuilderExtensions), "MySqlConnector")]
+    [InlineData(typeof(MariaDbIHostApplicationBuilderExtensions), "MySqlConnector")]
+    [InlineData(typeof(PostgreSqlIHostApplicationBuilderExtensions), "Npgsql")]
+    [InlineData(typeof(SqliteIHostApplicationBuilderExtensions), "Microsoft.Data.Sqlite")]
+    [InlineData(typeof(SqlServerIHostApplicationBuilderExtensions), "Microsoft.Data.SqlClient")]
     public void RegistrationPackagesReferenceTheirDriver(Type type, string driver)
     {
         Assert.Contains(type.Assembly.GetReferencedAssemblies().Select(reference => reference.Name), name => name == driver);

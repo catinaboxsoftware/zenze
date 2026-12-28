@@ -8,8 +8,8 @@ using Zenze.Migrations.MySql;
 using Zenze.Migrations.PostgreSql;
 using Zenze.Migrations.Sqlite;
 using Zenze.Migrations.SqlServer;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Cli;
 

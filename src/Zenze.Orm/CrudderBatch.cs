@@ -5,8 +5,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Ado;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Orm;
 
@@ -17,7 +18,13 @@ namespace Zenze.Orm;
 /// <param name="session">The database session, with the dialect that builds the queries</param>
 public sealed class CrudderBatch(QuerySession session)
 {
+    /// <summary>
+    /// Holds the reads of the batch, each with the way to run it in the batch and alone
+    /// </summary>
     private readonly List<(SelectQuery Query, Func<DbDataReader, CancellationToken, Task> ReadFrom, Func<CancellationToken, Task> RunAlone)> _reads = [];
+    /// <summary>
+    /// Holds whether the batch has already run
+    /// </summary>
     private bool _isExecuted;
 
     /// <summary>

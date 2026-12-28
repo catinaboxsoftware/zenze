@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Xunit;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.Tests.Support;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;

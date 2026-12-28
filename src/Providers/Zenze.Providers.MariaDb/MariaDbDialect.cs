@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Zenze.Ado;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.MariaDb;
 
@@ -77,5 +79,5 @@ public sealed class MariaDbDialect : MySqlDialect
 
     /// <inheritdoc />
     /// <remarks>MariaDB waits for at most 100,000,000 seconds, less than MySQL, and in strict modes refuses a larger value</remarks>
-    public override string GetLockWaitTimeoutSql(uint milliseconds) => milliseconds == TransactionOptions.InfiniteLockWait ? "SET SESSION innodb_lock_wait_timeout = 100000000" : base.GetLockWaitTimeoutSql(milliseconds);
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => milliseconds == TransactionOptions.INFINITE_LOCK_WAIT ? "SET SESSION innodb_lock_wait_timeout = 100000000" : base.GetLockWaitTimeoutSql(milliseconds);
 }

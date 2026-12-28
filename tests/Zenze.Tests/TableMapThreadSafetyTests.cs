@@ -23,8 +23,8 @@ public sealed class TableMapThreadSafetyTests
         for (int round = 0; round < 200; round++)
         {
             TableMapBase map = new FixtureTableMap("t");
-            IEnumerable<ColumnMap>[] columns = new IEnumerable<ColumnMap>[16];
-            IReadOnlyList<ColumnMap>[] keys = new IReadOnlyList<ColumnMap>[16];
+            IEnumerable<ColumnMapBase>[] columns = new IEnumerable<ColumnMapBase>[16];
+            IReadOnlyList<ColumnMapBase>[] keys = new IReadOnlyList<ColumnMapBase>[16];
             Parallel.For(0, 16, new ParallelOptions { MaxDegreeOfParallelism = 16 }, index =>
             {
                 columns[index] = map.GetColumns();
@@ -56,14 +56,14 @@ public sealed class TableMapThreadSafetyTests
         }
 
         /// <inheritdoc />
-        protected override IEnumerable<ColumnMap> BuildColumns()
+        protected override IEnumerable<ColumnMapBase> BuildColumns()
         {
             _barrier.SignalAndWait(TimeSpan.FromSeconds(10));
             return [new ColumnMap<int>(this, "id"), new ColumnMap<string>(this, "name")];
         }
 
         /// <inheritdoc />
-        protected override IReadOnlyList<ColumnMap> BuildPrimaryKey()
+        protected override IReadOnlyList<ColumnMapBase> BuildPrimaryKey()
         {
             _barrier.SignalAndWait(TimeSpan.FromSeconds(10));
             return [new ColumnMap<int>(this, "id")];
@@ -77,11 +77,11 @@ public sealed class TableMapThreadSafetyTests
     public async Task ThreadsThatBuildTheListsTogetherGetTheSameOne()
     {
         TableMapBase map = new MeetingTableMap();
-        Task<IReadOnlyList<ColumnMap>>[] columns = [Task.Run(() => map.GetColumns()), Task.Run(() => map.GetColumns())];
-        IEnumerable<ColumnMap>[] columnLists = await Task.WhenAll(columns);
+        Task<IReadOnlyList<ColumnMapBase>>[] columns = [Task.Run(() => map.GetColumns()), Task.Run(() => map.GetColumns())];
+        IEnumerable<ColumnMapBase>[] columnLists = await Task.WhenAll(columns);
         Assert.Same(columnLists[0], columnLists[1]);
-        Task<IReadOnlyList<ColumnMap>>[] keys = [Task.Run(() => map.GetPrimaryKey()), Task.Run(() => map.GetPrimaryKey())];
-        IReadOnlyList<ColumnMap>[] keyLists = await Task.WhenAll(keys);
+        Task<IReadOnlyList<ColumnMapBase>>[] keys = [Task.Run(() => map.GetPrimaryKey()), Task.Run(() => map.GetPrimaryKey())];
+        IReadOnlyList<ColumnMapBase>[] keyLists = await Task.WhenAll(keys);
         Assert.Same(keyLists[0], keyLists[1]);
     }
 }

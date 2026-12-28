@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Expressions;
 
@@ -48,14 +49,14 @@ public class SimpleCaseExpression : IUntypedExpression
     /// <param name="value">The value the operand is compared to</param>
     /// <param name="result">The result</param>
     /// <returns>A new expression</returns>
-    public SimpleCaseExpression When(object? value, object? result) => new(Operand, [.. Whens, (SqlExpression.ConvertToArgument(value), SqlExpression.ConvertToArgument(result))], ElseResult);
+    public SimpleCaseExpression When(object? value, object? result) => new(Operand, [.. Whens, (SqlExpression.ToArgument(value), SqlExpression.ToArgument(result))], ElseResult);
 
     /// <summary>
     /// Sets the result when no branch matches: <c>ELSE result</c>
     /// </summary>
     /// <param name="result">The result</param>
     /// <returns>A new expression</returns>
-    public SimpleCaseExpression Else(object? result) => new(Operand, Whens, SqlExpression.ConvertToArgument(result));
+    public SimpleCaseExpression Else(object? result) => new(Operand, Whens, SqlExpression.ToArgument(result));
 
     /// <inheritdoc />
     void IQueryStub.AppendQueryStub(QueryBuildContext ctx)

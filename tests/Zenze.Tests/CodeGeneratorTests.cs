@@ -19,6 +19,17 @@ namespace Zenze.Tests;
 public sealed class CodeGeneratorTests
 {
     /// <summary>
+    /// Checks that a table named like a type of the conditions, which the crudders with relations import, gets the entity suffix.
+    /// </summary>
+    [Fact]
+    public void TableNamedLikeAConditionTypeGetsTheSuffix()
+    {
+        DatabaseSchema schema = new("shop", [new TableSchema("operator", null, [new ColumnSchema("id", "int", typeof(int), false, true, false, null, [])], ["id"], [])]);
+        IReadOnlyList<GeneratedFile> files = new CodeGenerator(new ScaffoldingOptions("Shop.Data")).CreateFiles(schema);
+        Assert.Contains(files, file => file.RelativePath == "Entities/Generated/OperatorEntity.g.cs");
+    }
+
+    /// <summary>
     /// Checks that a table named like the namespace of the enumerations gets the entity suffix, so its crudder does not read the namespace as a type, and the code compiles.
     /// </summary>
     [Fact]
@@ -192,8 +203,8 @@ public sealed class CodeGeneratorTests
         string directory = Path.Combine(Path.GetTempPath(), "zenze-" + Guid.NewGuid().ToString("N"));
         try
         {
-            await GeneratedFileWriter.WriteAsync(directory, [new GeneratedFile("Entities/User.cs", "first", true), new GeneratedFile("TableMaps/OldTableMap.g.cs", "old", false)]);
-            (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.WriteAsync(directory, [new GeneratedFile("Entities/User.cs", "second", true), new GeneratedFile("TableMaps/UserTableMap.g.cs", "map", false)]);
+            await GeneratedFileWriter.SaveAsync(directory, [new GeneratedFile("Entities/User.cs", "first", true), new GeneratedFile("TableMaps/OldTableMap.g.cs", "old", false)]);
+            (IReadOnlyList<string> written, IReadOnlyList<string> deleted) = await GeneratedFileWriter.SaveAsync(directory, [new GeneratedFile("Entities/User.cs", "second", true), new GeneratedFile("TableMaps/UserTableMap.g.cs", "map", false)]);
 
             Assert.Equal("first", await File.ReadAllTextAsync(Path.Combine(directory, "Entities", "User.cs")));
             Assert.Equal(new[] { "TableMaps/UserTableMap.g.cs" }, written);

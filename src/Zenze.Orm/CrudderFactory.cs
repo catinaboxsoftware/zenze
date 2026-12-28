@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Orm;
 

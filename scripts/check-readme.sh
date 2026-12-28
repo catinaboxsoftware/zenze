@@ -74,7 +74,7 @@ using Shop.Data.Crudders;
 using Shop.Data.Entities;
 using Zenze.Orm;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 await using DbDataSource dataSource = SqliteFactory.Instance.CreateDataSource(args[0]);
 await using QuerySession session = new(dataSource, SqliteDialect.Instance);

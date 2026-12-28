@@ -1,8 +1,8 @@
 using System.Linq;
 using Xunit;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;

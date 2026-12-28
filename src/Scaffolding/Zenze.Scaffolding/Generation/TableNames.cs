@@ -8,8 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
 using Zenze.Scaffolding.Schema;
 
 namespace Zenze.Scaffolding.Generation;
@@ -23,24 +23,24 @@ public sealed class TableNames
     /// Holds the namespaces imported by the generated code, and by the implicit usings of a project (System.IO, System.Linq, System.Net.Http):
     /// a class named like a public type of one of them would be an ambiguous reference
     /// </summary>
-    private static readonly HashSet<string> IMPORTED_NAMESPACES = ["System", "System.Collections.Generic", "System.Data.Common", "System.IO", "System.Linq", "System.Net.Http", "System.Threading", "System.Threading.Tasks", "Zenze.Orm", "Zenze.Queries", "Zenze.Queries.Expressions", "Zenze.Queries.Mapping"];
+    private static readonly HashSet<string> _importedNamespaces = ["System", "System.Collections.Generic", "System.Data.Common", "System.IO", "System.Linq", "System.Net.Http", "System.Threading", "System.Threading.Tasks", "Zenze.Orm", "Zenze.Queries.Clauses", "Zenze.Queries.Expressions", "Zenze.Queries.Modifiers", "Zenze.Queries.Predicates", "Zenze.Queries.Sessions", "Zenze.Queries.Statements", "Zenze.Queries.Mapping"];
 
     /// <summary>
     /// Names an entity cannot take, otherwise the generated code would not compile: the public types of the imported namespaces (e.g. <c>Task</c>, <c>Type</c>, <c>Version</c>),
     /// read from the assemblies that contain them, and the namespaces the generated code may resolve instead of the entity
     /// </summary>
-    private static readonly HashSet<string> RESERVED_TYPE_NAMES = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(TableMapBase), typeof(CrudderFactory) }
+    private static readonly HashSet<string> _reservedTypeNames = [.. new[] { typeof(object), typeof(Uri), typeof(Console), typeof(Parallel), typeof(Barrier), typeof(FileSystemWatcher), typeof(Enumerable), typeof(HttpClient), typeof(DbDataReader), typeof(QuerySession), typeof(TableMapBase), typeof(CrudderFactory) }
         .Select(type => type.Assembly)
         .Distinct()
         .SelectMany(assembly => assembly.GetExportedTypes())
-        .Where(type => !type.IsNested && type.Namespace != null && IMPORTED_NAMESPACES.Contains(type.Namespace))
+        .Where(type => !type.IsNested && type.Namespace != null && _importedNamespaces.Contains(type.Namespace))
         .Select(type => type.Name.Split('`')[0])
         .Concat(["System", "Microsoft", "Zenze", "Entities", "TableMaps", "Crudders", "Readers", "Enums", "CopyTo", "Clone", "Hydrate"])];
 
     /// <summary>
     /// Names of members of the generated classes and of <see cref="object"/>: a column with one of these names gets the <c>Column</c> suffix
     /// </summary>
-    private static readonly HashSet<string> RESERVED_MEMBER_NAMES = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "GetName", "GetSchema", "GetAlias", "GetHasTriggers", "BuildColumns", "BuildPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged", "CopyTo", "Clone", "Hydrate", "DefaultSchema", "TypeSchemaReferences", "TableMaps", "GetColumnOrdinal", "GetOriginalValue", "SetOriginalValue", "SetColumn", "SetColumnChange"];
+    private static readonly HashSet<string> _reservedMemberNames = ["Equals", "GetHashCode", "GetType", "ToString", "MemberwiseClone", "Finalize", "Create", "GetColumns", "GetPrimaryKey", "GetName", "GetSchema", "GetAlias", "GetHasTriggers", "BuildColumns", "BuildPrimaryKey", "IsColumnChanged", "ClearChangedColumns", "MarkAllColumnsChanged", "CopyTo", "Clone", "Hydrate", "DefaultSchema", "TypeSchemaReferences", "TableMaps", "GetColumnOrdinal", "GetOriginalValue", "SetOriginalValue", "SetColumn", "SetColumnChange"];
 
     /// <summary>
     /// Computes the names of a table
@@ -65,7 +65,7 @@ public sealed class TableNames
         if (entity.Length == 0) throw new ArgumentException($"The table {table.Name} has no letters or digits for a C# name: choose it in EntityNames", nameof(table));
         string[] namespaceParts = options.Namespace.Split('.');
         //aggiungo il suffisso a un nome in conflitto con un tipo usato dal codice generato o con il namespace, e rifiuto un suffisso che non risolve il conflitto
-        Func<string, bool> isClashing = name => new[] { name, name + "Enums", name + "TableMap", name + (table.IsView ? "Reader" : "Crudder") }.Any(typeName => RESERVED_TYPE_NAMES.Contains(typeName) || namespaceParts.Contains(typeName));
+        Func<string, bool> isClashing = name => new[] { name, name + "Enums", name + "TableMap", name + (table.IsView ? "Reader" : "Crudder") }.Any(typeName => _reservedTypeNames.Contains(typeName) || namespaceParts.Contains(typeName));
         if (isClashing(entity)) entity += options.EntitySuffix;
         if (isClashing(entity)) throw new ArgumentException($"The entity name {entity} of the table {table.Name} clashes with a .NET type used by the generated code or with the namespace: choose another entity suffix, or the name with EntityNames", nameof(options));
         Entity = entity;
@@ -79,7 +79,7 @@ public sealed class TableNames
         foreach (ColumnSchema column in table.Columns)
         {
             string name = CodeNames.GetPascalCase(column.Name);
-            if (name.Length == 0 || name == Entity || name == Enums || name == TableMap || name == Crudder || RESERVED_MEMBER_NAMES.Contains(name)) name += "Column";
+            if (name.Length == 0 || name == Entity || name == Enums || name == TableMap || name == Crudder || _reservedMemberNames.Contains(name)) name += "Column";
             string unique = name;
             for (int i = 2; used.Contains(unique); i++)
             {

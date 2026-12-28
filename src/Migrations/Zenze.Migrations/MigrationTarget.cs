@@ -1,4 +1,4 @@
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations;
 

@@ -5,7 +5,7 @@ using System.Reflection;
 using Xunit;
 using Zenze.Orm;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 

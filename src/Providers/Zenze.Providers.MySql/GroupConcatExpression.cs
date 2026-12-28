@@ -1,6 +1,7 @@
 using System.Collections.Generic;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.MySql;
 

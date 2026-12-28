@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Zenze.Queries.Statements;
 using PredicateOperator = Zenze.Queries.Predicates.Operator;
 
 namespace Zenze.Queries.Predicates;
@@ -65,7 +66,7 @@ internal class Predicate : IPredicate
 
             //scrivo un parametro per ogni valore, e così com'è un valore che è un'espressione (ad esempio il cast di una colonna tipizzata)
             LeftOperand?.AppendTo(ctx);
-            ctx.Sql.Append(' ').Append(ConvertOperatorToString(Operator.Value)).Append(" (");
+            ctx.Sql.Append(' ').Append(ToOperatorText(Operator.Value)).Append(" (");
             for (int i = 0; i < values.Count; i++)
             {
                 if (i > 0) ctx.Sql.Append(", ");
@@ -83,7 +84,7 @@ internal class Predicate : IPredicate
 
             if (Operator != null)
             {
-                ctx.Sql.Append(' ').Append(ConvertOperatorToString(Operator.Value));
+                ctx.Sql.Append(' ').Append(ToOperatorText(Operator.Value));
                 if (!isUnary) ctx.Sql.Append(' ');
             }
 
@@ -98,7 +99,7 @@ internal class Predicate : IPredicate
     /// <param name="op">The operator enum value</param>
     /// <returns>The string representation of the operator</returns>
     /// <exception cref="InvalidOperationException">Thrown when an unsupported operator is encountered</exception>
-    private static string ConvertOperatorToString(Operator op)
+    private static string ToOperatorText(Operator op)
     {
         return op switch
         {

@@ -5,9 +5,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Ado;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Providers.MySql;
 
@@ -135,7 +138,7 @@ public class MySqlDialect : SqlDialectBase
 
     /// <inheritdoc />
     /// <remarks>MySQL waits for a row lock for a number of seconds (<c>innodb_lock_wait_timeout</c>, at most 1,073,741,824): the wait is rounded up to whole seconds, and the limit stands for waiting without one</remarks>
-    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET SESSION innodb_lock_wait_timeout = {(milliseconds == TransactionOptions.InfiniteLockWait ? 1073741824 : (milliseconds + 999) / 1000)}";
+    public override string GetLockWaitTimeoutSql(uint milliseconds) => $"SET SESSION innodb_lock_wait_timeout = {(milliseconds == TransactionOptions.INFINITE_LOCK_WAIT ? 1073741824 : (milliseconds + 999) / 1000)}";
 
     /// <inheritdoc />
     public override string? GetLockWaitTimeoutRestoreSql() => "SET SESSION innodb_lock_wait_timeout = DEFAULT";

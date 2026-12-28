@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Xunit;
 using Zenze.Cli;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.IntegrationTests;
 
@@ -28,7 +28,10 @@ public static class GeneratedWritesScenario
         using Writes.Data.Entities;
         using Zenze.Ado;
         using Zenze.Orm;
-        using Zenze.Queries;
+        using Zenze.Queries.Clauses;
+        using Zenze.Queries.Modifiers;
+        using Zenze.Queries.Sessions;
+        using Zenze.Queries.Statements;
         using Zenze.Queries.Predicates;
 
         public static class WritesRunner
@@ -421,7 +424,10 @@ public static class GeneratedWritesScenario
         using Writes.Data.Crudders;
         using Writes.Data.Entities;
         using Zenze.Orm;
-        using Zenze.Queries;
+        using Zenze.Queries.Clauses;
+        using Zenze.Queries.Modifiers;
+        using Zenze.Queries.Sessions;
+        using Zenze.Queries.Statements;
 
         public static class AutomaticRunner
         {

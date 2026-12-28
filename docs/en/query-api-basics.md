@@ -14,10 +14,14 @@ A query is an object that describes a statement: you create it, add its clauses 
 The types are in these namespaces:
 
 ```csharp
-using Zenze.Queries;               // the queries, Query, QuerySession, JoinType, SortDirection, LockWait, OptimizerHint
+using Zenze.Queries.Statements;    // the queries and Query
+using Zenze.Queries.Clauses;       // JoinType, SortDirection
+using Zenze.Queries.Modifiers;     // LockWait, OptimizerHint
+using Zenze.Queries.Sessions;      // QuerySession and the registration of the services
 using Zenze.Queries.Expressions;   // SqlExpression (functions, CASE...) and SqlWindow (window functions)
 using Zenze.Queries.Predicates;    // PredicateCollection, Operator, LikePattern
 using Zenze.Providers.MySql;       // MySqlDialect, and the MySQL and MariaDB functions and hints (JsonExtract, GroupConcat, OptimizerHint.MaxExecutionTime...)
+using Zenze.Providers.MySql.Indexes; // the index hints (IndexHint)
 ```
 
 ## Creating a query
@@ -57,7 +61,7 @@ SelectQuery sameQuery = new SelectQuery()
     .Where(o.Status.EqualTo("new"));
 ```
 
-If your application has its own `Query` type, qualify one of the two or use an alias (`using ZenzeQuery = Zenze.Queries.Query;`).
+If your application has its own `Query` type, qualify one of the two or use an alias (`using ZenzeQuery = Zenze.Queries.Statements.Query;`).
 
 The methods only record what you pass and check their arguments at once; the names of the mapped tables and columns and the sequences (the items of `Rows`, the lists of `In`, the condition collections) are read when the query is built.
 

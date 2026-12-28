@@ -1,5 +1,5 @@
 using Zenze.Migrations.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Migrations.MariaDb;
 

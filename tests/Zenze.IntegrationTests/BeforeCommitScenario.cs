@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 
 namespace Zenze.IntegrationTests;

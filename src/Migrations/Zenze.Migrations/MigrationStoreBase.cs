@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Migrations;
 
@@ -49,7 +50,7 @@ public abstract class MigrationStoreBase(QuerySession session, MigrationOptions 
     /// <param name="schema">The schema</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The task</returns>
-    public abstract Task UseSchemaAsync(string schema, CancellationToken cancellationToken);
+    public abstract Task SetSchemaAsync(string schema, CancellationToken cancellationToken);
 
     /// <summary>
     /// Divides a script in the parts to run one after the other, in the same transaction: by default the whole script, which the database runs as it is
@@ -107,7 +108,7 @@ public abstract class MigrationStoreBase(QuerySession session, MigrationOptions 
     /// <param name="script">The script</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The task</returns>
-    public async Task RecordAsync(MigrationScript script, CancellationToken cancellationToken)
+    public async Task AddRecordAsync(MigrationScript script, CancellationToken cancellationToken)
     {
         InsertQuery recordQuery = Query
             .InsertInto(Options.TableName)

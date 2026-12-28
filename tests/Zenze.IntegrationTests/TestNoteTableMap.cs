@@ -39,8 +39,8 @@ public sealed class TestNoteTableMap : TableMapBase, ITableMap<TestNoteTableMap>
     public static TestNoteTableMap Create(string? alias, string? schema) => new(alias, schema);
 
     /// <inheritdoc />
-    protected override IEnumerable<ColumnMap> BuildColumns() => [Id, TemplateId, Active];
+    protected override IEnumerable<ColumnMapBase> BuildColumns() => [Id, TemplateId, Active];
 
     /// <inheritdoc />
-    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [Id];
+    protected override IReadOnlyList<ColumnMapBase> BuildPrimaryKey() => [Id];
 }

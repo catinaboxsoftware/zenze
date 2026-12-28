@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.Tests.Support;
 
@@ -36,7 +36,7 @@ public sealed class PairCrudder : CrudderBase<PairCrudder, PairTableMap, PairEnt
     protected override Func<DbDataReader, PairEntity> CreateRowReader(DbDataReader reader) => row => new PairEntity { First = row.GetInt32(0), Second = row.GetInt32(1) };
 
     /// <inheritdoc />
-    protected override object? GetColumnValue(PairEntity entity, ColumnMap column, bool useDbValue) => column.Name switch
+    protected override object? GetColumnValue(PairEntity entity, ColumnMapBase column, bool useDbValue) => column.Name switch
     {
         "first" => entity.First,
         "second" => entity.Second,

@@ -1,9 +1,9 @@
 using System;
 using Xunit;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Tests;
 

@@ -41,7 +41,10 @@ The namespaces to import, besides those three:
 | Namespace | What it has |
 |---|---|
 | `Zenze.Orm` | `CrudderFactory`, `ICrudderHook`, `ConcurrencyException`, `AddZenzeOrm` |
-| `Zenze.Queries` | `QuerySession`, `Query`, `SelectQuery`, `UpdateQuery`, `SortDirection`, `LockMode` |
+| `Zenze.Queries.Statements` | `Query`, `SelectQuery`, `UpdateQuery` |
+| `Zenze.Queries.Clauses` | `SortDirection`, `JoinType` |
+| `Zenze.Queries.Modifiers` | `LockMode`, `LockWait` |
+| `Zenze.Queries.Sessions` | `QuerySession` |
 | `Zenze.Queries.Predicates` | `PredicateCollection`, `Operator`, `LikePattern`, `EqualTo` and the other conditions |
 | `Zenze.Queries.Expressions` | `SqlExpression` |
 | `Zenze.Providers.MySql`, or the one of your database | `AddZenzeMySql` |
@@ -122,6 +125,7 @@ public sealed class UserTotals(QuerySession session)
 }
 ```
 
+- Joins: `InnerJoin(table, column1, column2)`; two typed columns must have the same .NET type (nullable or not). To compare different types, pass a condition: `new PredicateCollection().AddRelation(column1, column2)`.
 - Conditions: `column.EqualTo(v)`, `.GreaterThan(v)`, joined with `.AddAnd(...)` and `.AddOr(...)`; or a `PredicateCollection` with `AddComparison(column, v, Operator.LessThan)`, `AddComparison(column, list, Operator.In)` and `AddLike`. An empty list in `In` finds nothing.
 - Writes without entities: `new UpdateQuery().Update(o).Set(o.Status, "paid").Where(...)`, `new DeleteQuery().From(o).Where(...)`, `new InsertQuery().Into(o).Value(o.Total, 10m)`, run with `session.ExecuteAsync(query)`.
 - SQL text: `session.GetRowsAsync<T>(sql, parameters)` with a `Dictionary<string, object?>` and `@name` in the text.

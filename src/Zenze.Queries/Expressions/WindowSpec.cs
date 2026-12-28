@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using Zenze.Queries.Clauses;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Expressions;
 

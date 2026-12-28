@@ -4,8 +4,9 @@ using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenze.Orm;
-using Zenze.Queries;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.TestFixtures;
 
@@ -63,7 +64,7 @@ public sealed partial class FixtureCrudder : CrudderBase<FixtureCrudder, Fixture
     }
 
     /// <inheritdoc />
-    protected override object? GetColumnValue(FixtureEntity entity, ColumnMap column, bool useDbValue) => column.Name switch
+    protected override object? GetColumnValue(FixtureEntity entity, ColumnMapBase column, bool useDbValue) => column.Name switch
     {
         "id" => entity.Id,
         "name" => entity.Name,

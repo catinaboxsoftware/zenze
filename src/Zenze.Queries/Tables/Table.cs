@@ -1,5 +1,7 @@
 using System;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Tables;
 

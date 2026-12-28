@@ -6,11 +6,14 @@ using System.Threading.Tasks;
 using Xunit;
 using Zenze.Ado;
 using Zenze.Providers.SqlServer;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Dialects;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
@@ -138,7 +141,7 @@ public sealed class SqlServerDialectTests
             (SqlExpression.Cast("a", SqlDataType.Date), "CAST([a] AS date)"), (SqlExpression.Cast("a", SqlDataType.DateTime), "CAST([a] AS datetime2)"),
             (SqlExpression.Func("ROUND", SqlExpression.Column("a")), "ROUND([a], 0)"), (SqlExpression.Func("MOD", SqlExpression.Column("a"), SqlExpression.Int(2)), "([a] % 2)"),
             (SqlExpression.Func("COALESCE", SqlExpression.Column("a"), SqlExpression.Int(2)), "COALESCE([a], 2)"),
-            (SqlServerExpressions.StringAgg("a", ", "), "STRING_AGG([a], N', ')"), (SqlServerExpressions.StringAgg("a", "'").OrderBy("b").OrderBy("c", SortDirection.Descending), "STRING_AGG([a], N'''') WITHIN GROUP (ORDER BY [b] ASC, [c] DESC)")
+            (SqlExpression.StringAgg("a", ", "), "STRING_AGG([a], N', ')"), (SqlExpression.StringAgg("a", "'").OrderBy("b").OrderBy("c", SortDirection.Descending), "STRING_AGG([a], N'''') WITHIN GROUP (ORDER BY [b] ASC, [c] DESC)")
         ];
         Assert.All(cases, item => Assert.Equal($"SELECT {item.Sql} FROM [t]", GetSql(new SelectQuery().Select(item.Expression).From("t"))));
         Assert.Throws<NotSupportedException>(() => GetSql(new SelectQuery().Select(SqlExpression.NthValueOver("a", 2, SqlWindow.OrderBy("b"))).From("t")));
@@ -163,7 +166,7 @@ public sealed class SqlServerDialectTests
     [Fact]
     public void GivesTheParametersTheirType()
     {
-        object? Convert(object? value) => SqlServerDialect.Instance.ConvertParameterValue(value);
+        object? Convert(object? value) => SqlServerDialect.Instance.ToParameterValue(value);
         Assert.Equal(new DbParameterValue("a", DbType.String) { Size = 4000 }, Convert("a"));
         Assert.Equal(-1, (Convert(new string('x', 4001)) as DbParameterValue)?.Size);
         Assert.Equal(new DbParameterValue(5L, DbType.Int64), Convert(5u));
@@ -222,9 +225,9 @@ public sealed class SqlServerDialectTests
         public ColumnMap<int> Id { get; }
 
         /// <inheritdoc />
-        protected override IEnumerable<ColumnMap> BuildColumns() => [Id];
+        protected override IEnumerable<ColumnMapBase> BuildColumns() => [Id];
 
         /// <inheritdoc />
-        protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => [Id];
+        protected override IReadOnlyList<ColumnMapBase> BuildPrimaryKey() => [Id];
     }
 }

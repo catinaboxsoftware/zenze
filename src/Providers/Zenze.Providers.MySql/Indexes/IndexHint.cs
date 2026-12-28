@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Zenze.Queries;
+using Zenze.Queries.Modifiers;
+using Zenze.Queries.Statements;
 
-namespace Zenze.Providers.MySql;
+namespace Zenze.Providers.MySql.Indexes;
 
 /// <summary>
 /// Represents the index hints of a table, added to the table of a query

@@ -11,6 +11,9 @@ namespace Zenze.Tests;
 /// </summary>
 public sealed class ConcurrencyColumnsTests
 {
+    /// <summary>
+    /// Holds the key column of the tables of the tests
+    /// </summary>
     private static readonly ColumnSchema _id = new("id", "int", typeof(int), false, true, false, null, []);
 
     /// <summary>

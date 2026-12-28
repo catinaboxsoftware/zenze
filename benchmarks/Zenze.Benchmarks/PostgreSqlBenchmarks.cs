@@ -11,8 +11,9 @@ using Npgsql;
 using Testcontainers.PostgreSql;
 using Zenze.Orm;
 using Zenze.Providers.PostgreSql;
-using Zenze.Queries;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Sessions;
 using Zenze.TestFixtures;
 
 namespace Zenze.Benchmarks;
@@ -94,7 +95,7 @@ public class PostgreSqlBenchmarks
     /// Reads one row by key with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("OneRow")]
-    public async Task<FixtureEntity?> OneRow_Zenze()
+    public async Task<FixtureEntity?> OneRow_ZenzeAsync()
     {
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
@@ -105,7 +106,7 @@ public class PostgreSqlBenchmarks
     /// Reads one row by key with Dapper
     /// </summary>
     [Benchmark, BenchmarkCategory("OneRow")]
-    public async Task<Row?> OneRow_Dapper()
+    public async Task<Row?> OneRow_DapperAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         return await connection.QuerySingleOrDefaultAsync<Row>($"SELECT id AS Id, name AS Name, notes AS Notes, created_at AS CreatedAt, status AS Status, updated_at AS UpdatedAt, name_length AS NameLength FROM template WHERE id = @id", new { id = 5000 });
@@ -115,7 +116,7 @@ public class PostgreSqlBenchmarks
     /// Reads one row by key with EF Core, without tracking
     /// </summary>
     [Benchmark, BenchmarkCategory("OneRow")]
-    public async Task<Row?> OneRow_EfCore()
+    public async Task<Row?> OneRow_EfCoreAsync()
     {
         await using BenchContext context = new(CreateOptions());
         return await context.Rows.AsNoTracking().FirstOrDefaultAsync(r => r.Id == 5000);
@@ -125,7 +126,7 @@ public class PostgreSqlBenchmarks
     /// Reads one row by key with ADO.NET
     /// </summary>
     [Benchmark, BenchmarkCategory("OneRow")]
-    public async Task<Row?> OneRow_Ado()
+    public async Task<Row?> OneRow_AdoAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         await using NpgsqlCommand command = new($"SELECT {COLUMNS} FROM template WHERE id = $1", connection);
@@ -138,7 +139,7 @@ public class PostgreSqlBenchmarks
     /// Reads one hundred rows with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Hundred")]
-    public async Task<List<FixtureEntity>> Hundred_Zenze()
+    public async Task<List<FixtureEntity>> Hundred_ZenzeAsync()
     {
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
@@ -150,7 +151,7 @@ public class PostgreSqlBenchmarks
     /// Reads one hundred rows with Dapper
     /// </summary>
     [Benchmark, BenchmarkCategory("Hundred")]
-    public async Task<List<Row>> Hundred_Dapper()
+    public async Task<List<Row>> Hundred_DapperAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         return (await connection.QueryAsync<Row>("SELECT id AS Id, name AS Name, notes AS Notes, created_at AS CreatedAt, status AS Status, updated_at AS UpdatedAt, name_length AS NameLength FROM template WHERE id <= @max ORDER BY id", new { max = 100 })).AsList();
@@ -160,7 +161,7 @@ public class PostgreSqlBenchmarks
     /// Reads one hundred rows with EF Core, without tracking
     /// </summary>
     [Benchmark, BenchmarkCategory("Hundred")]
-    public async Task<List<Row>> Hundred_EfCore()
+    public async Task<List<Row>> Hundred_EfCoreAsync()
     {
         await using BenchContext context = new(CreateOptions());
         return await context.Rows.AsNoTracking().Where(r => r.Id <= 100).OrderBy(r => r.Id).ToListAsync();
@@ -170,13 +171,13 @@ public class PostgreSqlBenchmarks
     /// Reads one hundred rows with ADO.NET
     /// </summary>
     [Benchmark, BenchmarkCategory("Hundred")]
-    public async Task<List<Row>> Hundred_Ado() => await ReadManyAsync(100);
+    public async Task<List<Row>> Hundred_AdoAsync() => await ReadManyAsync(100);
 
     /// <summary>
     /// Reads ten thousand rows with Zenze
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("TenThousand")]
-    public async Task<List<FixtureEntity>> TenThousand_Zenze()
+    public async Task<List<FixtureEntity>> TenThousand_ZenzeAsync()
     {
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
@@ -187,7 +188,7 @@ public class PostgreSqlBenchmarks
     /// Reads ten thousand rows with Dapper
     /// </summary>
     [Benchmark, BenchmarkCategory("TenThousand")]
-    public async Task<List<Row>> TenThousand_Dapper()
+    public async Task<List<Row>> TenThousand_DapperAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         return (await connection.QueryAsync<Row>("SELECT id AS Id, name AS Name, notes AS Notes, created_at AS CreatedAt, status AS Status, updated_at AS UpdatedAt, name_length AS NameLength FROM template ORDER BY id")).AsList();
@@ -197,7 +198,7 @@ public class PostgreSqlBenchmarks
     /// Reads ten thousand rows with EF Core, without tracking
     /// </summary>
     [Benchmark, BenchmarkCategory("TenThousand")]
-    public async Task<List<Row>> TenThousand_EfCore()
+    public async Task<List<Row>> TenThousand_EfCoreAsync()
     {
         await using BenchContext context = new(CreateOptions());
         return await context.Rows.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
@@ -207,13 +208,13 @@ public class PostgreSqlBenchmarks
     /// Reads ten thousand rows with ADO.NET
     /// </summary>
     [Benchmark, BenchmarkCategory("TenThousand")]
-    public async Task<List<Row>> TenThousand_Ado() => await ReadManyAsync(10000);
+    public async Task<List<Row>> TenThousand_AdoAsync() => await ReadManyAsync(10000);
 
     /// <summary>
     /// Inserts one row with Zenze, reading back the generated key and the defaults
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Insert")]
-    public async Task<int> Insert_Zenze()
+    public async Task<int> Insert_ZenzeAsync()
     {
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
@@ -224,7 +225,7 @@ public class PostgreSqlBenchmarks
     /// Inserts one row with Dapper, reading back the key
     /// </summary>
     [Benchmark, BenchmarkCategory("Insert")]
-    public async Task<int> Insert_Dapper()
+    public async Task<int> Insert_DapperAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         return await connection.ExecuteScalarAsync<int>("INSERT INTO template (name, notes, created_at) VALUES (@name, @notes, @created) RETURNING id", new { name = "n" + _counter++, notes = "x", created = new DateTime(2026, 1, 1) });
@@ -234,7 +235,7 @@ public class PostgreSqlBenchmarks
     /// Inserts one row with EF Core, reading back the generated key, the defaults and the computed column
     /// </summary>
     [Benchmark, BenchmarkCategory("Insert")]
-    public async Task<int> Insert_EfCore()
+    public async Task<int> Insert_EfCoreAsync()
     {
         await using BenchContext context = new(CreateOptions());
         Row slim = new() { Name = "n" + _counter++, Notes = "x", CreatedAt = new DateTime(2026, 1, 1) };
@@ -247,7 +248,7 @@ public class PostgreSqlBenchmarks
     /// Inserts one row with ADO.NET, reading back the key
     /// </summary>
     [Benchmark, BenchmarkCategory("Insert")]
-    public async Task<int> Insert_Ado()
+    public async Task<int> Insert_AdoAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         await using NpgsqlCommand command = new("INSERT INTO template (name, notes, created_at) VALUES ($1, $2, $3) RETURNING id", connection);
@@ -261,7 +262,7 @@ public class PostgreSqlBenchmarks
     /// Reads a row, changes the notes and saves it with Zenze, which writes only the changed column
     /// </summary>
     [Benchmark(Baseline = true), BenchmarkCategory("Update")]
-    public async Task<int> Update_Zenze()
+    public async Task<int> Update_ZenzeAsync()
     {
         await using QuerySession session = new(DataSource, PostgreSqlDialect.Instance);
         FixtureCrudder crudder = new CrudderFactory(session).Create<FixtureCrudder>();
@@ -275,7 +276,7 @@ public class PostgreSqlBenchmarks
     /// Reads a row, changes the notes and saves it with Dapper
     /// </summary>
     [Benchmark, BenchmarkCategory("Update")]
-    public async Task<int> Update_Dapper()
+    public async Task<int> Update_DapperAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         Row row = await connection.QuerySingleAsync<Row>("SELECT id AS Id, name AS Name, notes AS Notes, created_at AS CreatedAt, status AS Status, updated_at AS UpdatedAt, name_length AS NameLength FROM template WHERE id = @id", new { id = 7000 });
@@ -286,7 +287,7 @@ public class PostgreSqlBenchmarks
     /// Reads a row, changes the notes and saves it with EF Core, which tracks the change
     /// </summary>
     [Benchmark, BenchmarkCategory("Update")]
-    public async Task<int> Update_EfCore()
+    public async Task<int> Update_EfCoreAsync()
     {
         await using BenchContext context = new(CreateOptions());
         Row row = await context.Rows.SingleAsync(r => r.Id == 7000);
@@ -298,7 +299,7 @@ public class PostgreSqlBenchmarks
     /// Reads a row, changes the notes and saves it with ADO.NET
     /// </summary>
     [Benchmark, BenchmarkCategory("Update")]
-    public async Task<int> Update_Ado()
+    public async Task<int> Update_AdoAsync()
     {
         await using NpgsqlConnection connection = await DataSource.OpenConnectionAsync();
         await using (NpgsqlCommand read = new($"SELECT {COLUMNS} FROM template WHERE id = $1", connection))
@@ -318,7 +319,7 @@ public class PostgreSqlBenchmarks
     /// Reads one row by key with EF Core tuned: pooled context and compiled query
     /// </summary>
     [Benchmark, BenchmarkCategory("OneRow")]
-    public async Task<Row?> OneRow_EfCoreTuned()
+    public async Task<Row?> OneRow_EfCoreTunedAsync()
     {
         await using BenchContext context = Pool.CreateDbContext();
         return await TunedEf.OneRowAsync(context, 5000);
@@ -328,7 +329,7 @@ public class PostgreSqlBenchmarks
     /// Reads one hundred rows with EF Core tuned: pooled context and compiled query
     /// </summary>
     [Benchmark, BenchmarkCategory("Hundred")]
-    public async Task<List<Row>> Hundred_EfCoreTuned()
+    public async Task<List<Row>> Hundred_EfCoreTunedAsync()
     {
         await using BenchContext context = Pool.CreateDbContext();
         return await TunedEf.UpToAsync(context, 100);
@@ -338,7 +339,7 @@ public class PostgreSqlBenchmarks
     /// Reads ten thousand rows with EF Core tuned: pooled context and compiled query
     /// </summary>
     [Benchmark, BenchmarkCategory("TenThousand")]
-    public async Task<List<Row>> TenThousand_EfCoreTuned()
+    public async Task<List<Row>> TenThousand_EfCoreTunedAsync()
     {
         await using BenchContext context = Pool.CreateDbContext();
         return await TunedEf.AllAsync(context);
@@ -348,7 +349,7 @@ public class PostgreSqlBenchmarks
     /// Inserts one row with EF Core tuned: pooled context
     /// </summary>
     [Benchmark, BenchmarkCategory("Insert")]
-    public async Task<int> Insert_EfCoreTuned()
+    public async Task<int> Insert_EfCoreTunedAsync()
     {
         await using BenchContext context = Pool.CreateDbContext();
         return await TunedEf.InsertAsync(context, "n" + _counter++);
@@ -358,7 +359,7 @@ public class PostgreSqlBenchmarks
     /// Reads a row, changes the notes and saves it with EF Core tuned: pooled context and compiled query
     /// </summary>
     [Benchmark, BenchmarkCategory("Update")]
-    public async Task<int> Update_EfCoreTuned()
+    public async Task<int> Update_EfCoreTunedAsync()
     {
         await using BenchContext context = Pool.CreateDbContext();
         return await TunedEf.UpdateAsync(context, 7000, "u" + _counter++);

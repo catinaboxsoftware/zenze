@@ -18,12 +18,12 @@ public static class GeneratedFileWriter
     /// <summary>
     /// Holds the folders that contain only generated files (<c>.g.cs</c>) in the ORM mode, relative to the output directory
     /// </summary>
-    private static readonly string[] ORM_FOLDERS = ["Entities/Generated", "Enums", "TableMaps", "Crudders/Generated", "Readers/Generated"];
+    private static readonly string[] _ormFolders = ["Entities/Generated", "Enums", "TableMaps", "Crudders/Generated", "Readers/Generated"];
 
     /// <summary>
     /// Holds the folders that contain only generated files in the query mode: the folders of the entities and the crudders are left as they are
     /// </summary>
-    private static readonly string[] QUERY_FOLDERS = ["Enums", "TableMaps"];
+    private static readonly string[] _queryFolders = ["Enums", "TableMaps"];
 
     /// <summary>
     /// Writes files to a directory, creating the folders they need, and deletes the generated files left by a previous generation that are no longer produced
@@ -33,7 +33,7 @@ public static class GeneratedFileWriter
     /// <param name="mode">The mode the files were generated with, which says the folders whose old generated files are deleted</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The paths of the files written and deleted, relative to the directory; the parts written by hand that already exist are left out</returns>
-    public static async Task<(IReadOnlyList<string> Written, IReadOnlyList<string> Deleted)> WriteAsync(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode = ScaffoldMode.Orm, CancellationToken cancellationToken = default)
+    public static async Task<(IReadOnlyList<string> Written, IReadOnlyList<string> Deleted)> SaveAsync(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode = ScaffoldMode.Orm, CancellationToken cancellationToken = default)
     {
         //scrivo i file, senza mai sovrascrivere la parte scritta a mano, che contiene il codice di chi usa le classi
         List<string> written = [];
@@ -63,7 +63,7 @@ public static class GeneratedFileWriter
     /// <param name="mode">The mode the files were generated with, which says the folders whose old generated files count</param>
     /// <param name="cancellationToken">Cancels the operation</param>
     /// <returns>The paths of the files to write, missing or different, and of the ones to delete, relative to the directory; both empty when the code is up to date</returns>
-    public static async Task<(IReadOnlyList<string> Outdated, IReadOnlyList<string> Obsolete)> CompareAsync(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode = ScaffoldMode.Orm, CancellationToken cancellationToken = default)
+    public static async Task<(IReadOnlyList<string> Outdated, IReadOnlyList<string> Obsolete)> GetDifferencesAsync(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode = ScaffoldMode.Orm, CancellationToken cancellationToken = default)
     {
         List<string> outdated = [];
         foreach (GeneratedFile file in files.Where(file => !file.IsUserFile))
@@ -84,7 +84,7 @@ public static class GeneratedFileWriter
     private static IReadOnlyList<string> GetObsoleteFiles(string directory, IReadOnlyList<GeneratedFile> files, ScaffoldMode mode)
     {
         HashSet<string> generated = new(files.Select(file => file.RelativePath), StringComparer.OrdinalIgnoreCase);
-        return [.. (mode == ScaffoldMode.Orm ? ORM_FOLDERS : QUERY_FOLDERS)
+        return [.. (mode == ScaffoldMode.Orm ? _ormFolders : _queryFolders)
             .Select(folder => Path.Combine(directory, folder.Replace('/', Path.DirectorySeparatorChar)))
             .Where(Directory.Exists)
             .SelectMany(folder => Directory.GetFiles(folder, "*.g.cs"))

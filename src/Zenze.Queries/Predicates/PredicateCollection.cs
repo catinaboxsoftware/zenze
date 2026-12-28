@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Predicates;
 

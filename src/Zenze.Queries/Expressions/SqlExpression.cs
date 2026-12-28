@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Expressions;
 
@@ -14,7 +15,7 @@ namespace Zenze.Queries.Expressions;
 /// </summary>
 /// <remarks>
 /// <para>Arguments: a <see cref="string"/> argument in a column position is a column name; an <see cref="ISqlExpression"/> argument
-/// (an <see cref="ColumnMap"/>, another expression, ...) is written as-is. Where a method takes values (<see cref="object"/> parameters),
+/// (an <see cref="ColumnMapBase"/>, another expression, ...) is written as-is. Where a method takes values (<see cref="object"/> parameters),
 /// an <see cref="ISqlExpression"/> is written as-is, an <see cref="IQuery"/> as a subquery, anything else as a parameter.</para>
 /// <para>Functions whose syntax differs between databases (<see cref="Concat(string[])"/>, <see cref="Length(string)"/>,
 /// <see cref="Substring(string, int, int?)"/>, ...) are written by the dialect.</para>
@@ -54,7 +55,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Count(ColumnMap column, bool distinct = false) => Count((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Count(ColumnMapBase column, bool distinct = false) => Count((ISqlExpression)column, distinct);
 
     /// <summary>
     /// Creates SUM(column)
@@ -75,7 +76,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Sum(ColumnMap column, bool distinct = false) => Sum((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Sum(ColumnMapBase column, bool distinct = false) => Sum((ISqlExpression)column, distinct);
 
     /// <summary>
     /// Creates AVG(column)
@@ -96,7 +97,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="distinct">Whether to aggregate distinct values</param>
-    public static AggregateFunctionExpression Avg(ColumnMap column, bool distinct = false) => Avg((ISqlExpression)column, distinct);
+    public static AggregateFunctionExpression Avg(ColumnMapBase column, bool distinct = false) => Avg((ISqlExpression)column, distinct);
 
     /// <summary>
     /// Creates MIN(column)
@@ -114,7 +115,7 @@ public static class SqlExpression
     /// Creates a MIN call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static AggregateFunctionExpression Min(ColumnMap column) => Min((ISqlExpression)column);
+    public static AggregateFunctionExpression Min(ColumnMapBase column) => Min((ISqlExpression)column);
 
     /// <summary>
     /// Creates MAX(column)
@@ -132,7 +133,7 @@ public static class SqlExpression
     /// Creates a MAX call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static AggregateFunctionExpression Max(ColumnMap column) => Max((ISqlExpression)column);
+    public static AggregateFunctionExpression Max(ColumnMapBase column) => Max((ISqlExpression)column);
 
     /// <summary>
     /// Creates GROUPING(columns): 1 in the super-aggregate rows added by <c>WithRollup()</c> where the column is rolled up, 0 otherwise,
@@ -153,7 +154,7 @@ public static class SqlExpression
     /// Creates a GROUPING call on mapped columns
     /// </summary>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Grouping(params ColumnMap[] columns) => Grouping((ISqlExpression[])columns);
+    public static FunctionExpression Grouping(params ColumnMapBase[] columns) => Grouping((ISqlExpression[])columns);
 
     #endregion
 
@@ -171,7 +172,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="fallbacks">The values used when the first argument is NULL, in order: expressions and mapped columns are written as-is, anything else as a parameter</param>
-    public static FunctionExpression Coalesce(ISqlExpression argument, params object?[] fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [argument, .. (fallbacks ?? [null]).Select(ConvertToArgument)]);
+    public static FunctionExpression Coalesce(ISqlExpression argument, params object?[] fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [argument, .. (fallbacks ?? [null]).Select(ToArgument)]);
 
     /// <summary>
     /// Creates a COALESCE call with fallback values converted by the mapped column
@@ -179,7 +180,7 @@ public static class SqlExpression
     /// <typeparam name="T">The .NET type of the column values</typeparam>
     /// <param name="column">The mapped column</param>
     /// <param name="fallbacks">The fallback values, in order; a null array supplies one SQL NULL</param>
-    public static FunctionExpression Coalesce<T>(ColumnMap<T> column, params T[]? fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [column, .. (fallbacks == null ? new[] { ConvertToArgument(null) } : fallbacks.Select(value => ConvertToArgument(column.GetDbValue(value))))]);
+    public static FunctionExpression Coalesce<T>(ColumnMap<T> column, params T[]? fallbacks) => new FunctionExpression(SqlFunctionNames.COALESCE, [column, .. (fallbacks == null ? new[] { ToArgument(null) } : fallbacks.Select(value => ToArgument(column.GetDbValue(value))))]);
 
     /// <summary>
     /// Creates NULLIF(column, value): NULL when the column equals the value, the column otherwise (e.g. <c>NullIf("u.nickname", "")</c>)
@@ -193,7 +194,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="value">The value: an expression or mapped column is written as-is, anything else as a parameter</param>
-    public static FunctionExpression NullIf(ISqlExpression argument, object? value) => new FunctionExpression(SqlFunctionNames.NULLIF, [argument, ConvertToArgument(value)]);
+    public static FunctionExpression NullIf(ISqlExpression argument, object? value) => new FunctionExpression(SqlFunctionNames.NULLIF, [argument, ToArgument(value)]);
 
     /// <summary>
     /// Creates a NULLIF call with a value converted by the mapped column
@@ -201,7 +202,7 @@ public static class SqlExpression
     /// <typeparam name="T">The .NET type of the column values</typeparam>
     /// <param name="column">The mapped column</param>
     /// <param name="value">The value compared with the column</param>
-    public static FunctionExpression NullIf<T>(ColumnMap<T> column, T value) => new FunctionExpression(SqlFunctionNames.NULLIF, [column, ConvertToArgument(column.GetDbValue(value))]);
+    public static FunctionExpression NullIf<T>(ColumnMap<T> column, T value) => new FunctionExpression(SqlFunctionNames.NULLIF, [column, ToArgument(column.GetDbValue(value))]);
 
     #endregion
 
@@ -229,7 +230,7 @@ public static class SqlExpression
     /// Creates a CONCAT call on mapped columns
     /// </summary>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Concat(params ColumnMap[] columns) => Concat((ISqlExpression[])columns);
+    public static FunctionExpression Concat(params ColumnMapBase[] columns) => Concat((ISqlExpression[])columns);
 
     /// <summary>
     /// Creates the length in characters, written by the dialect (<c>CHAR_LENGTH(x)</c> in standard SQL and MySQL)
@@ -247,7 +248,7 @@ public static class SqlExpression
     /// Creates a LENGTH call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Length(ColumnMap column) => Length((ISqlExpression)column);
+    public static FunctionExpression Length(ColumnMapBase column) => Length((ISqlExpression)column);
 
     /// <summary>
     /// Creates a substring, written by the dialect (<c>SUBSTRING(x FROM start FOR length)</c> in standard SQL, <c>SUBSTRING(x, start, length)</c> in MySQL)
@@ -271,7 +272,7 @@ public static class SqlExpression
     /// <param name="column">The mapped column</param>
     /// <param name="start">The one-based start position</param>
     /// <param name="length">The number of characters, or null for the remainder</param>
-    public static FunctionExpression Substring(ColumnMap column, int start, int? length = null) => Substring((ISqlExpression)column, start, length);
+    public static FunctionExpression Substring(ColumnMapBase column, int start, int? length = null) => Substring((ISqlExpression)column, start, length);
 
     /// <summary>
     /// Creates UPPER(column)
@@ -289,7 +290,7 @@ public static class SqlExpression
     /// Creates a UPPER call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Upper(ColumnMap column) => Upper((ISqlExpression)column);
+    public static FunctionExpression Upper(ColumnMapBase column) => Upper((ISqlExpression)column);
 
     /// <summary>
     /// Creates LOWER(column)
@@ -307,7 +308,7 @@ public static class SqlExpression
     /// Creates a LOWER call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Lower(ColumnMap column) => Lower((ISqlExpression)column);
+    public static FunctionExpression Lower(ColumnMapBase column) => Lower((ISqlExpression)column);
 
     /// <summary>
     /// Creates TRIM(column): removes leading and trailing spaces
@@ -325,7 +326,7 @@ public static class SqlExpression
     /// Creates a TRIM call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Trim(ColumnMap column) => Trim((ISqlExpression)column);
+    public static FunctionExpression Trim(ColumnMapBase column) => Trim((ISqlExpression)column);
 
     #endregion
 
@@ -347,7 +348,7 @@ public static class SqlExpression
     /// Creates an ABS call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Abs(ColumnMap column) => Abs((ISqlExpression)column);
+    public static FunctionExpression Abs(ColumnMapBase column) => Abs((ISqlExpression)column);
 
     /// <summary>
     /// Creates ROUND(column, decimals)
@@ -368,7 +369,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="decimals">The number of decimal places</param>
-    public static FunctionExpression Round(ColumnMap column, int decimals = 0) => Round((ISqlExpression)column, decimals);
+    public static FunctionExpression Round(ColumnMapBase column, int decimals = 0) => Round((ISqlExpression)column, decimals);
 
     #endregion
 
@@ -400,7 +401,7 @@ public static class SqlExpression
     /// Creates a YEAR call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Year(ColumnMap column) => Year((ISqlExpression)column);
+    public static FunctionExpression Year(ColumnMapBase column) => Year((ISqlExpression)column);
 
     /// <summary>
     /// Creates MONTH(column): the month of a date or timestamp column, as an integer
@@ -418,7 +419,7 @@ public static class SqlExpression
     /// Creates a MONTH call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Month(ColumnMap column) => Month((ISqlExpression)column);
+    public static FunctionExpression Month(ColumnMapBase column) => Month((ISqlExpression)column);
 
     /// <summary>
     /// Creates DAY(column): the day of a date or timestamp column, as an integer
@@ -436,7 +437,7 @@ public static class SqlExpression
     /// Creates a DAY call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Day(ColumnMap column) => Day((ISqlExpression)column);
+    public static FunctionExpression Day(ColumnMapBase column) => Day((ISqlExpression)column);
 
     /// <summary>
     /// Creates HOUR(column): the hour of a date or timestamp column, as an integer
@@ -454,7 +455,7 @@ public static class SqlExpression
     /// Creates a HOUR call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Hour(ColumnMap column) => Hour((ISqlExpression)column);
+    public static FunctionExpression Hour(ColumnMapBase column) => Hour((ISqlExpression)column);
 
     /// <summary>
     /// Creates MINUTE(column): the minute of a date or timestamp column, as an integer
@@ -472,7 +473,7 @@ public static class SqlExpression
     /// Creates a MINUTE call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Minute(ColumnMap column) => Minute((ISqlExpression)column);
+    public static FunctionExpression Minute(ColumnMapBase column) => Minute((ISqlExpression)column);
 
     /// <summary>
     /// Creates SECOND(column): the second of a date or timestamp column, as an integer
@@ -490,7 +491,7 @@ public static class SqlExpression
     /// Creates a SECOND call on a mapped column
     /// </summary>
     /// <param name="column">The mapped column</param>
-    public static FunctionExpression Second(ColumnMap column) => Second((ISqlExpression)column);
+    public static FunctionExpression Second(ColumnMapBase column) => Second((ISqlExpression)column);
 
     #endregion
 
@@ -647,7 +648,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression FirstValueOver(ColumnMap column, WindowSpec window) => FirstValueOver((ISqlExpression)column, window);
+    public static WindowExpression FirstValueOver(ColumnMapBase column, WindowSpec window) => FirstValueOver((ISqlExpression)column, window);
 
     /// <summary>
     /// Creates LAST_VALUE(column) OVER (window): the value of the last row of the frame.
@@ -672,7 +673,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression LastValueOver(ColumnMap column, WindowSpec window) => LastValueOver((ISqlExpression)column, window);
+    public static WindowExpression LastValueOver(ColumnMapBase column, WindowSpec window) => LastValueOver((ISqlExpression)column, window);
 
     /// <summary>
     /// Creates NTH_VALUE(column, n) OVER (window): the value of the n-th row of the frame
@@ -697,7 +698,7 @@ public static class SqlExpression
     /// <param name="column">The mapped column</param>
     /// <param name="n">The one-based position</param>
     /// <param name="window">The window specification</param>
-    public static WindowExpression NthValueOver(ColumnMap column, int n, WindowSpec window) => NthValueOver((ISqlExpression)column, n, window);
+    public static WindowExpression NthValueOver(ColumnMapBase column, int n, WindowSpec window) => NthValueOver((ISqlExpression)column, n, window);
 
     /// <summary>
     /// Creates a window-only function without a dedicated method and without arguments: <c>NAME() OVER (window)</c>
@@ -728,7 +729,7 @@ public static class SqlExpression
     /// <param name="functionName">The SQL function name</param>
     /// <param name="window">The window specification</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static WindowExpression WindowFunction(string functionName, WindowSpec window, params ColumnMap[] columns) => WindowFunction(functionName, window, (ISqlExpression[])columns);
+    public static WindowExpression WindowFunction(string functionName, WindowSpec window, params ColumnMapBase[] columns) => WindowFunction(functionName, window, (ISqlExpression[])columns);
 
     #endregion
 
@@ -972,7 +973,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="argument">A mapped column or an expression</param>
     /// <param name="divisor">The divisor: a string is a column name, an expression or mapped column is written as-is, anything else is a parameter</param>
-    public static FunctionExpression Mod(ISqlExpression argument, object? divisor) => new(SqlFunctionNames.MOD, [argument, divisor is string column ? CreateColumn(column) : ConvertToArgument(divisor)]);
+    public static FunctionExpression Mod(ISqlExpression argument, object? divisor) => new(SqlFunctionNames.MOD, [argument, divisor is string column ? CreateColumn(column) : ToArgument(divisor)]);
 
     /// <summary>
     /// Creates the add of a numeric column and a value of its type, so a value of another type is a compile error
@@ -981,7 +982,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T> Add<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Add, ConvertToArgument(left.GetDbValue(right))).As<T>();
+    public static TypedExpression<T> Add<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Add, ToArgument(left.GetDbValue(right))).As<T>();
 
     /// <summary>
     /// Creates the add of two numeric columns or expressions of the same type
@@ -1008,7 +1009,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T?> Add<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Add, ConvertToArgument(left.GetDbValue(right))).As<T?>();
+    public static TypedExpression<T?> Add<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Add, ToArgument(left.GetDbValue(right))).As<T?>();
 
     /// <summary>
     /// Creates the add of two numeric columns or expressions that accept NULL
@@ -1026,7 +1027,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T> Subtract<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Subtract, ConvertToArgument(left.GetDbValue(right))).As<T>();
+    public static TypedExpression<T> Subtract<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Subtract, ToArgument(left.GetDbValue(right))).As<T>();
 
     /// <summary>
     /// Creates the subtract of two numeric columns or expressions of the same type
@@ -1053,7 +1054,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T?> Subtract<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Subtract, ConvertToArgument(left.GetDbValue(right))).As<T?>();
+    public static TypedExpression<T?> Subtract<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Subtract, ToArgument(left.GetDbValue(right))).As<T?>();
 
     /// <summary>
     /// Creates the subtract of two numeric columns or expressions that accept NULL
@@ -1071,7 +1072,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T> Multiply<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Multiply, ConvertToArgument(left.GetDbValue(right))).As<T>();
+    public static TypedExpression<T> Multiply<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Multiply, ToArgument(left.GetDbValue(right))).As<T>();
 
     /// <summary>
     /// Creates the multiply of two numeric columns or expressions of the same type
@@ -1098,7 +1099,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T?> Multiply<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Multiply, ConvertToArgument(left.GetDbValue(right))).As<T?>();
+    public static TypedExpression<T?> Multiply<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Multiply, ToArgument(left.GetDbValue(right))).As<T?>();
 
     /// <summary>
     /// Creates the multiply of two numeric columns or expressions that accept NULL
@@ -1116,7 +1117,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T> Divide<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Divide, ConvertToArgument(left.GetDbValue(right))).As<T>();
+    public static TypedExpression<T> Divide<T>(ITypedExpression<T> left, T right) where T : INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Divide, ToArgument(left.GetDbValue(right))).As<T>();
 
     /// <summary>
     /// Creates the divide of two numeric columns or expressions of the same type
@@ -1143,7 +1144,7 @@ public static class SqlExpression
     /// <param name="left">The typed column or expression</param>
     /// <param name="right">The value, written as a parameter</param>
     /// <returns>The typed expression, accepted where a value of the type of the column is</returns>
-    public static TypedExpression<T?> Divide<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Divide, ConvertToArgument(left.GetDbValue(right))).As<T?>();
+    public static TypedExpression<T?> Divide<T>(ITypedExpression<T?> left, T right) where T : struct, INumber<T> => new ArithmeticExpression(left, ArithmeticOperator.Divide, ToArgument(left.GetDbValue(right))).As<T?>();
 
     /// <summary>
     /// Creates the divide of two numeric columns or expressions that accept NULL
@@ -1226,7 +1227,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="typeName">The SQL type to cast to</param>
-    public static CastExpression Cast(ColumnMap column, string typeName) => Cast((ISqlExpression)column, typeName);
+    public static CastExpression Cast(ColumnMapBase column, string typeName) => Cast((ISqlExpression)column, typeName);
 
     /// <summary>
     /// Creates CAST(column AS type) to a portable type, written with the name of the database (e.g. <see cref="SqlDataType.Text"/> is <c>CHAR</c> in MySQL and <c>text</c> in PostgreSQL)
@@ -1247,7 +1248,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="column">The mapped column</param>
     /// <param name="type">The portable target type</param>
-    public static PortableCastExpression Cast(ColumnMap column, SqlDataType type) => Cast((ISqlExpression)column, type);
+    public static PortableCastExpression Cast(ColumnMapBase column, SqlDataType type) => Cast((ISqlExpression)column, type);
 
     #endregion
 
@@ -1279,7 +1280,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="functionName">The SQL function name</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static FunctionExpression Func(string functionName, params ColumnMap[] columns) => Func(functionName, (ISqlExpression[])columns);
+    public static FunctionExpression Func(string functionName, params ColumnMapBase[] columns) => Func(functionName, (ISqlExpression[])columns);
 
     /// <summary>
     /// Creates an aggregate function without arguments and without a dedicated method, usable alone or with
@@ -1309,7 +1310,7 @@ public static class SqlExpression
     /// </summary>
     /// <param name="functionName">The SQL function name</param>
     /// <param name="columns">The mapped columns, in argument order</param>
-    public static AggregateFunctionExpression Aggregate(string functionName, params ColumnMap[] columns) => Aggregate(functionName, (ISqlExpression[])columns);
+    public static AggregateFunctionExpression Aggregate(string functionName, params ColumnMapBase[] columns) => Aggregate(functionName, (ISqlExpression[])columns);
 
     #endregion
 
@@ -1363,7 +1364,7 @@ public static class SqlExpression
     private static IReadOnlyList<ISqlExpression> CreateOffsetArguments(ISqlExpression argument, int offset, object? defaultValue)
     {
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset), offset, "The offset cannot be negative");
-        return defaultValue == null ? [argument, Int(offset)] : [argument, Int(offset), ConvertToArgument(defaultValue)];
+        return defaultValue == null ? [argument, Int(offset)] : [argument, Int(offset), ToArgument(defaultValue)];
     }
 
     /// <summary>
@@ -1374,7 +1375,7 @@ public static class SqlExpression
     /// <summary>
     /// Converts a value into an argument: query stubs (other than queries) as-is, anything else as a parameter or subquery
     /// </summary>
-    internal static ISqlExpression ConvertToArgument(object? value) => value is ISqlExpression expression ? expression : new ValueExpression(value);
+    internal static ISqlExpression ToArgument(object? value) => value is ISqlExpression expression ? expression : new ValueExpression(value);
 
     /// <summary>
     /// Writes an integer as a safe literal instead of a parameter, e.g. for a long IN list, a CTE anchor or the same ROUND(x, 2) in SELECT and GROUP BY

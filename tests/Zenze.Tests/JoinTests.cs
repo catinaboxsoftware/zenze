@@ -1,10 +1,12 @@
 using System;
 using Xunit;
-using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Providers.MySql.Indexes;
+using Zenze.Queries.Clauses;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
+using Zenze.Queries.Modifiers;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.Tests.Support;
 using static Zenze.Queries.Expressions.SqlExpression;
 using static Zenze.Tests.Support.Sql;

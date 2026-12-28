@@ -9,6 +9,9 @@ namespace Zenze.Orm;
 /// <typeparam name="TEntity">The entity read</typeparam>
 public sealed class BatchRows<TEntity> where TEntity : class
 {
+    /// <summary>
+    /// Holds the rows read by the batch, or null before it runs
+    /// </summary>
     private List<TEntity>? _rows;
 
     /// <summary>

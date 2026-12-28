@@ -37,7 +37,7 @@ public sealed class TestTableMap : TableMapBase
     /// <summary>
     /// Holds the primary key, set by <see cref="SetPrimaryKey"/>
     /// </summary>
-    private IReadOnlyList<ColumnMap> _primaryKey = [];
+    private IReadOnlyList<ColumnMapBase> _primaryKey = [];
 
     /// <summary>
     /// Sets the primary key.
@@ -55,8 +55,8 @@ public sealed class TestTableMap : TableMapBase
     }
 
     /// <inheritdoc />
-    protected override IEnumerable<ColumnMap> BuildColumns() => _columns.Values;
+    protected override IEnumerable<ColumnMapBase> BuildColumns() => _columns.Values;
 
     /// <inheritdoc />
-    protected override IReadOnlyList<ColumnMap> BuildPrimaryKey() => _primaryKey;
+    protected override IReadOnlyList<ColumnMapBase> BuildPrimaryKey() => _primaryKey;
 }

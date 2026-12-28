@@ -6,7 +6,7 @@ using Xunit;
 using Zenze.Migrations;
 using Zenze.Migrations.MySql;
 using Zenze.Providers.MySql;
-using Zenze.Queries;
+using Zenze.Queries.Sessions;
 
 namespace Zenze.IntegrationTests;
 

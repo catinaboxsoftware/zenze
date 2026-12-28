@@ -1,3 +1,5 @@
+using Zenze.Queries.Clauses;
+
 namespace Zenze.Queries.Expressions;
 
 /// <summary>

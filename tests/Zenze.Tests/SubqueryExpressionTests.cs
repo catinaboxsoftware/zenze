@@ -1,6 +1,6 @@
 using Xunit;
-using Zenze.Queries;
 using Zenze.Queries.Dialects;
+using Zenze.Queries.Statements;
 using static Zenze.Queries.Expressions.SqlExpression;
 
 namespace Zenze.Tests;

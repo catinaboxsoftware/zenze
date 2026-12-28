@@ -9,10 +9,10 @@ using Zenze.Providers.MariaDb;
 using Zenze.Providers.MySql;
 using Zenze.Providers.PostgreSql;
 using Zenze.Providers.Sqlite;
-using Zenze.Queries;
 using Zenze.Queries.Expressions;
 using Zenze.Queries.Mapping;
 using Zenze.Queries.Predicates;
+using Zenze.Queries.Statements;
 using Zenze.TestFixtures;
 using Zenze.Tests.Support;
 
@@ -192,13 +192,59 @@ public sealed class TypedConditionTests
     }
 
     /// <summary>
+    /// Checks that a join on two typed columns compiles only when they have the same .NET type, also when one is nullable, while a column without a type joins any other
+    /// </summary>
+    [Fact]
+    public void JoinOnTwoColumnsRequiresTheSameType()
+    {
+        string pre = "var q = new SelectQuery(); var t = new FixtureTableMap(\"t\"); var n = new ColumnMap<int?>(t, \"parent_id\"); var l = new ColumnMap<long>(t, \"total\"); ColumnMapBase c = t.Id; ";
+        string[] accepted =
+        [
+            "t.Id, t.NameLength",
+            "n, t.Id",
+            "t.Id, n",
+            "n, n",
+            "t.Name, t.Name",
+            "t.Status, t.Status",
+            "t.Id, SqlExpression.Column(\"u.id\")",
+            "SqlExpression.Column(\"u.id\"), c",
+            "\"id\", c",
+            "c, \"u.id\""
+        ];
+        string[] refused =
+        [
+            "t.Id, t.Name",
+            "t.Id, l",
+            "n, l",
+            "t.Status, t.Name",
+            "t.CreatedAt, t.Id",
+            "c, t.Id",
+            "c, c"
+        ];
+        foreach (string method in new[] { "InnerJoin", "LeftJoin", "RightJoin", "FullJoin" })
+        {
+            foreach (string columns in accepted)
+            {
+                Assert.Empty(GetCompileErrors($"{pre}q.{method}(t, {columns});"));
+                Assert.Empty(GetCompileErrors($"{pre}q.{method}((\"t\", null), {columns});"));
+            }
+            foreach (string columns in refused)
+            {
+                Assert.NotEmpty(GetCompileErrors($"{pre}q.{method}(t, {columns});"));
+                Assert.NotEmpty(GetCompileErrors($"{pre}q.{method}((\"t\", null), {columns});"));
+            }
+        }
+        Assert.NotEmpty(GetCompileErrors($"{pre}q.Join(JoinType.Inner, t, t.Id, t.Name);"));
+    }
+
+    /// <summary>
     /// Compiles a statement against Zenze and the templates, and returns its errors
     /// </summary>
     /// <param name="statement">The statement, in a method body</param>
     /// <returns>The compile errors</returns>
     private static Diagnostic[] GetCompileErrors(string statement)
     {
-        string code = $"using Zenze.Queries; using Zenze.Queries.Expressions; using Zenze.Queries.Predicates; using Zenze.TestFixtures;\npublic static class Probe {{ public static void Run() {{ {statement} }} }}";
+        string code = $"using Zenze.Queries.Clauses; using Zenze.Queries.Modifiers; using Zenze.Queries.Sessions; using Zenze.Queries.Statements; using Zenze.Queries.Expressions; using Zenze.Queries.Mapping; using Zenze.Queries.Predicates; using Zenze.TestFixtures;\npublic static class Probe {{ public static void Run() {{ {statement} }} }}";
         string[] trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator);
         CSharpCompilation compilation = CSharpCompilation.Create("Probe", [CSharpSyntaxTree.ParseText(code)],
             trustedAssemblies.Append(typeof(FixtureTableMap).Assembly.Location).Append(typeof(SelectQuery).Assembly.Location).Distinct().Select(path => MetadataReference.CreateFromFile(path)),

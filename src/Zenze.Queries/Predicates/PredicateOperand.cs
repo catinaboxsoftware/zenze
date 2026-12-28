@@ -1,5 +1,6 @@
 using System;
 using Zenze.Queries.Expressions;
+using Zenze.Queries.Statements;
 
 namespace Zenze.Queries.Predicates;
 
